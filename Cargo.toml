@@ -1,0 +1,22 @@
+[package]
+name = "doubao-official-wine"
+version = "3.0.0"
+edition = "2021"
+description = "豆包官方 Windows 版（Wine）—— 用 Wine 运行豆包官方 Windows 客户端（独立软件）"
+publish = false
+
+[dependencies]
+gtk = "0.19"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = "0.4"
+libc = "0.2"
+tar = "0.4.46"
+zstd = { version = "0.14.3", default-features = false }
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
+panic = "abort"
+codegen-units = 1
