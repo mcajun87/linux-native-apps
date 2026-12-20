@@ -1,6 +1,6 @@
 [package]
 name = "doubao-desktop"
-version = "2.1.1"
+version = "2.2.0"
 edition = "2021"
 description = "豆包 Linux 原生桌面客户端（Rust + GTK3，对照 Windows 端界面）"
 

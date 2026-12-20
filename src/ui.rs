@@ -61,6 +61,7 @@ pub struct Ui {
     pub chat_box: GBox,
     pub cloud_page: GBox,
     pub btn_cloud_chat: Button,
+    pub btn_cloud_wine: Button,
     pub btn_cloud_settings: Button,
     pub composer_wrap: GBox,
     pub composer: GBox,
@@ -504,7 +505,7 @@ impl Ui {
         let cloud_title = label("云端工作台", "welcome-title");
         cloud_title.set_halign(Align::Start);
         let cloud_desc = label(
-            "本版本是 Rust + GTK3 原生桌面客户端，不加载任何网页。官方云端工作台需要登录豆包账号，并在官方提供的云端环境中运行；这部分没有在本客户端内嵌实现，也不会用网页壳伪装。",
+            "账号与多端同步提供两种可选方式（其余功能仍为 Rust + GTK3 纯原生）：\n• A 内嵌官方网页：调用系统 WebKit2GTK 打开官方工作台（轻量，约 70MB 级内存）\n• B Wine 官方 Windows 客户端：用 Wine 运行真正的豆包官方安装包（账号与云端功能完整，但体积和内存更大，需系统有 Wine；本程序不强制安装）",
             "",
         );
         cloud_desc.set_line_wrap(true);
@@ -512,7 +513,7 @@ impl Ui {
         cloud_desc.set_xalign(0.0);
         cloud_desc.style_context().add_class("welcome-env");
         let cloud_note = label(
-            "原生版可真实使用的能力：\n• 本地任务：Word / PPT / Excel / Markdown / 文件夹整理 / 终端命令，由本机 Python 引擎实际执行并产出文件\n• API 对话：通过原生 HTTP（ureq + rustls）调用火山方舟或任意 OpenAI 兼容接口\n• 项目管理、历史记录、产物打开与复制路径、输出目录设置\n\n未接入：账号登录、云电脑、画布、插件市场、语音/视频通话。",
+            "原生版可真实使用的能力：\n• 本地任务：Word / PPT / Excel / Markdown / 文件夹整理 / 终端命令，由本机 Python 引擎实际执行并产出文件\n• API 对话：通过原生 HTTP（ureq + rustls）调用火山方舟或任意 OpenAI 兼容接口\n• 账号与多端同步：A 内嵌官方网页 / B Wine 运行官方 Windows 客户端，二选一\n• 项目管理、历史记录、产物打开与复制路径、输出目录设置\n\n未原生接入：云电脑、画布、插件市场、语音/视频通话。",
             "",
         );
         cloud_note.set_line_wrap(true);
@@ -521,9 +522,11 @@ impl Ui {
         cloud_note.set_justify(gtk::Justification::Left);
         cloud_note.style_context().add_class("set-about");
         let cloud_btns = hbox(8);
-        let btn_cloud_chat = small_button("打开官方账号同步", true);
+        let btn_cloud_chat = small_button("A：内嵌官方网页", true);
+        let btn_cloud_wine = small_button("B：Wine 官方客户端", false);
         let btn_cloud_settings = small_button("配置 API", false);
         cloud_btns.add(&btn_cloud_chat);
+        cloud_btns.add(&btn_cloud_wine);
         cloud_btns.add(&btn_cloud_settings);
         cloud_page.add(&cloud_title);
         cloud_page.add(&cloud_desc);
@@ -824,7 +827,7 @@ impl Ui {
         }
         set_nav_scroll.add(&settings_nav);
         settings_left.add(&set_nav_scroll);
-        let version_lbl = label("豆包 2.1.0 · 原生版", "set-acc-id");
+        let version_lbl = label("豆包 2.2.0 · 原生版", "set-acc-id");
         version_lbl.set_halign(Align::Start);
         settings_left.add(&version_lbl);
         settings_panel.attach(&settings_left, 0, 0, 1, 1);
@@ -854,6 +857,10 @@ impl Ui {
         // simple modal panel
         let simple_panel = vbox(0);
         simple_panel.style_context().add_class("simple-panel");
+        simple_panel.set_halign(Align::Center);
+        simple_panel.set_valign(Align::Center);
+        simple_panel.set_hexpand(false);
+        simple_panel.set_vexpand(false);
         let simple_title = label("提示", "simple-title");
         simple_title.set_halign(Align::Start);
         let simple_body = vbox(8);
@@ -923,6 +930,7 @@ impl Ui {
             chat_box,
             cloud_page,
             btn_cloud_chat,
+            btn_cloud_wine,
             btn_cloud_settings,
             composer_wrap,
             composer,
@@ -1513,7 +1521,7 @@ impl Ui {
             View::Cloud => {
                 self.content_stack.set_visible_child_name("cloud");
                 self.conv_title.set_text("云端工作台");
-                self.conv_sub.set_text("原生说明页 · 非网页壳");
+                self.conv_sub.set_text("账号同步：A 网页内嵌 / B Wine 官方客户端");
                 self.composer_wrap.hide();
             }
         }
@@ -2446,7 +2454,7 @@ impl Ui {
                 tb.set_valign(Align::Center);
                 let nm = label(&settings.account_name, "set-title");
                 nm.set_halign(Align::Start);
-                let idl = label(&format!("账号 ID：{}（本地显示，未接入官方账号体系）", settings.account_id), "set-desc");
+                let idl = label(&format!("账号 ID：{}（本地显示；官方账号请用账号菜单里的 A 网页内嵌 / B Wine 官方客户端同步）", settings.account_id), "set-desc");
                 idl.set_halign(Align::Start);
                 tb.add(&nm);
                 tb.add(&idl);
@@ -2744,7 +2752,7 @@ impl Ui {
                     card.add(&row);
                 }
                 let note = self.add_group("插件市场");
-                let l = label("官方插件市场需要登录官方账号并加载网页，本原生版不内嵌网页、不接入插件市场。上面的技能由本机 Python 任务引擎实际执行，全部离线可用。", "set-about");
+                let l = label("官方插件市场未在本原生版接入（账号同步可选 A 内嵌官方网页或 B Wine 官方 Windows 客户端，仅用于账号与云端同步）。上面的技能由本机 Python 任务引擎实际执行，全部离线可用。", "set-about");
                 l.set_line_wrap(true);
                 l.set_max_width_chars(70);
                 l.set_xalign(0.0);
@@ -2925,13 +2933,13 @@ impl Ui {
             }
             "关于" => {
                 let card = self.add_group("豆包 Linux 原生桌面客户端");
-                let v = label("2.1.0", "set-val");
+                let v = label("2.2.0", "set-val");
                 card.add(&set_row("豆", "tile-blue", "版本", "Rust + GTK3 原生实现（非 Electron、非 WebView、不加载网页）", &v));
                 let a = label("x86_64 · Ubuntu 22.04+", "set-val");
                 card.add(&set_row("芯", "tile-teal", "架构 / 平台", "使用系统 GTK3（libgtk-3-0）、Python3 与 Noto CJK 字体", &a));
                 let lx = label("GPL-3.0（程序代码）", "set-val");
                 card.add(&set_row("©", "tile-gray", "许可", "第三方库：gtk-rs(MIT)、ureq(MIT/Apache-2.0)、serde(MIT/Apache-2.0)、python-docx(MIT)、python-pptx(MIT)、openpyxl(MIT)", &lx));
-                let l1 = label("界面：使用 GTK3 原生控件与 CSS 还原 Windows 端豆包布局，包括侧栏、底部输入框、模型面板、产物面板与设置弹窗。\n\n本地任务：由 Python 标准库与离线 python-docx / python-pptx / openpyxl 引擎在后台真实执行，Rust 主进程通过管道读取事件并转发到界面，确认通过 stdin 回传。\n\n云端对话：使用 ureq + rustls 原生 HTTPS 请求调用火山方舟 / OpenAI 兼容接口，API Key 仅保存在本机。\n\n未接入：豆包官方账号登录、云电脑、画布、插件市场、语音/视频通话、官方网页版；本客户端不会内嵌网页来伪装这些能力。", "set-about");
+                let l1 = label("界面：使用 GTK3 原生控件与 CSS 还原 Windows 端豆包布局，包括侧栏、底部输入框、模型面板、产物面板与设置弹窗。\n\n本地任务：由 Python 标准库与离线 python-docx / python-pptx / openpyxl 引擎在后台真实执行，Rust 主进程通过管道读取事件并转发到界面，确认通过 stdin 回传。\n\n云端对话：使用 ureq + rustls 原生 HTTPS 请求调用火山方舟 / OpenAI 兼容接口，API Key 仅保存在本机。\n\n账号同步：提供 A 内嵌官方网页登录态、B Wine 运行官方 Windows 客户端两种模式；云电脑、画布、插件市场、语音/视频通话未接入。", "set-about");
                 l1.set_line_wrap(true);
                 l1.set_max_width_chars(72);
                 l1.set_xalign(0.0);
@@ -3099,7 +3107,7 @@ fn build_welcome(ui: &Rc<Ui>, state: &SharedState) {
         b.add(&row);
         if prompt.is_empty() {
             let u = ui.clone();
-            b.connect_clicked(move |_| u.open_simple("更多能力", "本地任务引擎实际支持：Word / PPT / Excel / Markdown / 文件夹整理 / 终端命令。\n官方插件市场与云端技能需要官方账号环境，本原生版不内嵌网页、未接入插件市场。", vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]));
+            b.connect_clicked(move |_| u.open_simple("更多能力", "本地任务引擎实际支持：Word / PPT / Excel / Markdown / 文件夹整理 / 终端命令。\n官方插件市场与云端技能需要官方账号环境；账号同步请用账号菜单里的 A 内嵌官方网页或 B Wine 官方客户端。", vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]));
         } else {
             let ui2 = ui.clone();
             let st2 = state.clone();
@@ -3261,7 +3269,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 ui2.toast("原生版未内置定时调度器；可使用系统 cron / systemd timer 或后续版本");
             }
             "plugins" => {
-                let body = "本原生版内置 6 类本地任务技能，由 Python 离线引擎真实执行：\n\nW  Word 文档 — 项目周报、报告、方案、总结（.docx）\nP  PPT 演示文稿 — 封面、目录、内容页、图表（.pptx）\nX  Excel 表格 — 数据表、汇总、图表、样式（.xlsx）\n>_ 脚本 / 终端 — 在所选目录执行命令，执行前需确认\nM  Markdown — 结构化需求说明 / 方案文档\n▤  文件夹整理 — 分类、确认后移动、生成汇总表\n\n使用方式：直接在输入框描述任务（如“写一份项目周报”），本地引擎会自动识别类型；也可以点输入框下方「技能·插件」快速填入。\n\n官方插件市场需要登录官方账号并加载网页，本原生版不内嵌网页、未接入插件市场。";
+                let body = "本原生版内置 6 类本地任务技能，由 Python 离线引擎真实执行：\n\nW  Word 文档 — 项目周报、报告、方案、总结（.docx）\nP  PPT 演示文稿 — 封面、目录、内容页、图表（.pptx）\nX  Excel 表格 — 数据表、汇总、图表、样式（.xlsx）\n>_ 脚本 / 终端 — 在所选目录执行命令，执行前需确认\nM  Markdown — 结构化需求说明 / 方案文档\n▤  文件夹整理 — 分类、确认后移动、生成汇总表\n\n使用方式：直接在输入框描述任务（如“写一份项目周报”），本地引擎会自动识别类型；也可以点输入框下方「技能·插件」快速填入。\n\n官方插件市场需要登录官方账号并加载网页，本原生版未接入插件市场（账号同步可选 A 网页内嵌或 B Wine 官方客户端）。";
                 ui2.open_simple("技能·插件", body, vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]);
             }
             "library" => {
@@ -3286,7 +3294,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                     popup_menu(&ui2, &anchor, PositionType::Right, vec![
                         ("▯", "手机版", "需要官方手机客户端", Rc::new(move || a1.toast("手机版请使用官方手机客户端；本机运行的是 Linux 原生桌面版"))),
                         ("◎", "网页版", "官方网页版在浏览器中打开", Rc::new(move || a2.toast("网页版请在浏览器中使用；本客户端不内嵌网页"))),
-                        ("▣", "电脑版", "当前：Linux 原生版 2.1.0", Rc::new(move || a3.toast("当前运行豆包 Linux 原生版 2.1.0（Rust + GTK3）"))),
+                        ("▣", "电脑版", "当前：Linux 原生版 2.2.0", Rc::new(move || a3.toast("当前运行豆包 Linux 原生版 2.2.0（Rust + GTK3）"))),
                         ("⚙", "开发者", "Rust + GTK3 + Python 本地引擎", Rc::new(move || a4.toast("技术栈：Rust + GTK3 原生界面；Python 离线文档引擎；ureq + rustls 原生 HTTPS"))),
                         ("?", "帮助与反馈", "查看随包使用说明", Rc::new(move || a5.toast("使用说明见安装目录 /usr/share/doc/doubao-desktop/使用说明.md 或交付包内文档"))),
                     ]);
@@ -3375,13 +3383,14 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 ("⚙", "设置", "", Rc::new(move || u.open_settings(&s1, "通用"))),
                 ("◐", "外观设置", "", Rc::new(move || u2.open_settings(&s2, "外观"))),
                 ("☆", "收藏夹", "暂未内置（可在最近列表查看）", Rc::new(move || u3.toast("收藏夹功能暂未内置；可在左侧「最近」查看历史对话"))),
-                ("↻", "检查更新", "当前 2.1.1 本地安装包", Rc::new(move || u4.toast("当前为 2.1.1 本地安装包版本，未接入更新服务器"))),
+                ("↻", "检查更新", "当前 2.2.0 本地安装包", Rc::new(move || u4.toast("当前为 2.2.0 本地安装包版本，未接入更新服务器"))),
                 ("◇", "免费豆包工作", "", Rc::new(move || u5.open_settings(&s3, "订阅"))),
                 ("▤", "订阅", "", Rc::new(move || u6.open_settings(&s4, "订阅"))),
-                ("＋", "登录豆包账号", "扫码登录与多端同步（原生版说明）", Rc::new(move || {
-                    let body = "已按你的选择启用「官方组件账号同步」：点击下方按钮会打开内嵌的豆包官方网页工作台（WebKit2GTK 持久登录态），你可以用豆包 App 扫码或手机号登录。登录后，官方云端对话、任务与手机端实时一致；登录态保存在本机 ~/.local/share/webkitgtk，下次打开免重复登录。\n\n说明：只有「账号与多端同步」窗口调用官方组件；本地文件处理、Word/PPT/Excel 等任务仍由本机 Rust+GTK3 原生引擎执行，不依赖网页。";
+                ("＋", "登录豆包账号", "A 网页内嵌 / B Wine 官方客户端", Rc::new(move || {
+                    let body = "账号与多端同步有两种方式，均为你确认后启用；本地文件任务仍由 Rust+GTK3 原生引擎执行，不强制安装 Wine：\n\nA. 内嵌官方网页（推荐，轻量）：用系统 WebKit2GTK 打开豆包官方工作台，支持扫码/手机号登录并持久保存登录态。\n\nB. Wine 运行官方 Windows 客户端（真正的官方客户端）：先核查官方包——官网与离线包均只有 Windows/macOS，无官方 Linux 原生版；选此项会用 Wine 启动官方 Windows 客户端（需系统已装 Wine，离线包由助手解包部署到独立 Wine 前缀）。\n\n若 Wine 尚未安装，B 模式窗口内会给出安装命令与检测结果。";
                     u7.open_simple("登录豆包账号与多端同步", body, vec![
-                        SimpleAction { label: "打开官方账号同步".into(), primary: true, action: Some(Rc::new(|| { launch_official_sync(); })) },
+                        SimpleAction { label: "A 内嵌官方网页".into(), primary: true, action: Some(Rc::new(|| { launch_official_sync(); })) },
+                        SimpleAction { label: "B Wine 官方客户端".into(), primary: true, action: Some(Rc::new(|| { launch_wine_client(); })) },
                         SimpleAction { label: "取消".into(), primary: false, action: None },
                     ]);
                 })),
@@ -3597,6 +3606,14 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
         let st2 = state.clone();
         ui.btn_cloud_chat.connect_clicked(move |_| {
             launch_official_sync();
+        });
+    }
+    {
+        let ui2 = ui.clone();
+        let st2 = state.clone();
+        ui.btn_cloud_wine.connect_clicked(move |_| {
+            let _ = &st2;
+            launch_wine_client();
         });
     }
     {
@@ -3830,4 +3847,17 @@ pub fn launch_official_sync() {
         if cmd.spawn().is_ok() { ok = true; break; }
     }
     if !ok { eprintln!("无法启动官方账号同步组件：请确认已安装 gir1.2-webkit2-4.0 与 python3-gi"); }
+}
+
+
+/// 启动「B：Wine 官方 Windows 客户端」助手窗口（真正的官方 Windows 客户端；不强制安装 Wine）。
+pub fn launch_wine_client() {
+    use std::process::Command;
+    let mut ok = false;
+    for exe in ["doubao-wine", "/usr/lib/doubao-desktop/src/doubao_wine.py", "/usr/bin/python3"] {
+        let mut cmd = Command::new(exe);
+        if exe == "/usr/bin/python3" { cmd.arg("/usr/lib/doubao-desktop/src/doubao_wine.py"); }
+        if cmd.spawn().is_ok() { ok = true; break; }
+    }
+    if !ok { eprintln!("无法启动 Wine 官方客户端助手：请确认已安装 python3-gi 与 gir1.2-gtk-3.0"); }
 }

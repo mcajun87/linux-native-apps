@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 构建豆包 Linux 原生桌面客户端 2.0.0 deb（Rust + GTK3，非 Electron / 非 WebView）
+# 构建豆包 Linux 原生桌面客户端 2.2.0 deb（Rust + GTK3，非 Electron；账号同步可选 A 网页内嵌 / B Wine 官方客户端）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$ROOT/dist}"
-VER="2.1.1"
+VER="2.2.0"
 BIN="$ROOT/target/release/doubao-desktop"
 [ -x "$BIN" ] || BIN="$ROOT/target/debug/doubao-desktop"
 [ -x "$BIN" ] || { echo "找不到已编译的 doubao-desktop，请先 cargo build --release --offline"; exit 1; }
@@ -12,29 +12,35 @@ trap 'rm -rf "$STAGE"' EXIT
 
 mkdir -p "$OUT" "$STAGE/DEBIAN" "$STAGE/usr/bin" "$STAGE/usr/lib/doubao-desktop/src" \
   "$STAGE/usr/share/applications" "$STAGE/usr/share/icons/hicolor/512x512/apps" \
-  "$STAGE/usr/share/icons/hicolor/256x256/apps" "$STAGE/usr/share/fonts/opentype/source-han-sans-cn" \
+  "$STAGE/usr/share/icons/hicolor/256x256/apps" "$STAGE/usr/share/fonts/opentype/doubao-desktop" \
   "$STAGE/usr/share/doc/doubao-desktop"
 
 install -m 755 "$BIN" "$STAGE/usr/bin/doubao-desktop"
 strip --strip-unneeded "$STAGE/usr/bin/doubao-desktop" 2>/dev/null || true
 install -m 644 "$ROOT/src/worker.py" "$STAGE/usr/lib/doubao-desktop/src/worker.py"
 install -m 755 "$ROOT/src/doubao_account_sync.py" "$STAGE/usr/lib/doubao-desktop/src/doubao_account_sync.py"
+install -m 755 "$ROOT/src/doubao_wine.py" "$STAGE/usr/lib/doubao-desktop/src/doubao_wine.py"
 cat > "$STAGE/usr/bin/doubao-account-sync" <<'WRAP'
 #!/bin/sh
 exec /usr/bin/python3 /usr/lib/doubao-desktop/src/doubao_account_sync.py "$@"
 WRAP
 chmod 755 "$STAGE/usr/bin/doubao-account-sync"
+cat > "$STAGE/usr/bin/doubao-wine" <<'WRAP2'
+#!/bin/sh
+exec /usr/bin/python3 /usr/lib/doubao-desktop/src/doubao_wine.py "$@"
+WRAP2
+chmod 755 "$STAGE/usr/bin/doubao-wine"
 cp -a "$ROOT/vendor" "$STAGE/usr/lib/doubao-desktop/vendor"
 find "$STAGE/usr/lib/doubao-desktop/vendor" -name '__pycache__' -type d -prune -exec rm -rf {} +
 cp "$ROOT/assets/doubao-desktop.desktop" "$STAGE/usr/share/applications/doubao-desktop.desktop"
 cp "$ROOT/assets/icon.png" "$STAGE/usr/share/icons/hicolor/512x512/apps/doubao-desktop.png"
 cp "$ROOT/assets/icon-256.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/doubao-desktop.png"
-cp "$ROOT/assets/fonts/SourceHanSansCN-Bold.otf" "$STAGE/usr/share/fonts/opentype/source-han-sans-cn/"
-cp "$ROOT/assets/fonts/SourceHanSansCN-Regular.otf" "$STAGE/usr/share/fonts/opentype/source-han-sans-cn/"
-chmod 644 "$STAGE/usr/share/fonts/opentype/source-han-sans-cn/"*.otf
+cp "$ROOT/assets/fonts/SourceHanSansCN-Bold.otf" "$STAGE/usr/share/fonts/opentype/doubao-desktop/"
+cp "$ROOT/assets/fonts/SourceHanSansCN-Regular.otf" "$STAGE/usr/share/fonts/opentype/doubao-desktop/"
+chmod 644 "$STAGE/usr/share/fonts/opentype/doubao-desktop/"*.otf
 
 cat > "$STAGE/usr/share/doc/doubao-desktop/README.md" <<'DOC'
-# 豆包 电脑版 · Linux 原生桌面客户端 v2.1.1
+# 豆包 电脑版 · Linux 原生桌面客户端 v2.2.0
 
 用 Rust + GTK3 编写的原生 Linux 桌面软件（不是网页壳，不使用 Electron / Tauri / WebView），
 界面照 Windows 端豆包桌面客户端（工作模式）布局还原。
@@ -50,13 +56,17 @@ cat > "$STAGE/usr/share/doc/doubao-desktop/README.md" <<'DOC'
 - 原生 API 对话：通过原生 HTTPS（ureq + rustls，系统根证书）调用火山方舟或任意 OpenAI 兼容 /chat/completions 接口，
   API Key 只保存在本机 ~/.config/doubao-desktop/state.json。
 
-## 账号与多端同步（2.1.1 新增，经用户确认启用官方组件）
-- 账号菜单 →「登录豆包账号」→「打开官方账号同步」，或左侧「工作台」→「打开官方账号同步」。
-- 该窗口调用系统 WebKit2GTK 内嵌豆包官方网页工作台（https://www.doubao.com/chat/），使用持久化登录态，支持扫码/手机号登录，登录后云端对话与手机端同步。
-- 官方组件只用于账号/云端同步；本地任务（Word/PPT/Excel、整理、终端等）仍由 Rust+GTK3 原生引擎在本机执行。
-- 依赖：python3-gi、gir1.2-gtk-3.0、gir1.2-webkit2-4.0（Ubuntu 22.04 可直接 apt 安装）。若系统缺少 WebKit2GTK，请执行：
-  sudo apt install -y gir1.2-webkit2-4.0 libwebkit2gtk-4.0-37
-模型面板中的 19 个模型与倍率为界面偏好选项；本地任务由本机 Python 引擎完成，不调用云端大模型。
+## 账号与多端同步（2.2.0：A 网页内嵌 / B Wine 官方 Windows 客户端，二选一）
+2026-12 逐层核查豆包官方离线包（外层 PE → .rsrc zstd → 完整 TAR，约 4700 个成员）：0 个 ELF、0 个 .so/.desktop/AppImage，全部是 Windows PE/DLL；官网下载页也只列 Windows / macOS。结论：目前没有官方 Linux 原生包。
+- **A. 内嵌官方网页（轻量，默认推荐）**：账号菜单 →「登录豆包账号」→「A 内嵌官方网页」，或「工作台」页 →「A：内嵌官方网页」。用系统 WebKit2GTK 打开豆包官方工作台（https://www.doubao.com/chat/），持久登录态，支持扫码/手机号登录。依赖：python3-gi、gir1.2-gtk-3.0、gir1.2-webkit2-4.0。
+- **B. Wine 运行官方 Windows 客户端（真正的官方客户端，可选）**：账号菜单 →「登录豆包账号」→「B Wine 官方客户端」，或「工作台」页 →「B：Wine 官方客户端」。
+  - 助手会先检测 Wine；如尚未安装，点击窗口里的「复制安装 Wine 命令」：
+    `sudo apt install wine64 winetricks zstd`（Arch：`sudo pacman -S wine winetricks zstd`）。本软件包不把 Wine 设为强制依赖。
+  - 推荐「离线包一键部署」：选择从官网/商店下载的完整离线安装包（如 `D:\LeStoreDownload\doubao_client_*_store_*.exe`，约 830MB），助手自动扫描官方 PE 资源中的 zstd 流，边解压边解出完整 TAR 到独立 Wine 前缀 `~/.local/share/doubao-wine/prefix/drive_c/DoubaoOfficial`，**不需要 7-Zip，不需要联网，也不受官方安装器在 Wine 6 下 0xc06d007e 崩溃影响**。
+  - 「运行官方安装器」走标准安装流程；如官方安装器在旧 Wine 下崩溃，请改用上面的离线包一键部署，或升级到较新的 Wine 9/10/11。
+  - 注意：Wine 运行官方 Chromium/Electron 客户端在不同 Wine 版本与显卡驱动下兼容性有差异；若启动异常，请用 A 模式或更新 Wine/显卡驱动。
+- 两种模式只用于「账号与多端同步」；本地任务（Word/PPT/Excel、整理、终端等）仍由 Rust+GTK3 原生引擎在本机执行，不依赖网页、不依赖 Wine。
+- 模型面板中的 19 个模型与倍率为界面偏好选项；本地任务由本机 Python 引擎完成，不调用云端大模型。
 
 ## 运行环境
 Ubuntu 22.04 / 24.04（或 Debian 12+ 等 GTK3 桌面发行版），依赖：libgtk-3-0、python3、xdg-utils、fonts-noto-cjk；
@@ -74,10 +84,10 @@ Priority: optional
 Architecture: amd64
 Installed-Size: $SIZE_KB
 Depends: python3, libgtk-3-0 | libgtk-3-0t64, xdg-utils, fonts-noto-cjk, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.0 | gir1.2-webkit2-4.1
-Recommends: libnotify-bin, desktop-file-utils
+Suggests: wine64 | wine, winetricks, zstd, libnotify-bin, desktop-file-utils
 Maintainer: Local Build <build@localhost>
-Description: 豆包 Linux 原生桌面客户端（Rust + GTK3，非网页壳）
- 照 Windows 端豆包桌面客户端界面重写的原生 GTK3 应用，内置本地工作任务引擎与原生 API 对话。
+Description: 豆包 Linux 原生桌面客户端（Rust + GTK3；账号同步可选 A 网页 / B Wine）
+ 照 Windows 端豆包桌面客户端界面重写的原生 GTK3 应用，内置本地工作任务引擎与原生 API 对话；账号同步可选内嵌官方网页或 Wine 运行官方 Windows 客户端。
 EOF
 cat > "$STAGE/DEBIAN/postinst" <<'DOC'
 #!/bin/sh
