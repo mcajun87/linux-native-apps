@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=搜狗风格输入法设置
+Name[en]=Sogou-style IME Settings
+Comment=配置 Fcitx5 搜狗风格候选窗、大词库与输入增强
+Exec=/usr/bin/sogou-ime-config
+Icon=fcitx
+Terminal=false
+Categories=Settings;Utility;
+StartupNotify=true

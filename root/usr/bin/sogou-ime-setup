@@ -1,0 +1,105 @@
+#!/usr/bin/python3
+# -*- coding: utf-8 -*-
+"""搜狗风格输入法一键配置：为当前用户写入 Fcitx5 拼音方案、搜狗风格候选窗、大词库与输入法环境变量。"""
+import os, sys, shutil, subprocess
+
+PROFILE = """[Groups/0]
+Name=Default
+Default Layout=us
+DefaultIM=pinyin
+
+[Groups/0/Items/0]
+Name=keyboard-us
+Layout=
+
+[Groups/0/Items/1]
+Name=pinyin
+Layout=
+
+[GroupOrder]
+0=Default
+"""
+
+ENV_SH = "export GTK_IM_MODULE=fcitx\nexport QT_IM_MODULE=fcitx\nexport XMODIFIERS=@im=fcitx\nexport SDL_IM_MODULE=fcitx\nexport GLFW_IM_MODULE=ibus\n"
+
+PINYIN_CONF = """[Pinyin]
+PageSize=7
+CloudPinyin=True
+Prediction=True
+PredictionSize=5
+"""
+
+CLOUD_CONF = """[CloudPinyin]
+MinimumPinyinLength=3
+Backend=Baidu
+"""
+
+def theme_name():
+    p = os.path.expanduser("~/.config/sogou-ime/theme")
+    try:
+        t = open(p, encoding="utf-8").read().strip().lower()
+        if t == "light":
+            return "Sogou-Light"
+    except Exception:
+        pass
+    return "Sogou-Dark"
+
+def classic(theme):
+    return f"""Theme={theme}
+DarkTheme={theme}
+Font="Sans 11"
+MenuFont="Sans 11"
+TrayFont="Sans 11"
+Vertical Candidate List=False
+WheelForPaging=True
+Show Candidate Number=True
+Use Per Screen DPI=True
+PerScreenDPI=True
+"""
+
+def main():
+    quiet = "--quiet" in sys.argv
+    theme = theme_name()
+    home = os.path.expanduser("~")
+    cfg = os.path.join(home, ".config", "fcitx5")
+    os.makedirs(os.path.join(cfg, "conf"), exist_ok=True)
+    os.makedirs(os.path.join(home, ".local", "share", "fcitx5", "pinyin", "dictionaries"), exist_ok=True)
+    # 已有配置先备份，避免覆盖用户自定义
+    for rel, text in (("profile", PROFILE), ("conf/classicui.conf", classic(theme)),
+                      ("conf/pinyin.conf", PINYIN_CONF), ("conf/cloudpinyin.conf", CLOUD_CONF)):
+        p = os.path.join(cfg, rel)
+        if os.path.exists(p) and os.path.getsize(p) > 0:
+            bk = p + ".pre-sogou-theme.bak"
+            if not os.path.exists(bk):
+                shutil.copyfile(p, bk)
+            if rel == "profile":
+                continue  # 方案不覆盖
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(text)
+    envd = os.path.join(home, ".config", "environment.d")
+    os.makedirs(envd, exist_ok=True)
+    with open(os.path.join(envd, "90-fcitx5.conf"), "w", encoding="utf-8") as f:
+        f.write(ENV_SH)
+    xp = os.path.join(home, ".xprofile")
+    try:
+        txt = open(xp, encoding="utf-8").read() if os.path.exists(xp) else ""
+        if "# >>> fcitx5 sogou >>>" not in txt:
+            with open(xp, "a", encoding="utf-8") as f:
+                f.write("\n# >>> fcitx5 sogou >>>\n" + ENV_SH + "# <<< fcitx5 sogou <<<\n")
+    except Exception:
+        pass
+    if shutil.which("im-config"):
+        subprocess.run(["im-config", "-n", "fcitx5"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # 尝试重启 fcitx5 使主题与配置生效
+    if shutil.which("fcitx5-remote"):
+        subprocess.run(["fcitx5-remote", "-r"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not quiet:
+        msg = "搜狗风格输入法已配置完成（主题：%s，词库：搜狗/社区大词库）。请注销并重新登录，然后按 Ctrl+空格 切换中英文输入。" % ("深色" if theme == "Sogou-Dark" else "浅色")
+        print(msg)
+        if shutil.which("notify-send"):
+            subprocess.run(["notify-send", "输入法设置", msg])
+        elif shutil.which("zenity"):
+            subprocess.run(["zenity", "--info", "--text=" + msg])
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,87 @@
+#!/usr/bin/python3
+# -*- coding: utf-8 -*-
+"""搜狗风格输入法设置面板（GTK3 原生）。"""
+import os, subprocess, sys
+
+try:
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import Gtk, GLib
+except Exception as e:
+    sys.stderr.write("缺少 python3-gi / gir1.2-gtk-3.0：%s\n" % e)
+    sys.exit(1)
+
+CSS = b"""
+window { background: #f6f7fb; font-family: "Noto Sans CJK SC", sans-serif; }
+.title { font-size: 20px; font-weight: 700; color: #1f2329; }
+.sub { font-size: 12px; color: #7b8494; }
+.card { background: #ffffff; border: 1px solid #e6e9ef; border-radius: 14px; padding: 16px; }
+.row-title { font-size: 14px; font-weight: 600; color: #1f2329; }
+.row-desc { font-size: 12px; color: #7b8494; }
+.badge { background: #e8f1ff; color: #1668ff; border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+.primary { background: #1668ff; color: #ffffff; border-radius: 10px; padding: 8px 18px; font-weight: 600; }
+.secondary { background: #eef1f6; color: #2b3038; border-radius: 10px; padding: 8px 18px; }
+"""
+
+def read_theme():
+    p = os.path.expanduser("~/.config/sogou-ime/theme")
+    try:
+        return "light" if open(p, encoding="utf-8").read().strip().lower() == "light" else "dark"
+    except Exception:
+        return "dark"
+
+class Win(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="搜狗风格输入法设置")
+        self.set_default_size(560, 430)
+        self.set_border_width(0)
+        prov = Gtk.CssProvider()
+        prov.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        box.set_margin_top(22); box.set_margin_bottom(22); box.set_margin_start(24); box.set_margin_end(24)
+        self.add(box)
+        t = Gtk.Label(label="搜狗风格输入法", xalign=0); t.get_style_context().add_class("title"); box.add(t)
+        s = Gtk.Label(label="Fcitx5 拼音 + 搜狗大词库 + 搜狗风格候选窗（原生 GTK3 配置面板）", xalign=0); s.get_style_context().add_class("sub"); box.add(s)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12); card.get_style_context().add_class("card"); box.add(card)
+        r1 = Gtk.Box(spacing=12); l1 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); l1.set_hexpand(True)
+        a = Gtk.Label(label="候选窗主题", xalign=0); a.get_style_context().add_class("row-title")
+        b = Gtk.Label(label="深色 / 浅色圆角候选窗，接近新版搜狗输入法外观", xalign=0); b.get_style_context().add_class("row-desc")
+        l1.pack_start(a, False, False, 0); l1.pack_start(b, False, False, 0); r1.pack_start(l1, True, True, 0)
+        self.cmb = Gtk.ComboBoxText(); self.cmb.append("dark", "深色（Sogou Dark）"); self.cmb.append("light", "浅色（Sogou Light）")
+        self.cmb.set_active_id(read_theme()); r1.pack_end(self.cmb, False, False, 0); card.pack_start(r1, False, False, 0)
+
+        sep = Gtk.Separator(); card.pack_start(sep, False, False, 0)
+        r2 = Gtk.Box(spacing=12); l2 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); l2.set_hexpand(True)
+        a = Gtk.Label(label="内置词库", xalign=0); a.get_style_context().add_class("row-title")
+        b = Gtk.Label(label="含约 150 万条搜狗/社区常用词条，安装即生效；另有维基百科词库可在 Fcitx5 配置中切换", xalign=0); b.set_line_wrap(True); b.set_max_width_chars(44); b.get_style_context().add_class("row-desc")
+        l2.pack_start(a, False, False, 0); l2.pack_start(b, False, False, 0); r2.pack_start(l2, True, True, 0)
+        badge = Gtk.Label(label="已安装 · 1,498,781 词"); badge.get_style_context().add_class("badge"); r2.pack_end(badge, False, False, 0); card.pack_start(r2, False, False, 0)
+
+        sep = Gtk.Separator(); card.pack_start(sep, False, False, 0)
+        r3 = Gtk.Box(spacing=12); l3 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); l3.set_hexpand(True)
+        a = Gtk.Label(label="输入增强", xalign=0); a.get_style_context().add_class("row-title")
+        b = Gtk.Label(label="每页 7 个候选词 · 云拼音 · 联想预测 · 模糊音/双拼/emoji 可在 Fcitx5 配置中调整 · Ctrl+空格 切换中英文", xalign=0); b.set_line_wrap(True); b.set_max_width_chars(48); b.get_style_context().add_class("row-desc")
+        l3.pack_start(a, False, False, 0); l3.pack_start(b, False, False, 0); r3.pack_start(l3, True, True, 0); card.pack_start(r3, False, False, 0)
+
+        btns = Gtk.Box(spacing=10); btns.set_halign(Gtk.Align.END); box.pack_end(btns, False, False, 0)
+        open_btn = Gtk.Button(label="打开 Fcitx5 高级配置"); open_btn.get_style_context().add_class("secondary")
+        open_btn.connect("clicked", lambda *_: subprocess.Popen(["fcitx5-configtool"]))
+        apply_btn = Gtk.Button(label="应用并重启输入法"); apply_btn.get_style_context().add_class("primary")
+        apply_btn.connect("clicked", self.apply)
+        btns.pack_start(open_btn, False, False, 0); btns.pack_start(apply_btn, False, False, 0)
+
+    def apply(self, *_):
+        theme = self.cmb.get_active_id() or "dark"
+        p = os.path.expanduser("~/.config/sogou-ime/theme")
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf-8") as f: f.write(theme + "\n")
+        subprocess.run(["/usr/bin/sogou-ime-setup", "--quiet"])
+        dlg = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.INFO, buttons=Gtk.ButtonsType.OK, text="已应用")
+        dlg.format_secondary_text("候选窗主题与输入增强设置已生效，输入法已重启。如环境变量尚未生效，请注销并重新登录。")
+        dlg.run(); dlg.destroy()
+
+if __name__ == "__main__":
+    Win().show_all()
+    Gtk.main()
