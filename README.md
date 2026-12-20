@@ -8,5 +8,6 @@
 | `thinkpad-native` | ThinkPad 电脑管家 2.0.1 | Rust + GTK3 | 电池养护、散热与性能、硬件信息、启动项、设置；常驻约 15–17 MB |
 | `sogou-ime` | 搜狗风格输入法 1.1.0 | Fcitx5 + GTK3 | 29MB 大词库、云拼音/预测、圆角皮肤、设置面板 |
 | `huorong-native` | 火绒安全软件 1.0.0 | Rust + GTK3 | 病毒查杀、隔离区、文件粉碎、启动项管理、系统基线检查 |
+| `ttplayer-native` | 千千静听 7.1 | Rust + GTK3 | 原版经典皮肤、真实播放、LRC 歌词、M3U 播放列表、10 段均衡器 |
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
