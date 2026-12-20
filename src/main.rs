@@ -54,7 +54,7 @@ fn main() {
                 // 开发模式：源码目录在二进制上两级/三级处
                 let mut d = exe.parent().map(|x| x.to_path_buf()).unwrap_or_default();
                 while d.components().count() > 2 {
-                    if d.join("src/worker.py").exists() {
+                    if d.join("src/bin/doubao-worker.rs").exists() {
                         return d.to_string_lossy().to_string();
                     }
                     d = d.parent().map(|x| x.to_path_buf()).unwrap_or_default();

@@ -182,23 +182,28 @@ pub fn start_worker(ui: &Rc<Ui>, state: &SharedState, prompt: String) {
 
     let tx = state.borrow().worker_tx.clone();
     let app_dir = state.borrow().app_dir.clone();
-    let worker_py = format!("{}/src/worker.py", app_dir);
-    if !std::path::Path::new(&worker_py).exists() {
-        let msg = format!("找不到本地任务引擎：{}", worker_py);
+    let worker_bin = std::env::var("DOUBAO_WORKER").ok().or_else(|| {
+        let p1 = format!("{}/bin/doubao-worker", app_dir);
+        if std::path::Path::new(&p1).exists() { return Some(p1); }
+        let p2 = std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("doubao-worker")));
+        if let Some(p2) = p2 { if p2.exists() { return Some(p2.to_string_lossy().to_string()); } }
+        None
+    }).unwrap_or_else(|| "/usr/lib/doubao-desktop/bin/doubao-worker".into());
+    if !std::path::Path::new(&worker_bin).exists() {
+        let msg = format!("找不到 Rust 本地任务引擎：{}", worker_bin);
         if let Some(tx) = tx { let _ = tx.send(WorkerEvent::Exit { record_id: id, code: -1, stderr: msg }); }
         return;
     }
+    let spawn_dir = if app_dir.is_empty() { "/tmp".to_string() } else { app_dir.clone() };
     std::thread::spawn(move || {
-        let mut cmd = Command::new("python3");
-        cmd.arg(&worker_py).arg(&task_file)
-            .current_dir(&app_dir)
-            .env("PYTHONIOENCODING", "utf-8")
-            .env("PYTHONUTF8", "1")
+        let mut cmd = Command::new(&worker_bin);
+        cmd.arg(&task_file)
+            .current_dir(&spawn_dir)
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut child = match cmd.spawn() {
             Ok(c) => c,
             Err(e) => {
-                if let Some(tx) = tx { let _ = tx.send(WorkerEvent::Exit { record_id: id, code: -1, stderr: format!("无法启动 python3：{}", e) }); }
+                if let Some(tx) = tx { let _ = tx.send(WorkerEvent::Exit { record_id: id, code: -1, stderr: format!("无法启动 Rust 本地任务引擎：{}", e) }); }
                 return;
             }
         };

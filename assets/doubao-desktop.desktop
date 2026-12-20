@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=豆包
-Name[zh_CN]=豆包
-Name[en]=Doubao
+Name[zh_CN]=豆包电脑版
+Name[en]=Doubao Desktop
 GenericName=AI 助理
-Comment=豆包电脑版 Linux 原生桌面客户端（GTK3 + Rust 本地任务）
+Comment=豆包电脑版 Linux 原生客户端（纯 Rust + GTK3，不内嵌网页）
 Exec=/usr/bin/doubao-desktop %U
 Icon=doubao-desktop
 Terminal=false
