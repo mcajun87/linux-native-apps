@@ -1,0 +1,600 @@
+use crate::model::*;
+use crate::ui::Ui;
+use gtk::glib;
+use gtk::prelude::*;
+use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{ChildStdin, Command, Stdio};
+use std::rc::Rc;
+use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+#[derive(Clone, PartialEq, Debug)]
+pub enum View {
+    Welcome,
+    Work(String),
+    Chat,
+    Cloud,
+}
+
+#[derive(Default)]
+pub struct Drafts {
+    pub folder: Option<String>,
+    pub files: Vec<String>,
+}
+
+pub struct RunningTask {
+    pub record_id: String,
+    pub pid: i32,
+    pub stdin: Arc<Mutex<Option<ChildStdin>>>,
+    pub task_file: String,
+}
+
+pub struct AppState {
+    pub data: AppData,
+    pub view: View,
+    pub running: Option<RunningTask>,
+    pub drafts: Drafts,
+    pub settings_tab: String,
+    pub chat_busy: bool,
+    pub app_dir: String,
+    pub worker_tx: Option<mpsc::Sender<WorkerEvent>>,
+}
+
+pub type SharedState = Rc<RefCell<AppState>>;
+
+pub enum WorkerEvent {
+    Started { record_id: String, pid: i32, stdin: Arc<Mutex<Option<ChildStdin>>> },
+    Ev { record_id: String, value: Value },
+    Exit { record_id: String, code: i32, stderr: String },
+}
+
+pub fn save_state(state: &SharedState) {
+    save_data(&state.borrow().data);
+}
+
+pub fn notify_desktop(title: &str, body: &str) {
+    let _ = Command::new("notify-send")
+        .arg("--app-name=豆包")
+        .arg(title)
+        .arg(body)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+}
+
+pub fn open_path(path: &str) {
+    let _ = Command::new("xdg-open").arg(path).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
+}
+
+pub fn active_project_path(state: &SharedState) -> Option<String> {
+    let s = state.borrow();
+    if let Some(pid) = &s.data.active_project {
+        if let Some(p) = s.data.projects.iter().find(|p| &p.id == pid) {
+            if !p.path.trim().is_empty() {
+                return Some(p.path.clone());
+            }
+        }
+    }
+    None
+}
+
+pub fn build_task_json(state: &SharedState, ui: &Rc<Ui>, record_id: &str, prompt: &str) -> (Value, String, String) {
+    let s = state.borrow();
+    let proj_name = if let Some(pid) = &s.data.active_project {
+        s.data.projects.iter().find(|p| &p.id == pid).map(|p| p.name.clone()).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let folder = if !proj_name.is_empty() {
+        active_project_path(state).unwrap_or_default()
+    } else if let Some(f) = &s.drafts.folder {
+        f.clone()
+    } else {
+        String::new()
+    };
+    let out_base = default_out_base(&s.data);
+    let _ = ui;
+    let ts = chrono::Local::now().format("%Y%m%d%H%M%S").to_string();
+    let suffix: String = format!("{:06}", now_ms() % 1_000_000).chars().take(3).collect();
+    let out_dir = format!("{}/任务_{}_{}", out_base.trim_end_matches('/'), ts, suffix);
+    let task = json!({
+        "prompt": prompt,
+        "context": {
+            "folder": folder,
+            "files": s.drafts.files.clone(),
+            "projectPath": folder,
+            "projectName": proj_name,
+        },
+        "mode": s.data.settings.confirm_mode,
+        "out_dir": out_dir,
+    });
+    (task, out_dir, proj_name)
+}
+
+pub fn start_worker(ui: &Rc<Ui>, state: &SharedState, prompt: String) {
+    if state.borrow().running.is_some() {
+        ui.toast("已有任务正在运行，请先停止当前任务");
+        return;
+    }
+    let prompt = prompt.trim().to_string();
+    if prompt.is_empty() {
+        ui.toast("请输入任务内容");
+        return;
+    }
+    let (task, out_dir, proj_name) = build_task_json(state, ui, "pending", &prompt);
+    let id = format!("t{}_{}", now_ms(), (now_ms() % 997) as u32);
+    let task_file = format!("/tmp/doubao-native-task-{}.json", id);
+    if let Err(e) = fs::write(&task_file, serde_json::to_string(&task).unwrap_or_default()) {
+        ui.toast(&format!("无法写入任务文件：{}", e));
+        return;
+    }
+    let settings = state.borrow().data.settings.clone();
+    let run_label = if settings.run_mode == "cloud" { "云端运行" } else { "本地电脑运行" };
+    let mode_label = if settings.confirm_mode == "auto" { "自动执行" } else { "每次确认" };
+    let goal_ctx = {
+        let s = state.borrow();
+        let mut ctx = Vec::new();
+        if let Some(f) = &s.drafts.folder { ctx.push(format!("本地文件夹：{}", f)); }
+        for f in &s.drafts.files { ctx.push(format!("本地文件：{}", base_name(f))); }
+        ctx.join(" · ")
+    };
+    {
+        let mut s = state.borrow_mut();
+        let rec = Record {
+            id: id.clone(),
+            title: "正在准备任务…".into(),
+            prompt: prompt.clone(),
+            ts: now_ms(),
+            status: "运行中".into(),
+            steps: Vec::new(),
+            logs: Vec::new(),
+            artifacts: Vec::new(),
+            summary: String::new(),
+            mode_label: format!("豆包工作 · {}", if s.data.settings.plan_mode { "计划模式" } else { "执行模式" }),
+            device_label: run_label.into(),
+            confirm_label: mode_label.into(),
+            plan_mode: s.data.settings.plan_mode,
+            goal_mode: s.data.settings.goal_mode,
+            project_name: proj_name,
+            context_folder: Some(if !goal_ctx.is_empty() { goal_ctx } else { "默认工作目录".into() }),
+            context_files: s.drafts.files.clone(),
+            out_dir: out_dir.clone(),
+            artifact_kind: String::new(),
+            confirm: None,
+            task_type: String::new(),
+            started: false,
+        };
+        s.data.history.insert(0, rec);
+        if s.data.history.len() > 200 { s.data.history.truncate(200); }
+        s.view = View::Work(id.clone());
+        s.drafts = Drafts::default();
+        s.running = Some(RunningTask { record_id: id.clone(), pid: 0, stdin: Arc::new(Mutex::new(None)), task_file: task_file.clone() });
+    }
+    save_state(state);
+    ui.set_prompt("");
+    ui.refresh_all(state);
+    ui.update_send_button(true);
+
+    let tx = state.borrow().worker_tx.clone();
+    let app_dir = state.borrow().app_dir.clone();
+    let worker_py = format!("{}/src/worker.py", app_dir);
+    if !std::path::Path::new(&worker_py).exists() {
+        let msg = format!("找不到本地任务引擎：{}", worker_py);
+        if let Some(tx) = tx { let _ = tx.send(WorkerEvent::Exit { record_id: id, code: -1, stderr: msg }); }
+        return;
+    }
+    std::thread::spawn(move || {
+        let mut cmd = Command::new("python3");
+        cmd.arg(&worker_py).arg(&task_file)
+            .current_dir(&app_dir)
+            .env("PYTHONIOENCODING", "utf-8")
+            .env("PYTHONUTF8", "1")
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                if let Some(tx) = tx { let _ = tx.send(WorkerEvent::Exit { record_id: id, code: -1, stderr: format!("无法启动 python3：{}", e) }); }
+                return;
+            }
+        };
+        let pid = child.id() as i32;
+        let stdin = Arc::new(Mutex::new(child.stdin.take()));
+        if let Some(tx) = &tx { let _ = tx.send(WorkerEvent::Started { record_id: id.clone(), pid, stdin: stdin.clone() }); }
+        let errbuf = Arc::new(Mutex::new(String::new()));
+        let stderr_handle = child.stderr.take().map(|se| {
+            let eb = errbuf.clone();
+            std::thread::spawn(move || {
+                for line in BufReader::new(se).lines().map_while(Result::ok) {
+                    let mut b = eb.lock().unwrap();
+                    if b.len() < 8000 { b.push_str(&line); b.push('\n'); }
+                }
+            })
+        });
+        if let Some(out) = child.stdout.take() {
+            for line in BufReader::new(out).lines().map_while(Result::ok) {
+                let t = line.trim();
+                if t.is_empty() { continue; }
+                if let Ok(v) = serde_json::from_str::<Value>(t) {
+                    if let Some(tx) = &tx { let _ = tx.send(WorkerEvent::Ev { record_id: id.clone(), value: v }); }
+                }
+            }
+        }
+        let code = child.wait().map(|s| s.code().unwrap_or(-1)).unwrap_or(-1);
+        if let Some(h) = stderr_handle { let _ = h.join(); }
+        drop(stdin);
+        let stderr = errbuf.lock().unwrap().clone();
+        if let Some(tx) = &tx { let _ = tx.send(WorkerEvent::Exit { record_id: id.clone(), code, stderr }); }
+    });
+}
+
+fn find_record<'a>(records: &'a mut Vec<Record>, id: &str) -> Option<&'a mut Record> {
+    records.iter_mut().find(|r| r.id == id)
+}
+
+fn is_viewing(state: &SharedState, id: &str) -> bool {
+    matches!(&state.borrow().view, View::Work(x) if x == id)
+}
+
+fn current_running(state: &SharedState, id: &str) -> bool {
+    state.borrow().running.as_ref().map(|r| r.record_id == id).unwrap_or(false)
+}
+
+pub fn handle_worker_event(ui: &Rc<Ui>, state: &SharedState, ev: WorkerEvent) {
+    match ev {
+        WorkerEvent::Started { record_id, pid, stdin } => {
+            let mut s = state.borrow_mut();
+            if let Some(r) = s.running.as_mut() {
+                if r.record_id == record_id {
+                    r.pid = pid;
+                    *r.stdin.lock().unwrap() = stdin.lock().unwrap().take();
+                }
+            }
+            if let Some(rec) = find_record(&mut s.data.history, &record_id) {
+                rec.started = true;
+            }
+        }
+        WorkerEvent::Ev { record_id, value } => {
+            let ev_name = value.get("event").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let mut changed_hist = false;
+            let mut finished = false;
+            let mut failed = false;
+            let mut done_msg = String::new();
+            if ev_name == "exit" { return; }
+            {
+                let mut s = state.borrow_mut();
+                let rec = match find_record(&mut s.data.history, &record_id) { Some(r) => r, None => return };
+                if rec.status == "已取消" || rec.status == "已停止" { return; }
+                match ev_name.as_str() {
+                    "plan" => {
+                        if let Some(t) = value.get("title").and_then(|v| v.as_str()) {
+                            if !t.trim().is_empty() { rec.title = t.trim().to_string(); changed_hist = true; }
+                        } else if rec.title == "正在准备任务…" {
+                            rec.title = short_prompt(&rec.prompt);
+                            changed_hist = true;
+                        }
+                        if let Some(tt) = value.get("task_type").and_then(|v| v.as_str()) { rec.task_type = tt.to_string(); }
+                        rec.steps.clear();
+                        if let Some(arr) = value.get("steps").and_then(|v| v.as_array()) {
+                            for st in arr {
+                                let text = if let Some(x) = st.as_str() { x.to_string() } else { st.get("text").and_then(|v| v.as_str()).unwrap_or("").to_string() };
+                                rec.steps.push(Step { text, status: "pending".into() });
+                            }
+                        }
+                    }
+                    "step" => {
+                        if let Some(idx) = value.get("index").and_then(|v| v.as_u64()) {
+                            if let Some(st) = rec.steps.get_mut(idx as usize) {
+                                st.status = value.get("status").and_then(|v| v.as_str()).unwrap_or("running").to_string();
+                            }
+                        }
+                    }
+                    "log" => {
+                        let text = value.get("text").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                        if !text.is_empty() {
+                            rec.logs.push(text);
+                            if rec.logs.len() > 240 { rec.logs.remove(0); }
+                        }
+                    }
+                    "need_confirm" => {
+                        let msg = value.get("message").and_then(|v| v.as_str()).unwrap_or("是否继续？").to_string();
+                        rec.confirm = Some(Confirm { message: msg, pending: true, answer: String::new() });
+                        rec.status = "等待确认".into();
+                    }
+                    "artifact" => {
+                        let name = value.get("name").and_then(|v| v.as_str()).unwrap_or("产物").to_string();
+                        let path = value.get("path").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                        let kind = value.get("kind").and_then(|v| v.as_str()).unwrap_or("file").to_string();
+                        let size = value.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+                        let size_text = value.get("size_text").and_then(|v| v.as_str()).map(|s| s.to_string()).unwrap_or_else(|| format!("{} B", size));
+                        let preview = value.get("preview").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                        rec.artifacts.push(Artifact { name, path, kind: kind.clone(), size, size_text, preview });
+                        rec.artifact_kind = kind;
+                    }
+                    "done" => {
+                        rec.status = "已完成".into();
+                        if let Some(m) = value.get("message").and_then(|v| v.as_str()) {
+                            rec.summary = m.to_string(); done_msg = m.to_string();
+                        }
+                        if let Some(t) = value.get("title").and_then(|v| v.as_str()) {
+                            if !t.trim().is_empty() { rec.title = t.to_string(); changed_hist = true; }
+                        }
+                        if let Some(tt) = value.get("task_type").and_then(|v| v.as_str()) { rec.task_type = tt.to_string(); }
+                        if let Some(od) = value.get("out_dir").and_then(|v| v.as_str()) { if !od.is_empty() { rec.out_dir = od.to_string(); } }
+                        if let Some(c) = rec.confirm.as_mut() { c.pending = false; }
+                        finished = true; changed_hist = true;
+                    }
+                    "error" => {
+                        let msg = value.get("message").and_then(|v| v.as_str()).unwrap_or("任务执行失败").to_string();
+                        rec.status = "失败".into();
+                        rec.summary = msg.clone();
+                        if let Some(c) = rec.confirm.as_mut() { c.pending = false; }
+                        finished = true; failed = true; changed_hist = true;
+                    }
+                    _ => {}
+                }
+            }
+            let viewing = is_viewing(state, &record_id);
+            if viewing {
+                if ev_name == "log" { ui.render_thread(state); }
+                else { ui.refresh_view(state); }
+            }
+            if changed_hist { ui.refresh_sidebar(state); save_state(state); }
+            if finished {
+                let was_running = current_running(state, &record_id);
+                if was_running {
+                    let rf = { let mut s = state.borrow_mut(); if s.running.as_ref().map(|r| r.record_id == record_id).unwrap_or(false) { s.running.take() } else { None } };
+                    if let Some(rt) = rf { let _ = fs::remove_file(&rt.task_file); }
+                    if viewing { ui.refresh_view(state); }
+                }
+                if ev_name == "done" {
+                    let (nd, ns) = { let s = state.borrow(); (s.data.settings.notify_done, s.data.settings.notify_sound) };
+                    ui.toast(&format!("任务完成：{}", short_prompt(done_msg.trim_start_matches("任务已结束："))));
+                    if nd { notify_desktop("豆包 · 任务完成", &done_msg); }
+                    if ns { if let Some(d) = gtk::gdk::Display::default() { d.beep(); } }
+                } else if failed {
+                    let (ne, ns) = { let s = state.borrow(); (s.data.settings.notify_error, s.data.settings.notify_sound) };
+                    ui.toast("任务执行失败，详情请查看对话窗口");
+                    if ne { notify_desktop("豆包 · 任务失败", &done_msg); }
+                    if ns { if let Some(d) = gtk::gdk::Display::default() { d.beep(); } }
+                }
+                ui.update_send_button(false);
+                ui.refresh_bench(state);
+                ui.refresh_composer(state);
+                save_state(state);
+            }
+        }
+        WorkerEvent::Exit { record_id, code, stderr } => {
+            let _ = fs::remove_file(format!("/tmp/doubao-native-task-{}.json", record_id));
+            let mut cleanup_running = false;
+            let mut final_status: Option<(String, String)> = None;
+            {
+                let mut s = state.borrow_mut();
+                if let Some(rec) = find_record(&mut s.data.history, &record_id) {
+                    if rec.status == "运行中" || rec.status == "等待确认" {
+                        if code == 0 {
+                            rec.status = "已完成".into();
+                            if rec.summary.is_empty() { rec.summary = "任务已结束，产物已写入输出目录。".into(); }
+                            final_status = Some(("done".into(), rec.summary.clone()));
+                        } else {
+                            rec.status = "失败".into();
+                            let tail: String = stderr.lines().rev().take(3).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join(" | ");
+                            rec.summary = if tail.trim().is_empty() { format!("本地任务引擎异常退出（退出码 {}）", code) } else { format!("任务失败（退出码 {}）：{}", code, tail) };
+                            final_status = Some(("fail".into(), rec.summary.clone()));
+                        }
+                        if let Some(c) = rec.confirm.as_mut() { c.pending = false; }
+                    }
+                }
+                if s.running.as_ref().map(|r| r.record_id == record_id).unwrap_or(false) {
+                    s.running.take();
+                    cleanup_running = true;
+                }
+            }
+            if let Some((kind, msg)) = final_status {
+                if cleanup_running {
+                    if kind == "done" {
+                        let (nd, ns) = { let s = state.borrow(); (s.data.settings.notify_done, s.data.settings.notify_sound) };
+                        ui.toast(&format!("任务完成：{}", short_prompt(&msg)));
+                        if nd { notify_desktop("豆包 · 任务完成", &msg); }
+                        if ns { if let Some(d) = gtk::gdk::Display::default() { d.beep(); } }
+                    } else {
+                        let (ne, ns) = { let s = state.borrow(); (s.data.settings.notify_error, s.data.settings.notify_sound) };
+                        ui.toast("任务执行失败，详情请查看对话窗口");
+                        if ne { notify_desktop("豆包 · 任务失败", &msg); }
+                        if ns { if let Some(d) = gtk::gdk::Display::default() { d.beep(); } }
+                    }
+                    ui.update_send_button(false);
+                }
+                save_state(state);
+                ui.refresh_sidebar(state);
+                if is_viewing(state, &record_id) { ui.refresh_view(state); }
+                ui.refresh_bench(state);
+            }
+        }
+    }
+}
+
+pub fn answer_confirm(ui: &Rc<Ui>, state: &SharedState, yes: bool) {
+    let (rec_id, stdin_arc, pid) = {
+        let s = state.borrow();
+        match &s.running {
+            Some(r) => (r.record_id.clone(), r.stdin.clone(), r.pid),
+            None => { ui.toast("没有等待确认的任务"); return; }
+        }
+    };
+    let wrote = {
+        let mut guard = stdin_arc.lock().unwrap();
+        if let Some(stdin) = guard.as_mut() {
+            let line = if yes { "yes\n" } else { "no\n" };
+            let ok = stdin.write_all(line.as_bytes()).is_ok() && stdin.flush().is_ok();
+            ok
+        } else { false }
+    };
+    if !wrote {
+        let _ = pid;
+        ui.toast("确认通道不可用，请停止任务后重试");
+        return;
+    }
+    {
+        let mut s = state.borrow_mut();
+        if let Some(rec) = find_record(&mut s.data.history, &rec_id) {
+            if let Some(c) = rec.confirm.as_mut() {
+                c.pending = false;
+                c.answer = if yes { "yes".into() } else { "no".into() };
+            }
+            if rec.status == "等待确认" { rec.status = "运行中".into(); }
+        }
+    }
+    save_state(state);
+    ui.refresh_view(state);
+    ui.refresh_sidebar(state);
+    ui.refresh_bench(state);
+}
+
+pub fn stop_worker(ui: &Rc<Ui>, state: &SharedState) {
+    let (rec_id, pid, stdin_arc, task_file) = {
+        let mut s = state.borrow_mut();
+        match s.running.take() {
+            Some(r) => (r.record_id, r.pid, r.stdin, r.task_file),
+            None => { ui.toast("当前没有正在运行的任务"); return; }
+        }
+    };
+    {
+        let mut guard = stdin_arc.lock().unwrap();
+        if let Some(stdin) = guard.as_mut() { let _ = stdin.write_all(b"no\n"); let _ = stdin.flush(); }
+    }
+    if pid > 0 {
+        unsafe { libc::kill(pid, libc::SIGTERM); }
+    }
+    let _ = fs::remove_file(&task_file);
+    {
+        let mut s = state.borrow_mut();
+        if let Some(rec) = find_record(&mut s.data.history, &rec_id) {
+            if rec.status == "运行中" || rec.status == "等待确认" {
+                rec.status = "已取消".into();
+                rec.summary = "已停止当前任务（已终止子进程）。".into();
+            }
+            if let Some(c) = rec.confirm.as_mut() { c.pending = false; }
+        }
+    }
+    save_state(state);
+    ui.update_send_button(false);
+    ui.refresh_all(state);
+    ui.toast("已停止当前任务");
+}
+
+pub fn send_chat(ui: &Rc<Ui>, state: &SharedState, text: String) {
+    if state.borrow().chat_busy {
+        ui.toast("正在等待上一条回复，请稍候…");
+        return;
+    }
+    let (key, url, model, mut msgs) = {
+        let s = state.borrow();
+        let key = s.data.settings.api_key.trim().to_string();
+        let url = s.data.settings.api_url.trim().to_string();
+        let model = s.data.settings.api_model.trim().to_string();
+        (key, url, model, s.data.chat.clone())
+    };
+    if key.is_empty() {
+        ui.toast("请先在 设置 → 账号 中配置模型 API Key");
+        ui.open_settings(state, "账号");
+        return;
+    }
+    let mut api_url = if url.is_empty() { "https://ark.cn-beijing.volces.com/api/v3/chat/completions".to_string() } else { url };
+    if !api_url.ends_with("/chat/completions") {
+        api_url = format!("{}/chat/completions", api_url.trim_end_matches('/'));
+    }
+    if !api_url.starts_with("http://") && !api_url.starts_with("https://") {
+        api_url = format!("https://{}", api_url);
+    }
+    msgs.push(ChatMsg { role: "user".into(), content: text.clone() });
+    {
+        let mut s = state.borrow_mut();
+        s.data.chat = msgs.clone();
+        s.chat_busy = true;
+        s.view = View::Chat;
+        if s.data.chat.len() > 100 { let n = s.data.chat.len() - 100; s.data.chat.drain(0..n); }
+    }
+    save_state(state);
+    ui.set_prompt("");
+    ui.refresh_all(state);
+    ui.render_chat(state, true);
+    let (tx, rx) = mpsc::channel::<Result<String, String>>();
+    std::thread::spawn(move || {
+        let payload_msgs: Vec<Value> = msgs.iter().map(|m| json!({"role": m.role, "content": m.content})).collect();
+        let body = json!({"model": model, "messages": payload_msgs, "stream": false});
+        let result: Result<String, String> = (|| {
+            let agent: ureq::Agent = ureq::Agent::config_builder()
+                .timeout_global(Some(Duration::from_secs(120)))
+                .build()
+                .into();
+            let mut resp = agent.post(&api_url)
+                .header("Authorization", &format!("Bearer {}", key))
+                .header("Content-Type", "application/json")
+                .send_json(&body)
+                .map_err(|e| format!("网络请求失败：{}", e))?;
+            let status = resp.status().as_u16();
+            let v: Value = resp.body_mut().read_json::<Value>().map_err(|e| format!("解析响应失败（HTTP {}）：{}", status, e))?;
+            if status >= 400 {
+                let em = v.pointer("/error/message").and_then(|x| x.as_str()).or_else(|| v.get("message").and_then(|x| x.as_str())).unwrap_or("服务端返回错误");
+                return Err(format!("HTTP {}：{}", status, em));
+            }
+            let content = v.pointer("/choices/0/message/content").and_then(|x| x.as_str()).map(|s| s.to_string());
+            match content {
+                Some(c) if !c.trim().is_empty() => Ok(c),
+                _ => {
+                    let err = v.pointer("/error/message").and_then(|x| x.as_str()).unwrap_or("响应中没有 choices[0].message.content");
+                    Err(format!("响应格式不符合 OpenAI 兼容规范：{}", err))
+                }
+            }
+        })();
+        let _ = tx.send(result);
+    });
+    let ui2 = ui.clone();
+    let state2 = state.clone();
+    glib::timeout_add_local(Duration::from_millis(60), move || match rx.try_recv() {
+        Ok(res) => {
+            let content = match res {
+                Ok(c) => c,
+                Err(e) => format!("请求失败：{}", e),
+            };
+            {
+                let mut s = state2.borrow_mut();
+                s.chat_busy = false;
+                s.data.chat.push(ChatMsg { role: "assistant".into(), content: content.clone() });
+            }
+            save_state(&state2);
+            if content.starts_with("请求失败：") { ui2.toast(&content); }
+            if matches!(state2.borrow().view, View::Chat) { ui2.render_chat(&state2, false); }
+            ui2.refresh_view(&state2);
+            glib::ControlFlow::Break
+        }
+        Err(mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+        Err(mpsc::TryRecvError::Disconnected) => {
+            state2.borrow_mut().chat_busy = false;
+            ui2.refresh_view(&state2);
+            glib::ControlFlow::Break
+        }
+    });
+}
+
+pub fn retry_record(ui: &Rc<Ui>, state: &SharedState, id: &str) {
+    let (prompt, proj, folder) = {
+        let s = state.borrow();
+        match s.data.history.iter().find(|r| r.id == id) {
+            Some(r) => (r.prompt.clone(), r.project_name.clone(), r.context_folder.clone()),
+            None => return,
+        }
+    };
+    if prompt.trim().is_empty() { ui.toast("该记录没有可重跑的任务描述"); return; }
+    if !proj.is_empty() {
+        let mut s = state.borrow_mut();
+        if let Some(p) = s.data.projects.iter().find(|p| p.name == proj) { s.data.active_project = Some(p.id.clone()); }
+    }
+    let _ = folder;
+    start_worker(ui, state, prompt);
+}
