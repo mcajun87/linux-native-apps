@@ -1,0 +1,17 @@
+[package]
+name = "image-viewer-native"
+version = "1.0.0"
+edition = "2021"
+description = "看图王 Linux 原生版：纯 Rust + GTK3 图片浏览器（缩放、旋转、翻转、幻灯片、缩略导航）"
+publish = false
+
+[dependencies]
+gtk = { version = "0.19", features = ["v3_24"] }
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+panic = "abort"
+codegen-units = 1
