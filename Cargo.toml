@@ -1,6 +1,6 @@
 [package]
 name = "toolbox-native"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 description = "图吧工具箱 Linux 原生版：纯 Rust + GTK3 硬件检测、存储/温度/内存/磁盘测速与系统诊断"
 publish = false
