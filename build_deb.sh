@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-VER="1.1.0"
+VER="1.2.0"
 OUT="$ROOT/dist"; mkdir -p "$OUT"
 STAGE="$(mktemp -d /tmp/sogou-ime.XXXXXX)"; trap 'rm -rf "$STAGE"' EXIT
 cp -a "$ROOT/root/." "$STAGE/"

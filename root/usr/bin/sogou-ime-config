@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 # -*- coding: utf-8 -*-
-"""搜狗风格输入法设置面板（GTK3 原生）。"""
-import os, subprocess, sys
+"""搜狗风格输入法设置面板（GTK3 原生）：主题、横竖排、每页候选数、全拼/双拼及方案、云拼音、预测、模糊音、Emoji。"""
+import os, json, subprocess, sys
 
 try:
     import gi
@@ -11,77 +11,211 @@ except Exception as e:
     sys.stderr.write("缺少 python3-gi / gir1.2-gtk-3.0：%s\n" % e)
     sys.exit(1)
 
+SP_LABELS = [
+    ("Xiaohe", "小鹤双拼"), ("Ziranma", "自然码"), ("MS", "微软双拼"),
+    ("Ziguang", "紫光双拼"), ("ABC", "智能ABC"), ("PinyinJiajia", "拼音加加"),
+    ("Zhongwenzhixing", "中文之星"),
+]
+DEFAULTS = {
+    "theme": "dark", "mode": "full", "shuangpin_profile": "Xiaohe",
+    "page_size": 7, "vertical": False, "cloud_pinyin": True,
+    "prediction": True, "fuzzy": True, "emoji": True,
+}
+
 CSS = b"""
-window { background: #f6f7fb; font-family: "Noto Sans CJK SC", sans-serif; }
-.title { font-size: 20px; font-weight: 700; color: #1f2329; }
-.sub { font-size: 12px; color: #7b8494; }
-.card { background: #ffffff; border: 1px solid #e6e9ef; border-radius: 14px; padding: 16px; }
-.row-title { font-size: 14px; font-weight: 600; color: #1f2329; }
-.row-desc { font-size: 12px; color: #7b8494; }
-.badge { background: #e8f1ff; color: #1668ff; border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
-.primary { background: #1668ff; color: #ffffff; border-radius: 10px; padding: 8px 18px; font-weight: 600; }
-.secondary { background: #eef1f6; color: #2b3038; border-radius: 10px; padding: 8px 18px; }
+window { background: #f3f5fa; font-family: "Noto Sans CJK SC", "Source Han Sans CN", sans-serif; }
+.title { font-size: 19px; font-weight: 700; color: #1d2330; }
+.sub { font-size: 12px; color: #747e91; }
+.card { background: #ffffff; border: 1px solid #e3e8f2; border-radius: 14px; padding: 8px 14px; }
+.sec { font-size: 11px; font-weight: 700; color: #1668ff; letter-spacing: 1px; }
+.row-title { font-size: 12.5px; font-weight: 600; color: #1f2633; }
+.row-desc { font-size: 11px; color: #7a8496; }
+.badge { background: #eaf2ff; color: #1668ff; border-radius: 12px; padding: 4px 11px; font-size: 11.5px; font-weight: 700; }
+.primary { background: #1668ff; color: #ffffff; border-radius: 10px; padding: 6px 16px; font-weight: 700; }
+.primary:hover { background: #0e58df; }
+.secondary { background: #e9eef8; color: #263041; border-radius: 10px; padding: 6px 14px; }
+.secondary:hover { background: #dfe6f4; }
+.note { background: #fff8e6; border: 1px solid #f3e0b5; border-radius: 10px; padding: 6px 10px; color: #7a5a16; font-size: 11px; }
+.ok { color: #138a4b; font-size: 12px; font-weight: 600; }
 """
 
-def read_theme():
-    p = os.path.expanduser("~/.config/sogou-ime/theme")
+
+def state_dir():
+    return os.path.expanduser("~/.config/sogou-ime")
+
+
+def load_settings():
+    s = dict(DEFAULTS)
     try:
-        return "light" if open(p, encoding="utf-8").read().strip().lower() == "light" else "dark"
+        p = os.path.join(state_dir(), "settings.json")
+        if os.path.exists(p):
+            d = json.load(open(p, encoding="utf-8"))
+            if isinstance(d, dict):
+                for k in DEFAULTS:
+                    if k in d:
+                        s[k] = d[k]
     except Exception:
-        return "dark"
+        pass
+    if s.get("theme") not in ("dark", "light"):
+        s["theme"] = "dark"
+    if s.get("mode") not in ("full", "shuangpin"):
+        s["mode"] = "full"
+    if s.get("shuangpin_profile") not in dict(SP_LABELS):
+        s["shuangpin_profile"] = "Xiaohe"
+    return s
+
 
 class Win(Gtk.Window):
     def __init__(self):
         super().__init__(title="搜狗风格输入法设置")
-        self.set_default_size(560, 430)
+        self.set_default_size(720, 690)
         self.set_border_width(0)
+        self.settings = load_settings()
         prov = Gtk.CssProvider()
         prov.load_from_data(CSS)
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        box.set_margin_top(22); box.set_margin_bottom(22); box.set_margin_start(24); box.set_margin_end(24)
-        self.add(box)
-        t = Gtk.Label(label="搜狗风格输入法", xalign=0); t.get_style_context().add_class("title"); box.add(t)
-        s = Gtk.Label(label="Fcitx5 拼音 + 搜狗大词库 + 搜狗风格候选窗（原生 GTK3 配置面板）", xalign=0); s.get_style_context().add_class("sub"); box.add(s)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        outer.set_margin_top(10); outer.set_margin_bottom(8); outer.set_margin_start(18); outer.set_margin_end(18)
+        self.add(outer)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_vexpand(True)
+        outer.pack_start(scroll, True, True, 0)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.set_margin_end(4)
+        scroll.add(box)
 
-        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12); card.get_style_context().add_class("card"); box.add(card)
-        r1 = Gtk.Box(spacing=12); l1 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); l1.set_hexpand(True)
-        a = Gtk.Label(label="候选窗主题", xalign=0); a.get_style_context().add_class("row-title")
-        b = Gtk.Label(label="深色 / 浅色圆角候选窗，接近新版搜狗输入法外观", xalign=0); b.get_style_context().add_class("row-desc")
-        l1.pack_start(a, False, False, 0); l1.pack_start(b, False, False, 0); r1.pack_start(l1, True, True, 0)
-        self.cmb = Gtk.ComboBoxText(); self.cmb.append("dark", "深色（Sogou Dark）"); self.cmb.append("light", "浅色（Sogou Light）")
-        self.cmb.set_active_id(read_theme()); r1.pack_end(self.cmb, False, False, 0); card.pack_start(r1, False, False, 0)
+        head = Gtk.Box(spacing=10)
+        hb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        t = Gtk.Label(label="搜狗风格输入法", xalign=0); t.get_style_context().add_class("title")
+        s = Gtk.Label(label="Fcitx5 拼音 / 双拼 + 云拼音 + 搜狗大词库 + 搜狗风格候选窗", xalign=0)
+        s.get_style_context().add_class("sub")
+        hb.pack_start(t, False, False, 0); hb.pack_start(s, False, False, 0)
+        head.pack_start(hb, True, True, 0)
+        badge = Gtk.Label(label="Fcitx5 · 本地原生"); badge.get_style_context().add_class("badge")
+        head.pack_end(badge, False, False, 0)
+        box.pack_start(head, False, False, 0)
 
-        sep = Gtk.Separator(); card.pack_start(sep, False, False, 0)
-        r2 = Gtk.Box(spacing=12); l2 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); l2.set_hexpand(True)
-        a = Gtk.Label(label="内置词库", xalign=0); a.get_style_context().add_class("row-title")
-        b = Gtk.Label(label="含约 150 万条搜狗/社区常用词条，安装即生效；另有维基百科词库可在 Fcitx5 配置中切换", xalign=0); b.set_line_wrap(True); b.set_max_width_chars(44); b.get_style_context().add_class("row-desc")
-        l2.pack_start(a, False, False, 0); l2.pack_start(b, False, False, 0); r2.pack_start(l2, True, True, 0)
-        badge = Gtk.Label(label="已安装 · 1,498,781 词"); badge.get_style_context().add_class("badge"); r2.pack_end(badge, False, False, 0); card.pack_start(r2, False, False, 0)
+        # 外观卡片
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5); card.get_style_context().add_class("card")
+        box.pack_start(card, False, False, 0)
+        sec = Gtk.Label(label="外观 · 候选窗", xalign=0); sec.get_style_context().add_class("sec")
+        card.pack_start(sec, False, False, 0)
+        self.theme_cmb = self._combo(card, "候选窗主题", "深色 Sogou-Dark / 浅色 Sogou-Light，9-slice 圆角与蓝色高亮胶囊",
+                                     [("dark", "深色（Sogou-Dark）"), ("light", "浅色（Sogou-Light）")], self.settings["theme"])
+        self.layout_cmb = self._combo(card, "候选排列", "搜狗经典横排，或切换为竖排候选列表",
+                                      [("h", "横排（默认）"), ("v", "竖排")], "v" if self.settings.get("vertical") else "h")
+        self.page_cmb = self._combo(card, "每页候选数", "支持 5 / 7 / 9 个候选，翻页可用滚轮、减号/等号或上下键",
+                                    [("5", "5 个"), ("7", "7 个（推荐）"), ("9", "9 个")], str(self.settings.get("page_size", 7)))
 
-        sep = Gtk.Separator(); card.pack_start(sep, False, False, 0)
-        r3 = Gtk.Box(spacing=12); l3 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2); l3.set_hexpand(True)
-        a = Gtk.Label(label="输入增强", xalign=0); a.get_style_context().add_class("row-title")
-        b = Gtk.Label(label="每页 7 个候选词 · 云拼音 · 联想预测 · 模糊音/双拼/emoji 可在 Fcitx5 配置中调整 · Ctrl+空格 切换中英文", xalign=0); b.set_line_wrap(True); b.set_max_width_chars(48); b.get_style_context().add_class("row-desc")
-        l3.pack_start(a, False, False, 0); l3.pack_start(b, False, False, 0); r3.pack_start(l3, True, True, 0); card.pack_start(r3, False, False, 0)
+        # 输入方式卡片
+        card2 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5); card2.get_style_context().add_class("card")
+        box.pack_start(card2, False, False, 0)
+        sec = Gtk.Label(label="输入方式", xalign=0); sec.get_style_context().add_class("sec")
+        card2.pack_start(sec, False, False, 0)
+        self.mode_cmb = self._combo(card2, "拼音方案", "全拼最通用；双拼按一次键输入一个声母/韵母，重码更少、输入更快",
+                                    [("full", "全拼（默认）"), ("shuangpin", "双拼")], self.settings.get("mode", "full"))
+        self.sp_cmb = self._combo(card2, "双拼方案", "选择双拼后生效；内置小鹤、自然码、微软、紫光、智能ABC、拼音加加、中文之星",
+                                  [(k, v) for k, v in SP_LABELS], self.settings.get("shuangpin_profile", "Xiaohe"))
+        self.mode_cmb.connect("changed", lambda *_: self._sync_mode())
 
-        btns = Gtk.Box(spacing=10); btns.set_halign(Gtk.Align.END); box.pack_end(btns, False, False, 0)
+        # 输入增强卡片
+        card3 = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5); card3.get_style_context().add_class("card")
+        box.pack_start(card3, False, False, 0)
+        sec = Gtk.Label(label="输入增强", xalign=0); sec.get_style_context().add_class("sec")
+        card3.pack_start(sec, False, False, 0)
+        self.sw_cloud, self.cloud_btn = self._switch(card3, "云拼音", "在线补全长句候选（百度云拼音），无网络时自动回退本地大词库", self.settings.get("cloud_pinyin", True))
+        self.sw_pred, self.pred_btn = self._switch(card3, "联想预测", "选词后预测下一个词，连续输入更顺手", self.settings.get("prediction", True))
+        self.sw_fuzzy, self.fuzzy_btn = self._switch(card3, "常用模糊音", "z/zh、c/ch、s/sh、en/eng、in/ing 自动容错（可在 Fcitx5 高级配置细调）", self.settings.get("fuzzy", True))
+        self.sw_emoji, self.emoji_btn = self._switch(card3, "Emoji 与符号候选", "输入 pinyin/符号关键词时显示表情与标点候选", self.settings.get("emoji", True))
+
+        note = Gtk.Label(label="内置搜狗/社区大词库约 150 万词条（安装后约 51MB），安装即生效。切换双拼方案后点击「应用并重启输入法」，首次使用请注销并重新登录，之后按 Ctrl+空格 切换中英文。", xalign=0)
+        note.set_line_wrap(True); note.set_max_width_chars(72); note.get_style_context().add_class("note")
+        box.pack_start(note, False, False, 0)
+
+        footer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        outer.pack_end(footer, False, False, 0)
+        self.status = Gtk.Label(label="", xalign=0); self.status.get_style_context().add_class("ok")
+        footer.pack_start(self.status, False, False, 0)
+
+        btns = Gtk.Box(spacing=10); btns.set_halign(Gtk.Align.END)
+        footer.pack_start(btns, False, False, 0)
         open_btn = Gtk.Button(label="打开 Fcitx5 高级配置"); open_btn.get_style_context().add_class("secondary")
-        open_btn.connect("clicked", lambda *_: subprocess.Popen(["fcitx5-configtool"]))
+        open_btn.connect("clicked", self.open_advanced)
         apply_btn = Gtk.Button(label="应用并重启输入法"); apply_btn.get_style_context().add_class("primary")
         apply_btn.connect("clicked", self.apply)
         btns.pack_start(open_btn, False, False, 0); btns.pack_start(apply_btn, False, False, 0)
+        self._sync_mode()
+
+    def _combo(self, parent, title, desc, items, active):
+        row = Gtk.Box(spacing=12)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1); left.set_hexpand(True)
+        a = Gtk.Label(label=title, xalign=0); a.get_style_context().add_class("row-title")
+        b = Gtk.Label(label=desc, xalign=0); b.set_line_wrap(True); b.set_max_width_chars(48); b.get_style_context().add_class("row-desc")
+        left.pack_start(a, False, False, 0); left.pack_start(b, False, False, 0); row.pack_start(left, True, True, 0)
+        cmb = Gtk.ComboBoxText()
+        for k, label in items:
+            cmb.append(k, label)
+        cmb.set_active_id(active)
+        row.pack_end(cmb, False, False, 0); parent.pack_start(row, False, False, 0)
+        return cmb
+
+    def _switch(self, parent, title, desc, active):
+        row = Gtk.Box(spacing=12)
+        left = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1); left.set_hexpand(True)
+        a = Gtk.Label(label=title, xalign=0); a.get_style_context().add_class("row-title")
+        b = Gtk.Label(label=desc, xalign=0); b.set_line_wrap(True); b.set_max_width_chars(58); b.get_style_context().add_class("row-desc")
+        left.pack_start(a, False, False, 0); left.pack_start(b, False, False, 0); row.pack_start(left, True, True, 0)
+        sw = Gtk.Switch(); sw.set_active(bool(active)); sw.set_valign(Gtk.Align.CENTER)
+        sw.connect("state-set", self._on_switch)
+        row.pack_end(sw, False, False, 0); parent.pack_start(row, False, False, 0)
+        return sw, None
+
+    def _on_switch(self, sw, state):
+        self.status.set_text("")
+        return False
+
+    def _sync_mode(self):
+        dual = self.mode_cmb.get_active_id() == "shuangpin"
+        self.sp_cmb.set_sensitive(dual)
+        self.status.set_text("")
+
+    def collect(self):
+        return {
+            "theme": self.theme_cmb.get_active_id() or "dark",
+            "mode": self.mode_cmb.get_active_id() or "full",
+            "shuangpin_profile": self.sp_cmb.get_active_id() or "Xiaohe",
+            "page_size": int(self.page_cmb.get_active_id() or "7"),
+            "vertical": self.layout_cmb.get_active_id() == "v",
+            "cloud_pinyin": self.sw_cloud.get_active(),
+            "prediction": self.sw_pred.get_active(),
+            "fuzzy": self.sw_fuzzy.get_active(),
+            "emoji": self.sw_emoji.get_active(),
+        }
+
+    def open_advanced(self, *_):
+        try:
+            subprocess.Popen(["fcitx5-configtool"])
+        except Exception:
+            subprocess.Popen(["xdg-open", os.path.expanduser("~/.config/fcitx5")])
 
     def apply(self, *_):
-        theme = self.cmb.get_active_id() or "dark"
-        p = os.path.expanduser("~/.config/sogou-ime/theme")
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        with open(p, "w", encoding="utf-8") as f: f.write(theme + "\n")
-        subprocess.run(["/usr/bin/sogou-ime-setup", "--quiet"])
-        dlg = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.INFO, buttons=Gtk.ButtonsType.OK, text="已应用")
-        dlg.format_secondary_text("候选窗主题与输入增强设置已生效，输入法已重启。如环境变量尚未生效，请注销并重新登录。")
-        dlg.run(); dlg.destroy()
+        s = self.collect()
+        d = state_dir(); os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "settings.json"), "w", encoding="utf-8") as f:
+            json.dump(s, f, ensure_ascii=False, indent=2)
+        # 兼容旧路径
+        with open(os.path.join(d, "theme"), "w", encoding="utf-8") as f:
+            f.write(s["theme"] + "\n")
+        try:
+            subprocess.run(["/usr/bin/sogou-ime-setup", "--quiet"], timeout=20)
+            self.status.set_text("已应用并重启输入法：%s · %s · 每页 %d 个候选" % (
+                "深色" if s["theme"] == "dark" else "浅色",
+                "全拼" if s["mode"] == "full" else "双拼·" + dict(SP_LABELS).get(s["shuangpin_profile"], ""),
+                s["page_size"]))
+        except Exception as e:
+            self.status.set_text("应用失败：%s" % e)
+
 
 if __name__ == "__main__":
-    Win().show_all()
-    Gtk.main()
+    w = Win(); w.connect("destroy", Gtk.main_quit); w.show_all(); Gtk.main()

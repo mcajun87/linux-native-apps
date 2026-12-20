@@ -1,11 +1,11 @@
 Package: fcitx5-sogou-ime
-Version: 1.1.0
+Version: 1.2.0
 Section: utils
 Priority: optional
 Architecture: all
 Installed-Size: 30200
-Depends: python3, python3-gi, gir1.2-gtk-3.0, fcitx5, fcitx5-pinyin, fcitx5-chinese-addons, fcitx5-module-cloudpinyin, fcitx5-frontend-gtk3 | fcitx5-frontend-gtk4, fcitx5-frontend-qt5, fcitx5-config-qt, im-config
-Recommends: fcitx5-frontend-gtk4, fcitx5-frontend-qt6, kde-config-fcitx5, fcitx5-module-pinyinhelper
+Depends: python3, python3-gi, gir1.2-gtk-3.0, fcitx5, fcitx5-pinyin, fcitx5-chinese-addons, fcitx5-module-cloudpinyin, fcitx5-frontend-gtk3, fcitx5-frontend-gtk4, fcitx5-frontend-qt5, fcitx5-config-qt, im-config, fonts-noto-cjk
+Recommends: kde-config-fcitx5, fcitx5-module-pinyinhelper, libnotify-bin
 Maintainer: Local Build <build@localhost>
-Description: 搜狗风格中文输入法（Fcitx5 拼音 + 150 万词大词库 + 圆角候选窗 + GTK3 设置面板）
- 一键安装 Fcitx5 拼音、云拼音、双拼与搜狗风格候选窗，内置搜狗/社区大词库与深浅两套现代主题。
+Description: 搜狗风格中文输入法（Fcitx5 拼音/双拼 + 150 万词大词库 + 云拼音 + 圆角候选窗 + GTK3 设置面板）
+ 一键配置 Fcitx5 全拼/双拼与方案、云拼音、联想预测、模糊音、搜狗/社区大词库、深浅两套搜狗风格候选窗，并自动写入输入法环境变量与开机自启。

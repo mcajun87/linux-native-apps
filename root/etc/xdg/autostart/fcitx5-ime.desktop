@@ -3,6 +3,7 @@ Type=Application
 Name=Fcitx 5
 Comment=Start Fcitx 5 input method
 Exec=/usr/bin/fcitx5 -d
+TryExec=/usr/bin/fcitx5
 Icon=fcitx
 Terminal=false
 NoDisplay=true
