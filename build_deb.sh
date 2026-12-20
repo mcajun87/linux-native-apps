@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$ROOT/dist}"; VER="1.0.0"; PKG="deepseek-harness-native"
+ROOT="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$ROOT/dist}"; VER="2.0.0"; PKG="deepseek-harness-native"
 BIN="$ROOT/target/release/$PKG"; [ -x "$BIN" ] || { echo "请先 cargo build --release --offline"; exit 1; }
 STAGE="$(mktemp -d /tmp/dsh-deb.XXXXXX)"; trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$OUT" "$STAGE/DEBIAN" "$STAGE/usr/bin" "$STAGE/usr/share/applications" "$STAGE/usr/share/icons/hicolor/512x512/apps" "$STAGE/usr/share/doc/$PKG"
@@ -22,7 +22,7 @@ Keywords=DeepSeek;Harness;dsh;AI;Agent;
 StartupWMClass=deepseek-harness-native
 DESK
 cat > "$STAGE/usr/share/doc/$PKG/README.md" <<'DOC'
-# DeepSeek Harness · Linux 原生控制台 v1.0.0
+# DeepSeek Harness · Linux 原生控制台 v2.0.0
 
 纯 Rust + GTK3 原生桌面软件。**不是 Electron 壳、没有 WebView、不加载任何网页。**
 
@@ -42,8 +42,13 @@ cat > "$STAGE/usr/share/doc/$PKG/README.md" <<'DOC'
 - 安装官方 CLI：`npm install -g @deepseek-ai/dsh@0.3.0-rc.4`；模型 API Key / 供应商按官方 Harness 文档在 dsh profile 或环境变量中配置，本软件不保存、不伪造密钥。
 - 本软件实际执行：`dsh --profile headless "<你的任务>"`（工作目录为所选目录）。
 
-## 命令行
-`deepseek-harness-native` 打开界面；`--version`、`--help`。
+## v2.0.0 更新（基于官方与第三方源码调研）
+- 调研官方仓库 deepseek-ai/deepseek-harness（MIT，TypeScript/Node 的 dsh CLI + 插件体系）与第三方 web-casa/DeepSeek-Harness-Desktop（MIT，Tauri 外壳 + dsh-sidecar）。第三方内核仍是官方 Node dsh，仅桌面层为 Rust；本软件保持纯 Rust + GTK3，不复制 WebView，仅借鉴其有界行读取（单行 ≤16KB）与进程组管理思路。
+- 新界面：深色侧边栏（工作台 / 会话历史 / 运行时诊断 / 配置与插件 / 关于）+ 白色卡片工作区。
+- 隔离 DSH_HOME 到 ~/.local/share/deepseek-harness-native/dsh-home，不污染 ~/.dsh。
+- 运行时诊断：检测 Node/dsh/npx 版本、提示 Node 24.22.3+ 要求；支持一键 npm install -g @deepseek-ai/dsh@0.3.0-rc.4。
+- 配置与插件：调用官方 `dsh plugin --profile <p> add/list`，支持初始化 profile（--dump-config）；任务结束自动保存会话历史 JSON 并可回看。
+- 命令行：`--version`、`--doctor`。
 DOC
 echo "Installed-Size: $(du -sk "$STAGE/usr" | awk '{print $1}')" > /dev/null
 SIZE_KB="$(du -sk "$STAGE/usr" | awk '{print $1}')"

@@ -1,6 +1,6 @@
 [package]
 name = "deepseek-harness-native"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 description = "DeepSeek Harness Linux 原生控制台（纯 Rust + GTK3，调用官方 dsh headless 后端，非 Electron/WebView）"
 publish = false
