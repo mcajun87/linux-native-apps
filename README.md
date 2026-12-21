@@ -29,5 +29,6 @@
 | `workbox-linux` | WorkBox for Linux 1.1.0 | Python + tkinter | 早期 Linux 原生工具集：流量监控、看图、下载、搞机助手、Odin 刷机、图吧工具箱、网盘与输入法设置 |
 | `aivideo-forge-native` | AIVideoForge 原生版 1.3.1 | Rust + GTK3 + Cairo | 按 LuluDeer/AIVideoForge 重做的多平台 AI 视频生成工作台：Seedance/火山方舟、极客智坊、APIZZZ、可灵、自定义平台，视频生成/任务管理/配置与模型三页 |
 | `htdlp-native` | HT-DLP UI 原生版 0.1.0 | Rust + GTK3 + Cairo | 按 hbrens/m3u8-downloader 源码重做的 yt-dlp 下载管理器：任务队列/进度与分片解析、并发/筛选、m3u8dl:// 协议注册与单实例转发、托盘与三区块设置页，无 Electron/WebView |
+| `aniplay-native` | AniPlay 原生版 0.1.0 | Rust + GTK3 | 按 Willleen/AniPlay 源码语义重做的追番与下载管理：Bangumi 新番日历/搜索/详情、Mikan 资源解析、选集偏好推荐与补齐、追番规则与后台自动轮询、qBittorrent 下载管理、自动整理进 Jellyfin 媒体库、活动记录与深浅主题，纯 Rust 原生无 WebView |
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
