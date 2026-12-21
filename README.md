@@ -22,4 +22,12 @@
 | `huorong-native` | 火绒安全软件 1.0.0 | Rust + GTK3 | 病毒查杀、隔离区、文件粉碎、启动项管理、系统基线检查 |
 | `ttplayer-native` | 千千静听 7.1 | Rust + GTK3 | 原版经典皮肤、真实播放、LRC 歌词、M3U 播放列表、10 段均衡器 |
 
+| `daily-checkin-native` | 每日签到 Linux 原生版 1.0.0 | Rust + GTK3 | 按 kgwl886/daily-checkin 源码语义重做：多站点自动签到、自定义规则编辑、运行日志与定时执行 |
+| `jvideo-native` | Jvideo 原生版 0.12.0 | Rust + GTK3 + Cairo | 按 deepfry666/jvideo 源码重做：B站/抖音/网易云/番茄书城/红果短剧六模式，原生播放与双页阅读器 |
+| `lx-music-native` | 洛雪音乐原生版 1.0.0 | Rust + GTK3 | 移植 lx-music-desktop 酷我音源协议：搜索、试听、下载与进度控制，纯 Rust 原生界面 |
+| `mydouyin-native` | MyDouyin 原生版 0.3.28 | Rust + GTK3 + Cairo | 按 margbug01/MyDouyin 十模式影音客户端重做：抖音/红果/哔哩哔哩/番茄书城与原生播放器 |
+| `openhands-native` | OpenHands Agent Canvas 原生版 1.0.0 | Rust + GTK3 | 按 OpenHands Agent Canvas 重做的开发控制中心：仓库/会话/自动化任务管理，无 WebView |
+| `workbox-linux` | WorkBox for Linux 1.1.0 | Python + tkinter | 早期 Linux 原生工具集：流量监控、看图、下载、搞机助手、Odin 刷机、图吧工具箱、网盘与输入法设置 |
+| `aivideo-forge-native` | AIVideoForge 原生版 1.3.1 | Rust + GTK3 + Cairo | 按 LuluDeer/AIVideoForge 重做的多平台 AI 视频生成工作台：Seedance/火山方舟、极客智坊、APIZZZ、可灵、自定义平台，视频生成/任务管理/配置与模型三页 |
+
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
