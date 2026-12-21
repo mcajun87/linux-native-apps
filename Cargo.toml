@@ -1,8 +1,8 @@
 [package]
 name = "deepseek-harness-native"
-version = "2.0.0"
+version = "3.0.0"
 edition = "2021"
-description = "DeepSeek Harness Linux 原生控制台（纯 Rust + GTK3，调用官方 dsh headless 后端，非 Electron/WebView）"
+description = "DeepSeek Harness Desktop Linux 原生版（纯 Rust + GTK3 + ureq，参考 anywhere-labs/dsh-desktop 对话界面与官方 dsh 后端）"
 publish = false
 
 [dependencies]
@@ -11,6 +11,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = "0.4"
 libc = "0.2"
+ureq = "3.5"
 
 [profile.release]
 opt-level = 2
