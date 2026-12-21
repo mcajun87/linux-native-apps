@@ -31,5 +31,8 @@
 | `htdlp-native` | HT-DLP UI 原生版 0.1.0 | Rust + GTK3 + Cairo | 按 hbrens/m3u8-downloader 源码重做的 yt-dlp 下载管理器：任务队列/进度与分片解析、并发/筛选、m3u8dl:// 协议注册与单实例转发、托盘与三区块设置页，无 Electron/WebView |
 | `aniplay-native` | AniPlay 原生版 0.1.0 | Rust + GTK3 | 按 Willleen/AniPlay 源码语义重做的追番与下载管理：Bangumi 新番日历/搜索/详情、Mikan 资源解析、选集偏好推荐与补齐、追番规则与后台自动轮询、qBittorrent 下载管理、自动整理进 Jellyfin 媒体库、活动记录与深浅主题，纯 Rust 原生无 WebView |
 | `hongguo-native` | 红果短剧原生版 1.0.0 | Rust + GTK3 | 按 yuchen0x1/HongGuo-PC 源码语义重做的红果短剧客户端：官网四类目录/热播榜/分页/题材筛选、详情与公开播放页、西饭官方 App 全分集接口、双来源搜索合并、剧库/观看记录/收藏、下载队列与外部播放器、命令面板与深浅主题，纯 Rust 原生无 WebView |
+| `minihips-native` | MiniHIPS 原生版 1.0.0 | Rust + GTK3 | 按 lyc8503/MiniHIPS 的进程级文件权限语义重做的 Linux 原生 HIPS：进程/路径通配规则（拒绝/审计）、ptrace 追踪 fork/clone/exec 并拦截 open/openat/openat2、命中拒绝返回 EACCES、实时事件流与 events.jsonl、规则持久化与 CLI 受控执行，纯 Rust 原生无 WebView |
+| `ssz-native` | SSZ 原生版 1.0.0 | Rust + GTK3 | 按 junyaoWu133/ssz 源码语义重做的 Linux 原生 EDR 控制台：37 条 JSON 规则 + 4 条 Sigma + IOC 情报、/proc 与目录快照采集、攻击链与 beacon 关联、Unix Socket 引擎 IPC、告警终止进程树、历史/清空、自身完整性监控与开机自启，纯 Rust 原生无 WebView |
+| `hrsword-native` | HRSword 火绒安全分析工具原生版 1.0.0 | Rust + GTK3 | 上游为闭源 Windows 二进制与 secanalysisui 界面资源，按其 7 大模块布局/文案/黑白双皮肤与功能语义在 Linux 重做：系统实时监控、进程树与详情/结束进程、启动项、systemd 服务、内核模块与存储挂载、TCP/UDP 连接与进程归属、一键诊断 11 项、系统摘要/硬件/网络配置/环境变量/已安装应用/Hosts，纯 Rust 原生无 WebView |
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
