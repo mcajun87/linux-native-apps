@@ -41,4 +41,6 @@
 | `hoshiminest-native` | HoshimiNest 番剧管理原生版 1.1.1 | Rust + GTK3 | 按 VaillerTeeter/HoshimiNest 源码语义重做的 Bangumi 番剧管理与下载工具：季度番剧查询（整季按月并行拉取）、多维筛选与关键词模糊搜索、番剧详情（剧集/角色/演职人员/简介）、追番三状态周历与网格视图、Nyaa 字幕组搜索（AND/OR/NOT 与快捷词）、内置纯 Rust HTTP 断点续传与 aria2c 磁力下载任务管理、MKV 轨道工坊（A 版视频音频 + 多份 B 版字幕，mkvmerge 优先 / ffmpeg 回退，清空轨道名/剔除章节/默认轨）、Bangumi Access Token 登录与头像资料、暖色羊皮纸主题与 ZCOOL KuaiLe 字体，纯 Rust 原生无 WebView |
 | `youjmusic-native` | 柚见音乐原生版 0.1.2 | Rust + GTK3 | 按 happy1256/youjmusic 源码语义重做的 QQ 音乐 / 网易云音乐双源桌面音乐工具：双音源搜索分页与搜索历史、QQ 无损 FLAC/HQ 320k/标准与网易云 5 档音质自动降级下载、纯 Rust QMC2 解密（.mflac/.mgg）、封面与 LRC 歌词落盘、并发下载队列、本地音乐库（添加时间倒序/手动排序/歌手分组/重复检测与一键清理）、歌单新建/导入 QQ 与网易云歌单/批量下载/未下载占位回填、rodio 纯 Rust 播放器（FLAC/OGG/MP3/WAV、全屏歌词高亮点击跳转、进度记忆与最近播放）、6 套主题与背景图/遮罩/压暗/文字明暗自定义，纯 Rust 原生无 WebView |
 
+| `ptmate-native` | PT Mate（PT伴侣）Linux 原生版 3.0.0 | Rust + GTK3 | 按 JustLookAtNow/pt_mate 3.0.0+199 Flutter 源码语义重做的私有 PT 站点客户端：内置 41 个站点预设与 M-Team/NexusPHP/NexusPHPWeb(infoFinder)/RousiPro/Unit3D/Gazelle/PigGo 适配、首页搜索/分类/标签筛选/排序分页与资料卡、多线程聚合搜索、种子详情/收藏/下载、qBittorrent v2 / Transmission RPC / ruTorrent httprpc 任务管理与 .torrent/magnet 提交、Cookie Cloud 本地 AES 解密与站点匹配同步、WebDAV 备份恢复（兼容上游 1.4.0 格式）、晴空/蓝天/月夜三主题，纯 Rust 原生无 WebView |
+
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
