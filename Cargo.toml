@@ -1,0 +1,22 @@
+[package]
+name = "daily-checkin"
+version = "1.0.0"
+edition = "2021"
+description = "每日自动签到 / 领积分 · Linux 原生桌面版（纯 Rust + GTK3，不内嵌网页）"
+
+[[bin]]
+name = "daily-checkin"
+path = "src/main.rs"
+
+[dependencies]
+gtk = "0.19"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = "0.4"
+libc = "0.2"
+base64 = "0.22"
+zip = { version = "8.6.0", default-features = false }
+
+[profile.release]
+opt-level = 2
+strip = false
