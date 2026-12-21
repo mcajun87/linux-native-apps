@@ -34,5 +34,6 @@
 | `minihips-native` | MiniHIPS 原生版 1.0.0 | Rust + GTK3 | 按 lyc8503/MiniHIPS 的进程级文件权限语义重做的 Linux 原生 HIPS：进程/路径通配规则（拒绝/审计）、ptrace 追踪 fork/clone/exec 并拦截 open/openat/openat2、命中拒绝返回 EACCES、实时事件流与 events.jsonl、规则持久化与 CLI 受控执行，纯 Rust 原生无 WebView |
 | `ssz-native` | SSZ 原生版 1.0.0 | Rust + GTK3 | 按 junyaoWu133/ssz 源码语义重做的 Linux 原生 EDR 控制台：37 条 JSON 规则 + 4 条 Sigma + IOC 情报、/proc 与目录快照采集、攻击链与 beacon 关联、Unix Socket 引擎 IPC、告警终止进程树、历史/清空、自身完整性监控与开机自启，纯 Rust 原生无 WebView |
 | `hrsword-native` | HRSword 火绒安全分析工具原生版 1.0.0 | Rust + GTK3 | 上游为闭源 Windows 二进制与 secanalysisui 界面资源，按其 7 大模块布局/文案/黑白双皮肤与功能语义在 Linux 重做：系统实时监控、进程树与详情/结束进程、启动项、systemd 服务、内核模块与存储挂载、TCP/UDP 连接与进程归属、一键诊断 11 项、系统摘要/硬件/网络配置/环境变量/已安装应用/Hosts，纯 Rust 原生无 WebView |
+| `bangumitoday-native` | BangumiToday 原生版 1.0.0 | Rust + GTK3 | 按 BTMuli/BangumiToday 源码语义重做的番组追番客户端：放送日历（周一至周日/修仙模式/只看收藏与订阅）、排行榜（趋势/评分，P1 404 自动回退 v0 搜索）、多条件搜索、条目详情（评分分布/标签/简介/infobox/剧集看过/关联条目/角色声优）、本地收藏进度与 Token 登录同步、BMF 工作台与 AniBT/Mikan/Comicat/Anime Garden 资源聚合、HTTP 种子下载队列与外部播放器播放记录、深浅主题与镜像设置，纯 Rust 原生无 WebView |
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
