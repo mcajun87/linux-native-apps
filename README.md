@@ -21,7 +21,6 @@
 | `sogou-ime` | 搜狗风格输入法 1.2.0 | Fcitx5 + GTK3 | 150 万词大词库（22.04 兼容 v1 格式）、全拼/7 套双拼、云拼音/预测/模糊音、深浅圆角皮肤、新版设置面板 |
 | `huorong-native` | 火绒安全软件 1.0.0 | Rust + GTK3 | 病毒查杀、隔离区、文件粉碎、启动项管理、系统基线检查 |
 | `ttplayer-native` | 千千静听 7.1 | Rust + GTK3 | 原版经典皮肤、真实播放、LRC 歌词、M3U 播放列表、10 段均衡器 |
-
 | `daily-checkin-native` | 每日签到 Linux 原生版 1.0.0 | Rust + GTK3 | 按 kgwl886/daily-checkin 源码语义重做：多站点自动签到、自定义规则编辑、运行日志与定时执行 |
 | `jvideo-native` | Jvideo 原生版 0.12.0 | Rust + GTK3 + Cairo | 按 deepfry666/jvideo 源码重做：B站/抖音/网易云/番茄书城/红果短剧六模式，原生播放与双页阅读器 |
 | `lx-music-native` | 洛雪音乐原生版 1.0.0 | Rust + GTK3 | 移植 lx-music-desktop 酷我音源协议：搜索、试听、下载与进度控制，纯 Rust 原生界面 |
