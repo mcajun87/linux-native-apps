@@ -37,4 +37,6 @@
 | `bangumitoday-native` | BangumiToday 原生版 1.0.0 | Rust + GTK3 | 按 BTMuli/BangumiToday 源码语义重做的番组追番客户端：放送日历（周一至周日/修仙模式/只看收藏与订阅）、排行榜（趋势/评分，P1 404 自动回退 v0 搜索）、多条件搜索、条目详情（评分分布/标签/简介/infobox/剧集看过/关联条目/角色声优）、本地收藏进度与 Token 登录同步、BMF 工作台与 AniBT/Mikan/Comicat/Anime Garden 资源聚合、HTTP 种子下载队列与外部播放器播放记录、深浅主题与镜像设置，纯 Rust 原生无 WebView |
 | `sluice-native` | Sluice 下载管理器原生版 0.2.0 | Rust + GTK3 | 按 WaziXuan/sluice 源码语义重做的 Linux 原生下载器：HTTP/HTTPS/FTP 多连接分片与断点续传、ETag/大小变化校验与自动重试、HLS/m3u8 解析与 AES-128 解密合并及 ffmpeg 转封装、代理与加密凭据、Gopeed 格式 JS 插件独立子进程与站点授权、链接前缀规则、任务队列/限速/详情面板、设置 8 分区、深浅主题、sluicectl 命令行与 MCP stdio 工具服务，纯 Rust 原生无 WebView |
 
+| `qwdownload-native` | QW 多线程下载管理器原生版 1.1.0 | Rust + GTK3 + Cairo | 按 QW351784/QWDownloadManager 源码语义重做：直接复用上游 Rust 核心 qwget_core 1.1.0（SQLite 任务库、1–1024 线程动态分段与工作窃取、断点续传、全局限速、13 引擎入口 A–M、队列与定时调度、SHA/MD5 校验值、本地 REST 18765、MCP stdio），GTK3 原生绘制蓝紫渐变/液态玻璃卡片/悬浮 Dock/分段进度带/速度波形，下载/已完成/设置/关于四页、新建任务与更换链接对话框、剪贴板监听、开机自启与深浅主题，附 qwctl 命令行与 qwget_mcp，纯 Rust 原生无 WebView |
+
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
