@@ -1,0 +1,717 @@
+{
+ "seedance": [
+  {
+   "id": "doubao-seedance-2-0-260128",
+   "name": "Seedance 2.0",
+   "label": "Seedance 2.0 (推荐)",
+   "price": "按秒计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage",
+    "multiModal"
+   ],
+   "apiFormat": "seedance"
+  },
+  {
+   "id": "doubao-seedance-2-0-fast-260128",
+   "name": "Seedance 2.0 Fast",
+   "label": "Seedance 2.0 Fast (快速)",
+   "price": "按秒计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage",
+    "multiModal"
+   ],
+   "apiFormat": "seedance"
+  },
+  {
+   "id": "doubao-seedance-2-0-mini-260615",
+   "name": "Seedance 2.0 Mini",
+   "label": "Seedance 2.0 Mini (轻量)",
+   "price": "按秒计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage",
+    "multiModal"
+   ],
+   "apiFormat": "seedance"
+  },
+  {
+   "id": "doubao-seedance-1-5-pro-250905",
+   "name": "Seedance 1.5 Pro",
+   "label": "Seedance 1.5 Pro",
+   "price": "按秒计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "seedance"
+  },
+  {
+   "id": "doubao-seedance-1-0-pro-240821",
+   "name": "Seedance 1.0 Pro",
+   "label": "Seedance 1.0 Pro",
+   "price": "按秒计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "seedance"
+  },
+  {
+   "id": "doubao-seedance-1-0-pro-fast-241107",
+   "name": "Seedance 1.0 Pro Fast",
+   "label": "Seedance 1.0 Pro Fast",
+   "price": "按秒计费",
+   "modes": [
+    "text",
+    "image"
+   ],
+   "apiFormat": "seedance"
+  }
+ ],
+ "geekai": [
+  {
+   "id": "veo-3.1-fast-generate-preview",
+   "name": "Veo 3.1 Fast Preview",
+   "label": "Veo 3.1 Fast Preview (推荐)",
+   "price": "￥0.075/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo-3.1-lite-generate-preview",
+   "name": "Veo 3.1 Lite Preview",
+   "label": "Veo 3.1 Lite Preview (轻量)",
+   "price": "￥0.375/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo-3.1-generate-preview",
+   "name": "Veo 3.1 Preview",
+   "label": "Veo 3.1 Preview",
+   "price": "￥0.300/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo-3.0-fast-generate-001",
+   "name": "Veo 3 快速版",
+   "label": "Veo 3 快速版",
+   "price": "￥0.113/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo-3.0-generate-001",
+   "name": "Veo 3",
+   "label": "Veo 3",
+   "price": "￥0.300/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo-2.0-generate-001",
+   "name": "Veo 2",
+   "label": "Veo 2",
+   "price": "￥0.131/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "viduq2",
+   "name": "Vidu Q2",
+   "label": "Vidu Q2",
+   "price": "￥0.125/秒起（高可用Pro8折）",
+   "modes": [
+    "text",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "viduq2-turbo",
+   "name": "Vidu Q2 Turbo",
+   "label": "Vidu Q2 Turbo",
+   "price": "￥0.250/秒起（高可用Pro8折）",
+   "modes": [
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "viduq2-pro",
+   "name": "Vidu Q2 Pro",
+   "label": "Vidu Q2 Pro",
+   "price": "￥0.250/秒起（高可用Pro8折）",
+   "modes": [
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "wanx2.1-t2v-plus",
+   "name": "通义万相 2.1 文生视频 Plus",
+   "label": "通义万相 2.1 文生视频 Plus",
+   "price": "按尺寸/模型计费",
+   "modes": [
+    "text"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "wanx2.1-t2v-turbo",
+   "name": "通义万相 2.1 文生视频 Turbo",
+   "label": "通义万相 2.1 文生视频 Turbo",
+   "price": "按尺寸/模型计费",
+   "modes": [
+    "text"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "wanx2.1-i2v-plus",
+   "name": "通义万相 2.1 图生视频 Plus",
+   "label": "通义万相 2.1 图生视频 Plus",
+   "price": "￥3.500/个",
+   "modes": [
+    "image"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "wanx2.1-i2v-turbo",
+   "name": "通义万相 2.1 图生视频 Turbo",
+   "label": "通义万相 2.1 图生视频 Turbo",
+   "price": "￥1.200/个",
+   "modes": [
+    "image"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "wanx2.1-kf2v-plus",
+   "name": "通义万相 2.1 首尾帧 Plus",
+   "label": "通义万相 2.1 首尾帧 Plus",
+   "price": "￥3.500/个",
+   "modes": [
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "kling-video-v2-5-turbo",
+   "name": "可灵视频 v2.5 Turbo",
+   "label": "可灵视频 v2.5 Turbo",
+   "price": "按质量/时长计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "MiniMax-Hailuo-02",
+   "name": "MiniMax Hailuo 02",
+   "label": "MiniMax Hailuo 02",
+   "price": "512P ￥0.6/个起，768P ￥2/个起，1080P ￥3.5/个",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "happyhorse-1.0-t2v",
+   "name": "HappyHorse 1.0 文生视频",
+   "label": "HappyHorse 1.0 文生视频",
+   "price": "720P ￥0.720/秒，1080P ￥1.280/秒（高可用Pro8折）",
+   "modes": [
+    "text"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "happyhorse-1.0-i2v",
+   "name": "HappyHorse 1.0 图生视频",
+   "label": "HappyHorse 1.0 图生视频",
+   "price": "720P ￥0.720/秒，1080P ￥1.280/秒（高可用Pro8折）",
+   "modes": [
+    "image"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "happyhorse-1.0-r2v",
+   "name": "HappyHorse 1.0 参考生视频",
+   "label": "HappyHorse 1.0 参考生视频",
+   "price": "720P ￥0.720/秒，1080P ￥1.280/秒（高可用Pro8折）",
+   "modes": [
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "happyhorse-1.0-video-edit",
+   "name": "HappyHorse 1.0 视频编辑",
+   "label": "HappyHorse 1.0 视频编辑",
+   "price": "720P ￥0.720/秒，1080P ￥1.280/秒（高可用Pro8折，输入/输出视频时长均计费）",
+   "modes": [
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "happyhorse-1.1-t2v",
+   "name": "HappyHorse 1.1 文生视频",
+   "label": "HappyHorse 1.1 文生视频",
+   "price": "720P ￥0.720/秒，1080P ￥0.960/秒（高可用Pro8折）",
+   "modes": [
+    "text"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "happyhorse-1.1-i2v",
+   "name": "HappyHorse 1.1 图生视频",
+   "label": "HappyHorse 1.1 图生视频",
+   "price": "720P ￥0.720/秒，1080P ￥0.960/秒（高可用Pro8折）",
+   "modes": [
+    "image"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "happyhorse-1.1-r2v",
+   "name": "HappyHorse 1.1 参考生视频",
+   "label": "HappyHorse 1.1 参考生视频",
+   "price": "720P ￥0.720/秒，1080P ￥0.960/秒（高可用Pro8折）",
+   "modes": [
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "doubao-seedance-2.0",
+   "name": "Doubao Seedance 2.0",
+   "label": "Doubao Seedance 2.0",
+   "price": "￥0.500/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage",
+    "multiModal"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "doubao-seedance-2.0-fast",
+   "name": "Doubao Seedance 2.0 Fast",
+   "label": "Doubao Seedance 2.0 Fast",
+   "price": "￥0.400/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage",
+    "multiModal"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "doubao-seedance-2.0-mini",
+   "name": "Doubao Seedance 2.0 Mini",
+   "label": "Doubao Seedance 2.0 Mini",
+   "price": "￥0.250/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "doubao-seedance-1.5-pro",
+   "name": "Doubao Seedance 1.5 Pro",
+   "label": "Doubao Seedance 1.5 Pro",
+   "price": "按分辨率/时长/音频计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "doubao-seedance-1.0-pro",
+   "name": "Doubao Seedance 1.0 Pro",
+   "label": "Doubao Seedance 1.0 Pro",
+   "price": "按分辨率/时长计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "doubao-seedance-1.0-pro-fast",
+   "name": "Doubao Seedance 1.0 Pro Fast",
+   "label": "Doubao Seedance 1.0 Pro Fast",
+   "price": "按分辨率/时长计费",
+   "modes": [
+    "text",
+    "image"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "wan2.7-t2v",
+   "name": "通义万相 2.7 文生视频",
+   "label": "通义万相 2.7 文生视频",
+   "price": "￥0.800/秒（高可用Pro8折）",
+   "modes": [
+    "text"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "wan2.7-i2v",
+   "name": "通义万相 2.7 图生视频",
+   "label": "通义万相 2.7 图生视频",
+   "price": "￥0.800/秒（高可用Pro8折）",
+   "modes": [
+    "image"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "wan2.7-r2v",
+   "name": "通义万相 2.7 参考生视频",
+   "label": "通义万相 2.7 参考生视频",
+   "price": "￥0.800/秒（高可用Pro8折）",
+   "modes": [
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "super-video-2.0-fast",
+   "name": "Super-Video 2.0 Fast",
+   "label": "Super-Video 2.0 Fast",
+   "price": "￥0.600/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "super-video-2.0",
+   "name": "Super-Video 2.0 Pro",
+   "label": "Super-Video 2.0 Pro",
+   "price": "￥0.720/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "super-video-2.0-omni",
+   "name": "Super-Video 2.0 Omni",
+   "label": "Super-Video 2.0 Omni",
+   "price": "￥0.720/秒",
+   "modes": [
+    "text",
+    "image",
+    "imageTail",
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  }
+ ],
+ "apizzz": [
+  {
+   "id": "veo_3_1-components-4K",
+   "name": "Veo 3.1 单图 4K",
+   "label": "Veo 3.1 单图4K (￥1.19/次)",
+   "price": "￥1.19/次",
+   "modes": [
+    "image"
+   ],
+   "apiFormat": "openai"
+  },
+  {
+   "id": "veo_3_1-4K",
+   "name": "Veo 3.1 首尾帧 4K",
+   "label": "Veo 3.1 首尾帧4K (￥1.19/次)",
+   "price": "￥1.19/次",
+   "modes": [
+    "imageTail"
+   ],
+   "apiFormat": "openai"
+  },
+  {
+   "id": "veo_3_1-fast-4K",
+   "name": "Veo 3.1 Fast 首尾帧/文生 4K",
+   "label": "Veo 3.1 Fast 文生/首尾帧4K (￥0.60/次)",
+   "price": "￥0.60/次",
+   "modes": [
+    "text",
+    "imageTail"
+   ],
+   "apiFormat": "openai"
+  },
+  {
+   "id": "veo_3_1-fast-components-4K",
+   "name": "Veo 3.1 Fast 多图 4K",
+   "label": "Veo 3.1 Fast 多图4K (￥1.20/次)",
+   "price": "￥1.20/次",
+   "modes": [
+    "multiImage"
+   ],
+   "apiFormat": "openai"
+  },
+  {
+   "id": "veo_3_1-fast",
+   "name": "Veo 3.1 Fast 文生/首尾帧",
+   "label": "Veo 3.1 Fast 文生/首尾帧 (￥0.60/次)",
+   "price": "￥0.60/次",
+   "modes": [
+    "text",
+    "imageTail"
+   ],
+   "apiFormat": "openai"
+  },
+  {
+   "id": "veo3.1",
+   "name": "Veo 3.1 文生/首尾帧",
+   "label": "Veo 3.1 文生/首尾帧 (￥0.98/次)",
+   "price": "￥0.98/次",
+   "modes": [
+    "text",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo3.1-pro",
+   "name": "Veo 3.1 Pro 文生/首尾帧",
+   "label": "Veo 3.1 Pro 文生/首尾帧 (￥4.90/次)",
+   "price": "￥4.90/次",
+   "modes": [
+    "text",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo3.1-components",
+   "name": "Veo 3.1 参考图",
+   "label": "Veo 3.1 参考图 (￥0.98/次)",
+   "price": "￥0.98/次",
+   "modes": [
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo3.1-4k",
+   "name": "Veo 3.1 4K",
+   "label": "Veo 3.1 4K (￥0.60/次)",
+   "price": "￥0.60/次",
+   "modes": [
+    "text",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo3.1-pro-4k",
+   "name": "Veo 3.1 Pro 4K",
+   "label": "Veo 3.1 Pro 4K (￥4.90/次)",
+   "price": "￥4.90/次",
+   "modes": [
+    "text",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo3-fast",
+   "name": "Veo 3 Fast",
+   "label": "Veo 3 Fast (文生/图生)",
+   "price": "",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo3",
+   "name": "Veo 3",
+   "label": "Veo 3 (文生/图生)",
+   "price": "",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo3-fast-frames",
+   "name": "Veo 3 Fast 首帧",
+   "label": "Veo 3 Fast 首帧",
+   "price": "",
+   "modes": [
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo2-fast",
+   "name": "Veo 2 Fast",
+   "label": "Veo 2 Fast (文生)",
+   "price": "",
+   "modes": [
+    "text"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo2",
+   "name": "Veo 2",
+   "label": "Veo 2 (文生)",
+   "price": "",
+   "modes": [
+    "text"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo2-fast-frames",
+   "name": "Veo 2 Fast 首尾帧",
+   "label": "Veo 2 Fast 首尾帧",
+   "price": "",
+   "modes": [
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "veo2-fast-components",
+   "name": "Veo 2 Fast 多图",
+   "label": "Veo 2 Fast 多图参考",
+   "price": "",
+   "modes": [
+    "multiImage"
+   ],
+   "apiFormat": "unified"
+  }
+ ],
+ "kling": [
+  {
+   "id": "kling-v2-master",
+   "name": "Kling v2 Master",
+   "label": "Kling v2 Master (旗舰)",
+   "price": "按次计费",
+   "modes": [
+    "text",
+    "image"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "kling-v1-5-pro",
+   "name": "Kling v1.5 Pro",
+   "label": "Kling v1.5 Pro",
+   "price": "按次计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "kling-v1-pro",
+   "name": "Kling v1 Pro",
+   "label": "Kling v1 Pro",
+   "price": "按次计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  },
+  {
+   "id": "kling-v1",
+   "name": "Kling v1",
+   "label": "Kling v1 标准版",
+   "price": "按次计费",
+   "modes": [
+    "text",
+    "image",
+    "imageTail"
+   ],
+   "apiFormat": "unified"
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+[package]
+name = "aivideo-forge-native"
+version = "1.3.1"
+edition = "2021"
+description = "AIVideoForge Linux 原生版：纯 Rust + GTK3/Cairo，按 LuluDeer/AIVideoForge v1.3.1 源码与视觉重制的多平台 AI 视频生成工作台"
+publish = false
+
+[dependencies]
+gtk = { version = "0.19", features = ["v3_24"] }
+gdk-pixbuf = "0.22"
+glib = "0.22"
+ureq = { version = "3.5", default-features = false, features = ["rustls", "rustls-webpki-roots", "json", "gzip", "multipart"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+md-5 = "0.10"
+sha1 = "0.10"
+hmac = "0.12"
+base64 = "0.22"
+chrono = "0.4"
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+codegen-units = 1
