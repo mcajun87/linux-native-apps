@@ -39,5 +39,6 @@
 
 | `qwdownload-native` | QW 多线程下载管理器原生版 1.1.0 | Rust + GTK3 + Cairo | 按 QW351784/QWDownloadManager 源码语义重做：直接复用上游 Rust 核心 qwget_core 1.1.0（SQLite 任务库、1–1024 线程动态分段与工作窃取、断点续传、全局限速、13 引擎入口 A–M、队列与定时调度、SHA/MD5 校验值、本地 REST 18765、MCP stdio），GTK3 原生绘制蓝紫渐变/液态玻璃卡片/悬浮 Dock/分段进度带/速度波形，下载/已完成/设置/关于四页、新建任务与更换链接对话框、剪贴板监听、开机自启与深浅主题，附 qwctl 命令行与 qwget_mcp，纯 Rust 原生无 WebView |
 | `hoshiminest-native` | HoshimiNest 番剧管理原生版 1.1.1 | Rust + GTK3 | 按 VaillerTeeter/HoshimiNest 源码语义重做的 Bangumi 番剧管理与下载工具：季度番剧查询（整季按月并行拉取）、多维筛选与关键词模糊搜索、番剧详情（剧集/角色/演职人员/简介）、追番三状态周历与网格视图、Nyaa 字幕组搜索（AND/OR/NOT 与快捷词）、内置纯 Rust HTTP 断点续传与 aria2c 磁力下载任务管理、MKV 轨道工坊（A 版视频音频 + 多份 B 版字幕，mkvmerge 优先 / ffmpeg 回退，清空轨道名/剔除章节/默认轨）、Bangumi Access Token 登录与头像资料、暖色羊皮纸主题与 ZCOOL KuaiLe 字体，纯 Rust 原生无 WebView |
+| `youjmusic-native` | 柚见音乐原生版 0.1.2 | Rust + GTK3 | 按 happy1256/youjmusic 源码语义重做的 QQ 音乐 / 网易云音乐双源桌面音乐工具：双音源搜索分页与搜索历史、QQ 无损 FLAC/HQ 320k/标准与网易云 5 档音质自动降级下载、纯 Rust QMC2 解密（.mflac/.mgg）、封面与 LRC 歌词落盘、并发下载队列、本地音乐库（添加时间倒序/手动排序/歌手分组/重复检测与一键清理）、歌单新建/导入 QQ 与网易云歌单/批量下载/未下载占位回填、rodio 纯 Rust 播放器（FLAC/OGG/MP3/WAV、全屏歌词高亮点击跳转、进度记忆与最近播放）、6 套主题与背景图/遮罩/压暗/文字明暗自定义，纯 Rust 原生无 WebView |
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
