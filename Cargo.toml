@@ -1,0 +1,20 @@
+[package]
+name = "openhands-native"
+version = "1.0.0"
+edition = "2021"
+description = "OpenHands Agent Canvas Linux 原生版（纯 Rust + GTK3，按 OpenHands/OpenHands 源码界面与自动化模型实现，不使用 Electron/WebView）"
+publish = false
+
+[dependencies]
+gtk = "0.19"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = "0.4"
+ureq = "3.5"
+
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
+panic = "abort"
+codegen-units = 1
