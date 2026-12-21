@@ -31,3 +31,4 @@
 | `aivideo-forge-native` | AIVideoForge 原生版 1.3.1 | Rust + GTK3 + Cairo | 按 LuluDeer/AIVideoForge 重做的多平台 AI 视频生成工作台：Seedance/火山方舟、极客智坊、APIZZZ、可灵、自定义平台，视频生成/任务管理/配置与模型三页 |
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
+| `htdlp-native` | HT-DLP UI 原生版 0.1.0 | Rust + GTK3 + Cairo | 按 hbrens/m3u8-downloader 源码重做的 yt-dlp 下载管理器：任务队列/进度与分片解析、并发/筛选、m3u8dl:// 协议注册与单实例转发、托盘与三区块设置页，无 Electron/WebView |
