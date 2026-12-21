@@ -1,0 +1,80 @@
+title: PowerShell 下载执行
+id: 7b5c3e1a-9d4f-4a2b-b6c8-3f9e2d7a1c4b
+status: test
+description: Detects PowerShell download cradle
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    Image|endswith: 'powershell.exe'
+    CommandLine|contains:
+      - 'downloadstring'
+      - 'downloadfile'
+      - 'invoke-webrequest'
+  filter:
+    CommandLine|contains: 'localhost'
+  condition: selection and not filter
+level: high
+tags:
+  - attack.t1059.001
+  - attack.execution
+---
+title: 账户/系统侦察
+id: 4d4dd30e-ff43-4e3a-97bc-9c3c6e5d1a8e
+status: test
+description: Detects whoami / systeminfo / ipconfig style reconnaissance
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection:
+    CommandLine|contains:
+      - 'whoami'
+      - 'systeminfo'
+      - 'ipconfig /all'
+  condition: selection
+level: low
+tags:
+  - attack.t1033
+  - attack.discovery
+---
+title: 脚本宿主出站外连
+id: 9f2a4b6c-1e3d-4f5a-8b7c-2d6e9f1a3c5d
+status: test
+description: Detects outbound network connections from script hosts
+logsource:
+  category: network_connection
+  product: windows
+detection:
+  selection_powershell:
+    Image|endswith: 'powershell.exe'
+  selection_cmd:
+    Image|endswith: 'cmd.exe'
+  condition: 1 of selection_*
+level: medium
+tags:
+  - attack.t1071
+  - attack.command_and_control
+---
+title: Linux 侦察命令
+id: 5b7e2a1c-3f4d-4c8e-9a1b-6d2e8f0c4a7e
+status: test
+description: Detects Linux host/user discovery commands
+logsource:
+  category: process_creation
+  product: linux
+detection:
+  selection:
+    CommandLine|contains:
+      - 'uname -a'
+      - 'cat /etc/passwd'
+      - 'ip addr'
+      - 'ip a '
+      - 'whoami'
+  condition: selection
+level: low
+tags:
+  - attack.t1033
+  - attack.t1082
+

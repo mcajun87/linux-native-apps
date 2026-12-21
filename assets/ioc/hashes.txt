@@ -1,0 +1,2 @@
+# 一行一个 SHA256（小写 hex），对 file.write 落地文件 / image.load 加载 DLL 计算后精确匹配
+# 以 # 开头的行为注释

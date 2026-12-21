@@ -1,0 +1,1080 @@
+[
+ {
+  "id": "account-create",
+  "name": "本地账户创建",
+  "severity": "medium",
+  "technique": "T1136.001",
+  "description": "检测创建本地用户账户（Security 4720）",
+  "eventType": "account.create",
+  "conditions": [
+   {
+    "field": "Account.TargetUserName",
+    "operator": "exists"
+   }
+  ],
+  "suggestions": [
+   "确认是否为预期账户管理操作",
+   "检查新账户的权限与用途",
+   "删除非授权账户"
+  ]
+ },
+ {
+  "id": "bypass-execution-policy",
+  "name": "绕过 PowerShell 执行策略",
+  "severity": "medium",
+  "technique": "T1059.001",
+  "description": "检测使用 -exec bypass 绕过 PowerShell 执行策略",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "in",
+    "values": [
+     "powershell",
+     "pwsh"
+    ]
+   },
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "-exec bypass",
+     "-ep bypass",
+     "-executionpolicy bypass",
+     "bypass -noprofile"
+    ]
+   }
+  ],
+  "suggestions": [
+   "确认命令实际内容",
+   "终止该 PowerShell 进程"
+  ]
+ },
+ {
+  "id": "credential-browser-data-theft",
+  "name": "浏览器/保管库凭据窃取",
+  "severity": "high",
+  "technique": "T1555.003",
+  "description": "检测浏览器保存的凭据或 Windows 凭据保管库被访问/复制",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "Login Data",
+     "logins.json",
+     "key4.db",
+     "signons.sqlite",
+     "Web Data",
+     "vaultcmd /list",
+     "CredentialManager",
+     "dpapi::",
+     "mimikatz::dpapi",
+     "--password-store"
+    ]
+   }
+  ],
+  "suggestions": [
+   "终止窃取进程",
+   "修改被窃取的账号口令",
+   "排查凭据外传通道"
+  ]
+ },
+ {
+  "id": "credential-dump-lsass-memory",
+  "name": "LSASS 内存凭据转储",
+  "severity": "critical",
+  "technique": "T1003.001",
+  "description": "检测通过合法工具（procdump / comsvcs.dll MiniDump）或 Mimikatz 模块转储 lsass 内存凭据",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "procdump",
+     "-ma lsass",
+     "comsvcs.dll",
+     "MiniDump",
+     "lsass.dmp",
+     "sekurlsa",
+     "lsadump",
+     "Invoke-Mimikatz",
+     "dumpert"
+    ]
+   }
+  ],
+  "suggestions": [
+   "立即终止进程树并隔离主机",
+   "轮换该主机全部账户凭据",
+   "排查是否已发生横向移动"
+  ]
+ },
+ {
+  "id": "credential-dump-sam-ntds",
+  "name": "SAM/NTDS 凭据转储",
+  "severity": "critical",
+  "technique": "T1003.003",
+  "description": "检测通过 reg save 导出 SAM/SYSTEM/SECURITY，或 ntdsutil/esentutl 转储 NTDS.dit",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "reg save hklm\\sam",
+     "reg save hklm\\system",
+     "reg save hklm\\security",
+     "ntdsutil",
+     "ntds.dit",
+     "esentutl /y",
+     "vssadmin create shadow"
+    ]
+   }
+  ],
+  "suggestions": [
+   "立即隔离主机",
+   "轮换域账户凭据（NTDS 泄露视为域级失陷）",
+   "排查影子副本是否被用于窃取数据库"
+  ]
+ },
+ {
+  "id": "credential-theft-tools",
+  "name": "凭据窃取工具",
+  "severity": "critical",
+  "technique": "T1558",
+  "description": "检测 Kerberoasting / AS-REP 等凭据窃取工具（Rubeus / kerberoast / lsadump / wdigest 等）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "rubeus",
+     "kerberoast",
+     "asreproast",
+     "lsadump",
+     "wdigest",
+     "sharpkatz",
+     "sharpdump",
+     "safetykatz",
+     "kekeo"
+    ]
+   }
+  ],
+  "suggestions": [
+   "终止进程树",
+   "轮换相关服务账户口令",
+   "排查 Kerberos 票据滥用（T1558.003）"
+  ]
+ },
+ {
+  "id": "discovery-account-enumeration",
+  "name": "账户/权限枚举",
+  "severity": "low",
+  "technique": "T1087",
+  "description": "检测账户与权限枚举（whoami /priv、net user/group 等侦察命令）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "whoami /priv",
+     "whoami /groups",
+     "whoami /all",
+     "net user",
+     "net localgroup",
+     "net group /domain",
+     "quser",
+     "qwinsta",
+     "query user",
+     "Get-LocalUser",
+     "Get-ADUser"
+    ]
+   }
+  ],
+  "suggestions": [
+   "确认是否为本机管理员正常操作",
+   "结合攻击链判断是否处于侦察阶段",
+   "关注后续的横向移动与权限提升行为"
+  ]
+ },
+ {
+  "id": "discovery-domain-enumeration",
+  "name": "域枚举工具",
+  "severity": "medium",
+  "technique": "T1087.002",
+  "description": "检测 BloodHound / SharpHound 等域枚举工具的执行（侦察阶段，常先于凭据访问与横向移动）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "Invoke-BloodHound",
+     "SharpHound",
+     "BloodHound",
+     "Sharphound"
+    ]
+   }
+  ],
+  "suggestions": [
+   "确认是否为域管授权的审计操作",
+   "域枚举常是域渗透第一步，关注后续凭据访问与横向移动"
+  ]
+ },
+ {
+  "id": "discovery-network-share",
+  "name": "网络/共享/域侦察",
+  "severity": "low",
+  "technique": "T1018",
+  "description": "检测网络与域环境枚举（net view/use/session、dsquery、nltest、netstat 等）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "net view",
+     "net share",
+     "net session",
+     "net use",
+     "netstat -an",
+     "netstat -ano",
+     "dsquery",
+     "nltest /dclist",
+     "nltest /domain_trusts",
+     "Get-NetTCPConnection",
+     "Get-NetNeighbor"
+    ]
+   }
+  ],
+  "suggestions": [
+   "确认是否为域管日常操作",
+   "网络枚举常先于横向移动，重点关注"
+  ]
+ },
+ {
+  "id": "discovery-process-service",
+  "name": "进程/服务枚举",
+  "severity": "low",
+  "technique": "T1057",
+  "description": "检测进程与服务枚举（tasklist /svc、Get-Process、wmic process 等）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "tasklist /svc",
+     "tasklist /v",
+     "tasklist /m",
+     "Get-Process",
+     "Get-Service",
+     "Get-WmiObject",
+     "wmic process list",
+     "wmic service",
+     "sc query",
+     "sc queryex"
+    ]
+   }
+  ],
+  "suggestions": [
+   "确认枚举目的",
+   "结合外连/落地判断是否侦察后行动"
+  ]
+ },
+ {
+  "id": "discovery-system-info",
+  "name": "系统信息侦察",
+  "severity": "low",
+  "technique": "T1082",
+  "description": "检测系统信息枚举（systeminfo / ipconfig /all / route print / arp -a 等）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "systeminfo",
+     "ipconfig /all",
+     "route print",
+     "arp -a",
+     "getmac",
+     "netsh interface show",
+     "wmic computersystem",
+     "wmic os get"
+    ]
+   }
+  ],
+  "suggestions": [
+   "确认枚举命令的发起进程是否可信",
+   "侦察常是攻击链第一步，关注后续落地/持久化"
+  ]
+ },
+ {
+  "id": "dll-injection-suspicious-path",
+  "name": "可疑 DLL 加载",
+  "severity": "high",
+  "technique": "T1055",
+  "description": "检测进程从临时 / 用户目录加载 DLL（进程注入常见特征）",
+  "eventType": "image.load",
+  "conditions": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "in",
+    "values": [
+     "powershell",
+     "pwsh",
+     "cmd",
+     "wscript",
+     "cscript",
+     "mshta",
+     "rundll32",
+     "regsvr32"
+    ]
+   },
+   {
+    "field": "ImageLoad.ImageLoaded",
+    "operator": "regex",
+    "value": "(?i)\\\\(temp|appdata|programdata)\\\\.*\\.dll$"
+   }
+  ],
+  "suggestions": [
+   "确认该 DLL 来源是否可信",
+   "终止加载该 DLL 的进程",
+   "排查是否存在跨进程注入"
+  ]
+ },
+ {
+  "id": "suspicious-dns-query",
+  "name": "可疑进程 DNS 查询",
+  "severity": "medium",
+  "technique": "T1071.004",
+  "description": "检测脚本宿主等可疑进程发起 DNS 查询",
+  "eventType": "dns.query",
+  "conditions": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "in",
+    "values": [
+     "powershell",
+     "pwsh",
+     "cmd",
+     "wscript",
+     "cscript",
+     "mshta",
+     "rundll32",
+     "regsvr32"
+    ]
+   },
+   {
+    "field": "Dns.QueryName",
+    "operator": "exists"
+   }
+  ],
+  "suggestions": [
+   "检查查询的域名是否可疑",
+   "终止发起查询的进程"
+  ]
+ },
+ {
+  "id": "download-cradle",
+  "name": "PowerShell 下载执行",
+  "severity": "high",
+  "technique": "T1059.001",
+  "description": "检测 PowerShell 下载并执行远程脚本（Download Cradle）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "in",
+    "values": [
+     "powershell",
+     "pwsh"
+    ]
+   },
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "DownloadString",
+     "DownloadFile",
+     "Invoke-WebRequest",
+     "iwr",
+     "Net.WebClient",
+     "IEX"
+    ]
+   }
+  ],
+  "suggestions": [
+   "终止下载执行的进程",
+   "检查下载的文件并隔离",
+   "断网防止进一步下载 payload"
+  ]
+ },
+ {
+  "id": "driver-load-vulnerable",
+  "name": "易受攻击驱动加载",
+  "severity": "high",
+  "technique": "T1068",
+  "description": "检测加载已知易受攻击的驱动（BYOVD 内核滥用前兆：提权/关闭 EDR/读任意内存）",
+  "eventType": "driver.load",
+  "conditions": [
+   {
+    "field": "DriverLoad.ImageLoaded",
+    "operator": "contains_any",
+    "values": [
+     "kprocesshacker.sys",
+     "dbutil_2_3.sys",
+     "rtcore64.sys",
+     "rtcore32.sys",
+     "amifldrv64.sys",
+     "gdrv.sys",
+     "ene.sys",
+     "winio.sys",
+     "winring0.sys"
+    ]
+   }
+  ],
+  "suggestions": [
+   "立即隔离主机并排查是否已发生内核滥用",
+   "确认加载该驱动的进程来源",
+   "更新易受攻击驱动黑名单"
+  ]
+ },
+ {
+  "id": "encoded-powershell",
+  "name": "编码 PowerShell 命令",
+  "severity": "high",
+  "technique": "T1027",
+  "description": "检测使用 -e/-enc 编码参数的 PowerShell 命令（常见于混淆与绕过）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "in",
+    "values": [
+     "powershell",
+     "pwsh"
+    ]
+   },
+   {
+    "field": "Process.CommandLine",
+    "operator": "regex",
+    "value": "(?i)(-e|-en|-enc|-encodedcommand)\\s+[A-Za-z0-9+/=]{20,}"
+   }
+  ],
+  "suggestions": [
+   "解码命令内容，确认实际执行的行为",
+   "终止该 PowerShell 进程",
+   "编码命令常见于混淆，需重点排查"
+  ]
+ },
+ {
+  "id": "suspicious-file-drop",
+  "name": "可疑文件落地",
+  "severity": "medium",
+  "technique": "T1105",
+  "description": "检测可疑进程写入文件到临时 / 启动 / 公共目录",
+  "eventType": "file.write",
+  "conditions": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "in",
+    "values": [
+     "powershell",
+     "pwsh",
+     "cmd",
+     "wscript",
+     "cscript",
+     "mshta",
+     "rundll32",
+     "regsvr32"
+    ]
+   },
+   {
+    "field": "File.TargetPath",
+    "operator": "contains_any",
+    "values": [
+     "\\Temp\\",
+     "\\Startup\\",
+     "\\ProgramData\\",
+     "\\Public\\"
+    ]
+   }
+  ],
+  "filter": [
+   {
+    "field": "File.TargetPath",
+    "operator": "contains_any",
+    "values": [
+     "\\PSReadLine\\",
+     "ConsoleHost_history.txt",
+     "\\WindowsPowerShell\\",
+     "__PSScriptPolicyTest",
+     "Invoke-AtomicTest"
+    ]
+   },
+   {
+    "field": "File.TargetPath",
+    "operator": "endswith",
+    "value": "\\"
+   }
+  ],
+  "suggestions": [
+   "隔离落地的文件",
+   "终止写入进程",
+   "检查文件是否为可执行 payload"
+  ]
+ },
+ {
+  "id": "log-clear",
+  "name": "安全日志清除",
+  "severity": "high",
+  "technique": "T1070.001",
+  "description": "检测 Windows 安全事件日志被清除（Security 1102）",
+  "eventType": "log.clear",
+  "conditions": [
+   {
+    "field": "LogClear.SubjectUser",
+    "operator": "exists"
+   }
+  ],
+  "suggestions": [
+   "确认是否为攻击者清除入侵痕迹",
+   "检查其它日志是否被清除",
+   "排查该时间段的异常行为"
+  ]
+ },
+ {
+  "id": "lsass-access",
+  "name": "LSASS 进程访问",
+  "severity": "critical",
+  "technique": "T1003.001",
+  "description": "检测进程以敏感权限（读/写/操作内存）打开 lsass 句柄（Sysmon EID10，凭据转储前置；过滤纯查询权限如 taskmgr）",
+  "eventType": "process.access",
+  "conditions": [
+   {
+    "field": "ProcessAccess.TargetImage",
+    "operator": "contains",
+    "value": "lsass.exe"
+   },
+   {
+    "field": "ProcessAccess.GrantedAccess",
+    "operator": "access_mask_any",
+    "value": "0x38"
+   }
+  ],
+  "filter": [
+   {
+    "field": "ProcessAccess.SourceImage",
+    "operator": "contains_any",
+    "values": [
+     "svchost.exe",
+     "services.exe",
+     "wininit.exe",
+     "csrss.exe",
+     "smss.exe",
+     "winlogon.exe",
+     "lsass.exe"
+    ]
+   }
+  ],
+  "suggestions": [
+   "立即隔离该进程",
+   "检查是否已发生凭据转储",
+   "强制重置相关账户密码"
+  ]
+ },
+ {
+  "id": "office-to-script",
+  "name": "文档进程启动脚本宿主",
+  "severity": "high",
+  "technique": "T1204",
+  "description": "检测文档 / 浏览器进程启动脚本宿主（office→powershell 攻击链）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "in",
+    "values": [
+     "powershell",
+     "pwsh",
+     "cmd",
+     "wscript",
+     "cscript",
+     "mshta",
+     "rundll32",
+     "regsvr32"
+    ]
+   },
+   {
+    "field": "Process.AncestryNamesNormalized",
+    "operator": "contains_any",
+    "values": [
+     "winword",
+     "excel",
+     "powerpnt",
+     "outlook",
+     "chrome",
+     "msedge",
+     "firefox",
+     "acrord32",
+     "acrobat"
+    ]
+   }
+  ],
+  "suggestions": [
+   "立即终止脚本进程及启动它的文档进程",
+   "检查该文档来源是否可信（邮件附件 / 下载）",
+   "排查是否有后续下载或外连"
+  ]
+ },
+ {
+  "id": "powershell-script-block-suspicious",
+  "name": "可疑 PowerShell 脚本块",
+  "severity": "high",
+  "technique": "T1059.001",
+  "description": "检测 PowerShell 脚本块内容中的可疑模式（下载执行/编码混淆/凭据工具/反射加载）",
+  "eventType": "script.block",
+  "conditions": [
+   {
+    "field": "Script.ScriptText",
+    "operator": "contains_any",
+    "values": [
+     "DownloadString",
+     "DownloadFile",
+     "Invoke-WebRequest",
+     "iwr",
+     "Net.WebClient",
+     "IEX",
+     "Invoke-Expression",
+     "-EncodedCommand",
+     "-enc ",
+     "FromBase64String",
+     "Mimikatz",
+     "Invoke-Mimikatz",
+     "Reflection.Assembly",
+     "Add-Type"
+    ]
+   }
+  ],
+  "filter": [
+   {
+    "field": "Script.Path",
+    "operator": "contains_any",
+    "values": [
+     "\\Modules\\"
+    ]
+   }
+  ],
+  "suggestions": [
+   "确认脚本实际执行内容",
+   "终止相关 PowerShell 进程",
+   "脚本块是无文件攻击常见载体，需重点排查"
+  ]
+ },
+ {
+  "id": "process-hollowing",
+  "name": "进程镂空 / 映像篡改",
+  "severity": "critical",
+  "technique": "T1055.012",
+  "description": "Sysmon EID25（ProcessTampering）是 Sysmon 内置的判定结论：进程映像被替换（Image is replaced）或被锁定访问（Image is locked for access）——对应进程镂空(T1055.012)、herpaderping(T1055.013)、幽灵进程(T1055.009)。属官方推断，ssz 只需把结论用起来。已知误报来源：浏览器/Electron/IDE 更新自身时可能合法触发，命中后优先看发起者与父链，不要直接判恶意。",
+  "eventType": "process.tampering",
+  "conditions": [
+   {
+    "field": "ProcessTampering.Type",
+    "operator": "exists"
+   }
+  ],
+  "suggestions": [
+   "先挂起该进程再取证（避免证据被清），不要直接杀",
+   "回溯父链与落地文件，确认是否为浏览器/IDE 的合法自更新",
+   "对该进程做私有可执行内存的 PE 残留扫描（MEM_PRIVATE + PAGE_EXECUTE_* 里找 MZ/PE 头）",
+   "若同时有外连/DNS 命中，按已失陷处置"
+  ]
+ },
+ {
+  "id": "process-temp-launch",
+  "name": "从临时目录启动进程",
+  "severity": "high",
+  "technique": "T1059",
+  "description": "检测从 Temp/临时目录启动进程（Security 4688 完整路径，恶意文件落地执行）",
+  "eventType": "process.create",
+  "conditions": [
+   {
+    "field": "Process.Image",
+    "operator": "contains_any",
+    "values": [
+     "\\Temp\\",
+     "\\AppData\\Local\\Temp\\"
+    ]
+   }
+  ],
+  "filter": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains",
+    "value": "Invoke-AtomicTest"
+   }
+  ],
+  "suggestions": [
+   "隔离该可执行文件",
+   "终止进程并删除源文件",
+   "排查文件来源"
+  ]
+ },
+ {
+  "id": "registry-persistence-cmdline",
+  "name": "注册表持久化（命令行）",
+  "severity": "high",
+  "technique": "T1547.001",
+  "description": "检测命令行写入注册表 Run / RunOnce 自启动键",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "CurrentVersion\\Run",
+     "RunOnce",
+     "RunOnceEx"
+    ]
+   }
+  ],
+  "suggestions": [
+   "删除该自启动项",
+   "隔离指向的可执行文件",
+   "确认写入进程是否可信"
+  ]
+ },
+ {
+  "id": "registry-run-persistence",
+  "name": "注册表 Run 键持久化",
+  "severity": "high",
+  "technique": "T1547.001",
+  "description": "检测写入注册表 Run / RunOnce 自启动键",
+  "eventType": "registry.write",
+  "conditions": [
+   {
+    "field": "Registry.KeyName",
+    "operator": "contains_any",
+    "values": [
+     "CurrentVersion\\Run",
+     "RunOnce",
+     "StartupApproved\\Run"
+    ]
+   }
+  ],
+  "suggestions": [
+   "删除该自启动项",
+   "隔离指向的可执行文件",
+   "确认写入进程是否可信"
+  ]
+ },
+ {
+  "id": "remote-thread-injection",
+  "name": "远程线程注入",
+  "severity": "high",
+  "technique": "T1055",
+  "description": "检测非系统进程向其它进程创建远程线程（Sysmon EID8，进程注入核心行为）",
+  "eventType": "process.remote_thread",
+  "conditions": [
+   {
+    "field": "RemoteThread.SourceImage",
+    "operator": "exists"
+   }
+  ],
+  "filter": [
+   {
+    "field": "RemoteThread.SourceImage",
+    "operator": "contains_any",
+    "values": [
+     "\\Windows\\System32\\",
+     "\\Windows\\SysWOW64\\",
+     "\\Windows\\WinSxS\\"
+    ]
+   }
+  ],
+  "suggestions": [
+   "立即终止注入进程及其线程",
+   "排查被注入的目标进程",
+   "检查注入模块（StartModule）来源"
+  ]
+ },
+ {
+  "id": "scheduled-task-create",
+  "name": "计划任务创建",
+  "severity": "high",
+  "technique": "T1053.005",
+  "description": "检测计划任务的注册/创建（持久化常见手法）",
+  "eventType": "task.create",
+  "conditions": [
+   {
+    "field": "Task.TaskName",
+    "operator": "exists"
+   }
+  ],
+  "filter": [
+   {
+    "field": "Task.TaskName",
+    "operator": "contains",
+    "value": "ssz-edr-autostart"
+   }
+  ],
+  "suggestions": [
+   "确认该任务是否为预期操作",
+   "检查任务执行的动作与触发器",
+   "删除恶意计划任务"
+  ]
+ },
+ {
+  "id": "service-create",
+  "name": "服务安装",
+  "severity": "high",
+  "technique": "T1543.003",
+  "description": "检测新服务的安装（SCM 7045，绕过内核注册表句柄边界）",
+  "eventType": "service.create",
+  "conditions": [
+   {
+    "field": "Service.ServiceName",
+    "operator": "exists"
+   }
+  ],
+  "filter": [
+   {
+    "field": "Service.ImagePath",
+    "operator": "contains_any",
+    "values": [
+     "\\Windows\\System32\\",
+     "\\Program Files\\",
+     "\\Program Files (x86)\\"
+    ]
+   }
+  ],
+  "suggestions": [
+   "确认该服务是否为预期安装",
+   "检查 ImagePath 指向的可执行文件",
+   "删除恶意服务"
+  ]
+ },
+ {
+  "id": "startup-folder-persistence",
+  "name": "启动目录持久化",
+  "severity": "high",
+  "technique": "T1547.001",
+  "description": "检测向启动目录写入文件（自启动）",
+  "eventType": "file.write",
+  "conditions": [
+   {
+    "field": "File.TargetPath",
+    "operator": "contains_any",
+    "values": [
+     "\\Start Menu\\Programs\\Startup"
+    ]
+   }
+  ],
+  "filter": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "equals",
+    "value": "taskmgr"
+   },
+   {
+    "field": "File.TargetPath",
+    "operator": "contains",
+    "value": "desktop.ini"
+   }
+  ],
+  "suggestions": [
+   "删除启动目录中的恶意文件",
+   "确认写入进程是否可信"
+  ]
+ },
+ {
+  "id": "suspicious-network-connect",
+  "name": "可疑外连检测",
+  "severity": "high",
+  "technique": "T1071",
+  "description": "检测脚本宿主等可疑进程发起的出站网络连接",
+  "eventType": "network.connect",
+  "conditions": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "in",
+    "values": [
+     "powershell",
+     "pwsh",
+     "cmd",
+     "wscript",
+     "cscript",
+     "mshta",
+     "rundll32",
+     "regsvr32"
+    ]
+   },
+   {
+    "field": "Network.DestinationIp",
+    "operator": "exists"
+   }
+  ],
+  "suggestions": [
+   "终止发起连接的进程",
+   "检查是否向该地址传输了敏感数据",
+   "记录目标 IP，加入威胁情报"
+  ]
+ },
+ {
+  "id": "suspicious-process-launch",
+  "name": "可疑脚本宿主/LOLBin 启动",
+  "severity": "low",
+  "technique": "T1218",
+  "description": "检测脚本宿主（wscript/cscript）与 LOLBin（mshta/rundll32/regsvr32）的启动。PowerShell/pwsh 由 download-cradle、encoded-powershell 等专门规则覆盖，此处不再重复告警。",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.NameNormalized",
+    "operator": "in",
+    "values": [
+     "wscript",
+     "cscript",
+     "mshta",
+     "rundll32",
+     "regsvr32"
+    ]
+   }
+  ],
+  "suggestions": [
+   "确认该进程是否为预期操作",
+   "如非预期，在下方点击「终止进程」",
+   "查看攻击链，确认父进程是否可信"
+  ]
+ },
+ {
+  "id": "suspicious-tools",
+  "name": "可疑攻击工具",
+  "severity": "critical",
+  "technique": "T1003",
+  "description": "检测 Mimikatz / PowerSploit 等凭据访问与攻击工具",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "contains_any",
+    "values": [
+     "Mimikatz",
+     "PowerUp",
+     "PowerView",
+     "PowerSploit",
+     "Invoke-AllChecks",
+     "DumpCreds"
+    ]
+   }
+  ],
+  "suggestions": [
+   "立即终止进程树",
+   "修改相关账户凭据",
+   "排查横向移动与权限提升痕迹"
+  ]
+ },
+ {
+  "id": "sysmon-tampered",
+  "name": "Sysmon 被停止 / 改配置 / 报错",
+  "severity": "high",
+  "technique": "T1562.001",
+  "description": "Sysmon 服务被停（EID4，仅在非 Started 时上报）、配置被改（EID16）、Sysmon 自身报错（EID255）。三者的共同含义是「遥测被削弱」——攻击者关掉你的眼睛（T1562.001），也可能是管理员在正常维护。注意：Sysmon 启动不触发本条（Started 已在采集侧过滤），所以本规则命中通常意味着有人动了它。",
+  "eventType": "sysmon.state",
+  "conditions": [
+   {
+    "field": "SysmonState.Kind",
+    "operator": "exists"
+   }
+  ],
+  "suggestions": [
+   "确认是否为授权的维护操作（先问自己，再怀疑攻击者）",
+   "配置变更：核对 ConfigurationFileHash 是否与基线一致，被换配置等于换了检测规则",
+   "服务被停：立即恢复，并回溯是谁停的（SCM 7040 / 服务控制进程）",
+   "报错：Sysmon 错误常伴随驱动被卸载或 schema 不匹配，属数据源失效"
+  ]
+ },
+ {
+  "id": "linux-shell-download",
+  "name": "Shell 下载执行链路",
+  "severity": "high",
+  "technique": "T1059.004",
+  "description": "检测 shell 命令行中的远程下载并执行行为（curl/wget 管道给 shell 或 base64 解码执行）",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.CommandLine",
+    "operator": "regex",
+    "value": "(?i)(curl|wget)[^|;&]*(\\||;|&&)[^|;&]*(sh|bash|zsh)|(base64\\s+(-d|--decode)[^|;&]*(\\||;|&&)[^|;&]*(sh|bash|zsh))|(\\beval\\b[^;&]*\\$\\(\\s*base64)"
+   }
+  ],
+  "suggestions": [
+   "确认下载源是否可信",
+   "立即终止进程树并检查落地文件",
+   "排查持久化与横向移动"
+  ]
+ },
+ {
+  "id": "linux-temp-binary-exec",
+  "name": "临时目录可执行文件启动",
+  "severity": "high",
+  "technique": "T1204.002",
+  "description": "检测从 /tmp、/var/tmp、/dev/shm 启动的可执行文件",
+  "eventType": "process.start",
+  "conditions": [
+   {
+    "field": "Process.Image",
+    "operator": "regex",
+    "value": "(?i)^(/tmp/|/var/tmp/|/dev/shm/)"
+   }
+  ],
+  "suggestions": [
+   "确认该可执行文件来源与哈希",
+   "终止进程并隔离文件"
+  ]
+ },
+ {
+  "id": "linux-startup-persistence",
+  "name": "自启动目录持久化",
+  "severity": "high",
+  "technique": "T1547.001",
+  "description": "检测写入 ~/.config/autostart 或 /etc/xdg/autostart 的启动项",
+  "eventType": "file.write",
+  "conditions": [
+   {
+    "field": "File.TargetPath",
+    "operator": "regex",
+    "value": "(?i)(/\\.config/autostart/|/etc/xdg/autostart/)"
+   }
+  ],
+  "suggestions": [
+   "检查 .desktop 启动项内容",
+   "确认写入来源是否可信"
+  ]
+ },
+ {
+  "id": "linux-tmp-script-drop",
+  "name": "临时目录脚本落地",
+  "severity": "medium",
+  "technique": "T1105",
+  "description": "检测向 /tmp、/dev/shm 写入脚本或可执行文件",
+  "eventType": "file.write",
+  "conditions": [
+   {
+    "field": "File.TargetPath",
+    "operator": "regex",
+    "value": "(?i)^(/tmp/|/dev/shm/|/var/tmp/).*\\.(sh|bash|py|pl|elf|bin)$"
+   }
+  ],
+  "suggestions": [
+   "查看落地文件内容与哈希",
+   "必要时隔离并删除"
+  ]
+ }
+]
