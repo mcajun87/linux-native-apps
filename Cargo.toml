@@ -1,0 +1,17 @@
+[package]
+name = "hrsword-native"
+version = "1.0.0"
+edition = "2021"
+description = "火绒安全分析工具（HRSword）Linux 纯 Rust 原生版"
+
+[dependencies]
+gtk = { version = "0.19", features = ["v3_24"] }
+gdk-pixbuf = "0.22"
+glib = "0.22"
+libc = "0.2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
