@@ -12,6 +12,8 @@ pub fn render(app: &mut App, ui: &mut Ui) {
         View::Home => view_home(app, ui, &pal),
         View::Cloud => view_cloud(app, ui, &pal),
         View::Hot => view_hot(app, ui, &pal),
+        View::Store => view_store(app, ui, &pal),
+        View::StoreApp { full } => view_store_detail(app, ui, &pal, &full),
         View::Me => view_me(app, ui, &pal),
         View::RepoList(kind) => view_repo_list(app, ui, &pal, &kind),
         View::Repo { full, tab } => {
@@ -123,6 +125,7 @@ fn repo_row(ui: &mut Ui, pal: &Palette, r: &Value) -> bool {
         ui.horizontal(|ui| {
             ui::avatar(ui, pal, &owner, 30.0);
             ui.vertical(|ui| {
+                ui.set_width((ui.available_width() - 90.0).max(140.0));
                 ui.spacing_mut().item_spacing.y = 1.5;
                 ui.horizontal(|ui| {
                     ui.label(theme::txt(&name, 14.2, pal.fg, true));
@@ -141,7 +144,7 @@ fn repo_row(ui: &mut Ui, pal: &Palette, r: &Value) -> bool {
                     sub.push(ui::lang_name(&lang));
                 }
                 if !desc.is_empty() {
-                    sub.push(desc.chars().take(70).collect::<String>());
+                    sub.push(desc.chars().take(48).collect::<String>());
                 }
                 if !pushed.is_empty() {
                     sub.push(format!("更新于 {}", ui::fmt_ago(&pushed)));
@@ -605,6 +608,144 @@ fn view_cloud(app: &mut App, ui: &mut Ui, pal: &Palette) {
 }
 
 // ---------------- 热门 ----------------
+fn asset_kind(name: &str) -> &'static str {
+    let n = name.to_lowercase();
+    if n.ends_with(".apk") || n.ends_with(".aab") || n.ends_with(".xapk") || n.ends_with(".apks") { "android" }
+    else if n.ends_with(".exe") || n.ends_with(".msi") || n.ends_with(".msix") || n.ends_with(".msixbundle") { "windows" }
+    else if n.ends_with(".deb") || n.ends_with(".rpm") || n.ends_with(".appimage") { "linux" }
+    else if n.ends_with(".ipa") { "ios" }
+    else if n.ends_with(".dmg") || n.ends_with(".pkg") { "macos" }
+    else if n.ends_with(".zip") || n.ends_with(".7z") || n.ends_with(".tar.gz") || n.ends_with(".tgz") { "archive" }
+    else { "other" }
+}
+
+fn asset_kind_label(k: &str) -> &'static str {
+    match k {
+        "android" => "Android", "windows" => "Windows", "linux" => "Linux",
+        "ios" => "iOS", "macos" => "macOS", "archive" => "压缩包", _ => "文件",
+    }
+}
+
+fn view_store(app: &mut App, ui: &mut Ui, pal: &Palette) {
+    ui.horizontal(|ui| {
+        ui.label(theme::txt("GitHub 软件商店", 21.0, pal.fg, true));
+        ui::pill(ui, "开源客户端", pal.accent, pal.accent_soft);
+    });
+    ui.label(theme::txt("发现 GitHub 上可下载的 Windows / Android / Linux / iOS 软件；安装前请核对项目来源与许可证。", 12.8, pal.fg_muted, false));
+    ui.add_space(8.0);
+    let mut do_search = false;
+    ui.horizontal(|ui| {
+        let resp = ui::text_input(ui, pal, "storeq", &mut app.store_q, "搜索软件名、关键词或仓库 owner/repo…", (ui.available_width() - 96.0).max(160.0));
+        if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            do_search = true;
+        }
+        if ui::btn(ui, pal, "搜索", true).clicked() {
+            do_search = true;
+        }
+    });
+    ui.add_space(6.0);
+    let mut pick: Option<usize> = None;
+    ui.horizontal_wrapped(|ui| {
+        for (i, label) in ["热门推荐", "最近更新", "安卓 APK", "Windows", "Linux", "iOS"].iter().enumerate() {
+            if seg(ui, pal, label, app.store_kind == i && app.store_submitted.is_empty() && app.store_q.trim().is_empty()) {
+                pick = Some(i);
+            }
+        }
+    });
+    if let Some(i) = pick {
+        app.store_kind = i;
+        app.store_q.clear();
+        app.store_submitted.clear();
+        app.reload("store:");
+    }
+    if do_search {
+        app.store_submitted = app.store_q.trim().to_string();
+        app.store_kind = 0;
+        app.reload("store:");
+    }
+    ui.add_space(8.0);
+    let (_, _, title) = app.store_spec();
+    let tag = format!("store:{}:{}", app.store_kind, app.store_submitted);
+    match app.resp.get(&tag).cloned() {
+        None => ui::loading(ui, pal, "正在发现可下载的开源软件"),
+        Some(Err(e)) => {
+            if ui::error_box(ui, pal, &e, Some("重试")) {
+                app.reload("store:");
+            }
+        }
+        Some(Ok(v)) => {
+            let items = api::arr(&v, "items");
+            let total = api::i(&v, "total_count");
+            ui.label(theme::txt(format!("{title} · 共 {total} 个结果（显示前 {} 个）", items.len()), 12.5, pal.fg_muted, true));
+            ui.add_space(4.0);
+            if items.is_empty() {
+                ui::empty_state(ui, pal, "没有找到可下载软件", "换个关键词或分类试试");
+                return;
+            }
+            let mut go: Option<String> = None;
+            for r in &items {
+                let full = s(r, "full_name");
+                if repo_row(ui, pal, r) {
+                    go = Some(full);
+                }
+                ui.add_space(2.0);
+            }
+            if let Some(full) = go {
+                app.go(View::StoreApp { full });
+            }
+        }
+    }
+}
+
+fn view_store_detail(app: &mut App, ui: &mut Ui, pal: &Palette, full: &str) {
+    let tag = format!("repo:{full}");
+    let data = app.resp.get(&tag).cloned();
+    match data {
+        None => ui::loading(ui, pal, "软件信息"),
+        Some(Err(e)) => {
+            if ui::error_box(ui, pal, &e, Some("重试")) {
+                app.reload(&tag);
+            }
+        }
+        Some(Ok(repo)) => {
+            let name = s(&repo, "name");
+            let desc = s(&repo, "description");
+            let html = s(&repo, "html_url");
+            let lang = s(&repo, "language");
+            let stars = api::i(&repo, "stargazers_count");
+            let forks = api::i(&repo, "forks_count");
+            let topics = repo.get("topics").and_then(|t| t.as_array()).cloned().unwrap_or_default();
+            ui::card(ui, pal, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal(|ui| {
+                    ui.label(theme::txt(if name.is_empty() { full.rsplit('/').next().unwrap_or(full) } else { &name }, 19.0, pal.fg, true));
+                    ui.label(theme::txt(full, 12.2, pal.fg_muted, false));
+                });
+                if !desc.is_empty() {
+                    ui.add_space(3.0);
+                    ui.label(theme::txt(&desc, 13.5, pal.fg, false));
+                }
+                ui.add_space(4.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui::pill(ui, &format!("★ {}", ui::knum(stars)), pal.accent, pal.accent_soft);
+                    ui::pill(ui, &format!("{} 复刻", ui::knum(forks)), pal.fg_muted, pal.card2);
+                    if !lang.is_empty() { ui::pill(ui, &ui::lang_name(&lang), pal.fg_muted, pal.card2); }
+                    for t in topics.iter().take(8) { if let Some(tx) = t.as_str() { ui::pill(ui, &format!("# {tx}"), pal.fg_muted, pal.card2); } }
+                });
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui::btn_sm(ui, pal, "在浏览器打开仓库", false).clicked() && !html.is_empty() { open_url(&html); }
+                    if ui::btn_sm(ui, pal, "刷新", false).clicked() { app.reload(&format!("releases:{full}")); app.reload(&tag); }
+                });
+            });
+            ui.add_space(8.0);
+            ui.label(theme::txt("发布版本与下载", 15.0, pal.fg, true));
+            ui.add_space(4.0);
+            tab_releases(app, ui, pal, full);
+        }
+    }
+}
+
 fn view_hot(app: &mut App, ui: &mut Ui, pal: &Palette) {
     ui.horizontal(|ui| {
         for (i, label) in ["全站热门", "我的星标", "我的仓库"].iter().enumerate() {
@@ -1529,7 +1670,12 @@ fn tab_releases(app: &mut App, ui: &mut Ui, pal: &Palette, full: &str) {
                 let date = s(rel, "published_at");
                 let body = s(rel, "body");
                 let html = s(rel, "html_url");
-                let assets = api::arr(rel, "assets");
+                let mut assets = api::arr(rel, "assets");
+                let host_kind = if cfg!(target_os = "windows") { "windows" } else if cfg!(target_os = "linux") { "linux" } else { "other" };
+                assets.sort_by_key(|a| {
+                    let k = asset_kind(&s(a, "name"));
+                    if k == host_kind { 0 } else if k == "archive" { 1 } else { 2 }
+                });
                 ui::card(ui, pal, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal_wrapped(|ui| {
@@ -1552,14 +1698,20 @@ fn tab_releases(app: &mut App, ui: &mut Ui, pal: &Palette, full: &str) {
                         ui.add_space(4.0);
                         ui.label(theme::txt(format!("附件（{}）", assets.len()), 12.5, pal.fg_muted, true));
                         for a in &assets {
-                            ui::click_row(ui, pal, ("asset", &tag_name, s(a, "id")), |ui| {
+                            let kind = asset_kind(&s(a, "name"));
+                            let clicked = ui::click_row(ui, pal, ("asset", &tag_name, s(a, "id")), |ui| {
                                 ui.horizontal(|ui| {
-                                    ui.label(theme::txt(s(a, "name"), 13.2, pal.accent, false));
+                                    ui.label(theme::txt(s(a, "name"), 13.2, if kind == host_kind { pal.accent } else { pal.fg }, false));
+                                    if kind == host_kind { ui::pill(ui, "当前系统", pal.green, pal.green_soft); }
+                                    else { ui::pill(ui, asset_kind_label(kind), pal.fg_muted, pal.card2); }
                                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                                         ui.label(theme::txt(format!("{} · 下载 {}", ui::fmt_bytes(api::i(a, "size").max(0) as u64), api::i(a, "download_count")), 11.8, pal.fg_muted, false));
                                     });
                                 });
-                            });
+                            }).clicked();
+                            if clicked {
+                                app.download_asset(s(a, "browser_download_url"), s(a, "name"));
+                            }
                         }
                     }
                     ui.add_space(4.0);

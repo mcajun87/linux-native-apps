@@ -1,13 +1,15 @@
 package com.macang.client
 
+import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Environment
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.net.Uri
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.TextUtils
@@ -67,12 +69,16 @@ fun MainActivity.chip(text: String, active: Boolean, onClick: () -> Unit): TextV
 }
 
 fun MainActivity.hscrollChips(): LinearLayout {
-    val hs = HorizontalScrollView(this)
-    hs.isHorizontalScrollBarEnabled = false
     val row = Ui.hbox(this)
     row.setPadding(0, 0, 0, 0)
-    hs.addView(row)
     return row
+}
+
+fun MainActivity.chipsScroll(row: LinearLayout): HorizontalScrollView {
+    val hs = HorizontalScrollView(this)
+    hs.isHorizontalScrollBarEnabled = false
+    hs.addView(row)
+    return hs
 }
 
 fun MainActivity.pillText(text: String, fg: Int, bg: Int): TextView {
@@ -122,7 +128,8 @@ fun MainActivity.rootView(s: Scr.Root, g: Int): View {
         0 -> buildReposTab(col, g)
         1 -> buildCloudTab(col, g)
         2 -> buildHotTab(col, g)
-        3 -> buildMeTab(col)
+        3 -> buildStoreTab(col, g)
+        4 -> buildMeTab(col)
     }
     return scrollPage(col)
 }
@@ -150,14 +157,14 @@ fun MainActivity.buildReposTab(col: LinearLayout, g: Int) {
         val filters = listOf("all" to "全部", "public" to "公开", "private" to "私有", "archived" to "已归档")
         val frow = hscrollChips()
         for ((k, label) in filters) frow.addView(chip(label, repoFilter == k) { repoFilter = k; render() })
-        col.addView(frow)
+        col.addView(chipsScroll(frow))
         col.addView(Ui.spacer(this, 8))
         // 排序 chips
         val sorts = listOf("updated" to "最近更新", "stars" to "星标数", "name" to "名称")
         val srow = hscrollChips()
         srow.addView(Ui.label(this, "排序：", 12.5f, pal.fgMuted(), false).also { it.setPadding(0, dp(6), dp(6), 0) })
         for ((k, label) in sorts) srow.addView(chip(label, repoSort == k) { repoSort = k; render() })
-        col.addView(srow)
+        col.addView(chipsScroll(srow))
         col.addView(Ui.spacer(this, 12))
         // 过滤+排序
         var list = all.filter {
@@ -408,7 +415,7 @@ fun MainActivity.buildHotTab(col: LinearLayout, g: Int) {
     val tabs = listOf(0 to "全站热门", 1 to "我的星标", 2 to "我的仓库")
     val crow = hscrollChips()
     for ((k, label) in tabs) crow.addView(chip(label, hotTab == k) { hotTab = k; render() })
-    col.addView(crow)
+    col.addView(chipsScroll(crow))
     col.addView(Ui.spacer(this, 10))
     if (hotTab == 1 && store.token().isBlank()) { loginPrompt(col, "登录后查看你 Star 的仓库"); return }
     if (hotTab == 2 && store.token().isBlank()) { loginPrompt(col, "登录后查看我的仓库"); return }
@@ -472,6 +479,274 @@ fun MainActivity.hotRow(r: JSONObject, rank: Int?, onClick: () -> Unit): View {
     v.addView(Ui.label(this, "★ ${U.knum(r.lg("stargazers_count"))}", 12f, pal.fgMuted(), false))
     v.setOnClickListener { onClick() }
     return v
+}
+
+// ---------- Tab 3 软件商店 ----------
+fun assetKind(name: String): String {
+    val n = name.lowercase()
+    return when {
+        n.endsWith(".apk") || n.endsWith(".aab") || n.endsWith(".xapk") || n.endsWith(".apks") -> "android"
+        n.endsWith(".exe") || n.endsWith(".msi") || n.endsWith(".msix") || n.endsWith(".msixbundle") -> "windows"
+        n.endsWith(".deb") || n.endsWith(".rpm") || n.endsWith(".appimage") -> "linux"
+        n.endsWith(".ipa") -> "ios"
+        n.endsWith(".dmg") || n.endsWith(".pkg") -> "macos"
+        n.endsWith(".zip") || n.endsWith(".7z") || n.endsWith(".tar.gz") || n.endsWith(".tgz") -> "archive"
+        else -> "other"
+    }
+}
+
+fun assetKindLabel(kind: String): String = when (kind) {
+    "android" -> "Android"
+    "windows" -> "Windows"
+    "linux" -> "Linux"
+    "ios" -> "iOS"
+    "macos" -> "macOS"
+    "archive" -> "压缩包"
+    else -> "文件"
+}
+
+fun MainActivity.storeSearchSpec(): Triple<String, String, String> {
+    val q = storeQuery.trim()
+    if (q.isNotBlank()) return Triple("$q in:name,description,readme", "stars", "搜索：$q")
+    return when (storeKind) {
+        1 -> Triple("topic:desktop-app pushed:>2025-06-01 archived:false", "updated", "最近更新")
+        2 -> Triple("topic:android-app stars:>100 archived:false", "stars", "安卓应用")
+        3 -> Triple("topic:windows-app stars:>100 archived:false", "stars", "Windows 软件")
+        4 -> Triple("topic:linux-app stars:>100 archived:false", "stars", "Linux 软件")
+        5 -> Triple("topic:ios-app stars:>100 archived:false", "stars", "iOS 软件")
+        else -> Triple("topic:desktop-app stars:>300 archived:false", "stars", "热门推荐")
+    }
+}
+
+fun MainActivity.downloadAsset(url: String, name: String) {
+    try {
+        if (url.isBlank()) { toast("没有下载地址"); return }
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val safe = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").ifBlank { "download.bin" }
+        val req = DownloadManager.Request(Uri.parse(url))
+            .setTitle(safe)
+            .setDescription("正在从 GitHub 下载")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safe)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(true)
+        dm.enqueue(req)
+        toast("已加入系统下载：$safe")
+    } catch (e: Exception) {
+        try { openBrowser(this, url); toast("已转到浏览器下载") }
+        catch (_: Exception) { toast("下载失败：${e.message ?: "未知错误"}") }
+    }
+}
+
+fun MainActivity.buildStoreTab(col: LinearLayout, g: Int) {
+    val head = Ui.hbox(this)
+    head.addView(Ui.label(this, "GitHub 软件商店", 18f, pal.text, true).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+    head.addView(pillText("开源客户端", pal.accent, pal.accentSoft))
+    col.addView(head)
+    col.addView(Ui.label(this, "发现 GitHub 上可下载的 Windows / Android / Linux / iOS 软件；安装前请核对项目来源与许可证。", 12.2f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f) })
+    col.addView(Ui.spacer(this, 10))
+
+    val srow = Ui.hbox(this)
+    val act = this
+    val input = EditText(this).apply {
+        hint = "搜索软件名、关键词或仓库 owner/repo"
+        setText(storeQuery)
+        setTextSize(14f); setTextColor(pal.text); setHintTextColor(pal.fgMuted())
+        setSingleLine(true)
+        inputType = android.text.InputType.TYPE_CLASS_TEXT
+        background = Ui.rounded(act, pal.sidebar, 12f, pal.border, 1f)
+        setPadding(dp(12), dp(9), dp(12), dp(9))
+    }
+    srow.addView(input, LinearLayout.LayoutParams(0, -2, 1f))
+    srow.addView(Ui.hspace(this, 8))
+    val go = Ui.button(this, "搜索", 13f, Color.WHITE, pal.accent, 12f, 14, 9, true)
+    go.setOnClickListener {
+        storeQuery = input.text.toString().trim()
+        render()
+    }
+    srow.addView(go)
+    col.addView(srow)
+    col.addView(Ui.spacer(this, 10))
+
+    val kinds = listOf(0 to "热门推荐", 1 to "最近更新", 2 to "安卓 APK", 3 to "Windows", 4 to "Linux", 5 to "iOS")
+    val krow = hscrollChips()
+    for ((k, label) in kinds) krow.addView(chip(label, storeQuery.isBlank() && storeKind == k) { storeKind = k; storeQuery = ""; render() })
+    col.addView(chipsScroll(krow))
+    col.addView(Ui.spacer(this, 10))
+
+    val body = Ui.vbox(this, 0, 0)
+    col.addView(body, LinearLayout.LayoutParams(-1, -2))
+    body.addView(loadingView("正在发现可下载的开源软件…"))
+    val (q, sort, title) = storeSearchSpec()
+    val g2 = gen
+    Thread {
+        var obj: JSONObject? = null; var err: String? = null
+        try { obj = Api.obj(this, "/search/repositories?q=${Net.urlEnc(q)}&sort=${Net.urlEnc(sort)}&order=desc&per_page=30") }
+        catch (e: Exception) { err = e.message }
+        runOnUiThread {
+            if (g2 != gen) return@runOnUiThread
+            body.removeAllViews()
+            if (err != null || obj == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@runOnUiThread }
+            val items = obj.ar("items")?.objs() ?: emptyList()
+            val total = obj.lg("total_count")
+            body.addView(Ui.label(this, "$title · 共 $total 个结果（显示前 ${items.size} 个）", 12.3f, pal.fgMuted(), true))
+            body.addView(Ui.spacer(this, 8))
+            if (items.isEmpty()) { body.addView(emptyView("没有找到可下载软件", "换个关键词或分类试试")); return@runOnUiThread }
+            for (r in items) body.addView(storeRow(r) { push(Scr.StoreApp(r.s("full_name"))) })
+        }
+    }.start()
+}
+
+fun MainActivity.storeRow(r: JSONObject, onClick: () -> Unit): View {
+    val full = r.s("full_name")
+    val v = Ui.vbox(this, 12, 10)
+    v.background = Ui.rounded(this, pal.card, 16f, pal.border, 1f)
+    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+    val top = Ui.hbox(this)
+    top.addView(avatarView(full, r.s("name").take(1), 34, true))
+    top.addView(Ui.hspace(this, 10))
+    val tc = Ui.vbox(this)
+    tc.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    val nm = Ui.label(this, r.s("name"), 15f, pal.text, true); nm.maxLines = 1; nm.ellipsize = TextUtils.TruncateAt.END
+    tc.addView(nm)
+    val ow = Ui.label(this, r.s("full_name").substringBefore("/") + " · ★ " + U.knum(r.lg("stargazers_count")), 11.8f, pal.fgMuted(), false)
+    tc.addView(ow)
+    top.addView(tc)
+    top.addView(IconView(this, "next", pal.fgMuted(), 16f))
+    v.addView(top)
+    val desc = r.s("description")
+    if (desc.isNotBlank()) {
+        val dt = Ui.label(this, desc, 12.8f, pal.text2, false); dt.maxLines = 2; dt.ellipsize = TextUtils.TruncateAt.END
+        v.addView(dt)
+    }
+    val meta = Ui.hbox(this)
+    val lz = U.langZh(r.s("language"))
+    if (lz.isNotBlank()) meta.addView(pillText(lz, pal.accent, pal.accentSoft))
+    if (meta.childCount > 0) meta.addView(Ui.hspace(this, 6))
+    val topics = r.ar("topics")
+    if (topics != null) {
+        var n = 0
+        for (t in 0 until minOf(2, topics.length())) {
+            val tx = topics.optString(t).trim()
+            if (tx.isNotBlank()) { meta.addView(pillText(tx, pal.fgMuted(), pal.card2)); meta.addView(Ui.hspace(this, 6)); n++ }
+        }
+        if (n == 0) meta.addView(Ui.label(this, "更新于 ${U.fmtAgo(r.s("pushed_at"))}", 11.2f, pal.fgMuted(), false))
+    }
+    v.addView(meta)
+    v.setOnClickListener { onClick() }
+    return v
+}
+
+fun MainActivity.storeAppView(s: Scr.StoreApp, g: Int): View {
+    val col = Ui.vbox(this, 0, 0)
+    col.addView(loadingView("正在读取软件发布信息…"))
+    val page = scrollPage(col)
+    bg({
+        val repo = Api.obj(this, "/repos/${s.full}")
+        val rels = try { Api.arr(this, "/repos/${s.full}/releases?per_page=10") } catch (_: Exception) { JSONArray() }
+        Pair(repo, rels)
+    }) { res, err ->
+        col.removeAllViews()
+        if (err != null || res == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val repo = res.first; val rels = res.second
+        val head = Ui.hbox(this)
+        head.addView(avatarView(s.full, repo.s("name").take(1), 42, true))
+        head.addView(Ui.hspace(this, 12))
+        val hc = Ui.vbox(this)
+        hc.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        hc.addView(Ui.label(this, repo.s("name").ifBlank { s.full.substringAfter("/") }, 18f, pal.text, true))
+        hc.addView(Ui.label(this, s.full, 12.2f, pal.fgMuted(), false))
+        head.addView(hc)
+        col.addView(head)
+        col.addView(Ui.spacer(this, 10))
+        val desc = repo.s("description")
+        if (desc.isNotBlank()) {
+            val dt = Ui.label(this, desc, 13.5f, pal.text, false); dt.setLineSpacing(0f, 1.25f); Ui.fills(dt); col.addView(dt)
+            col.addView(Ui.spacer(this, 8))
+        }
+        val stat = Ui.hbox(this)
+        stat.addView(pillText("★ ${U.knum(repo.lg("stargazers_count"))}", pal.accent, pal.accentSoft))
+        stat.addView(Ui.hspace(this, 6))
+        stat.addView(pillText("${U.knum(repo.lg("forks_count"))} 复刻", pal.fgMuted(), pal.card2))
+        val lz = U.langZh(repo.s("language"))
+        if (lz.isNotBlank()) { stat.addView(Ui.hspace(this, 6)); stat.addView(pillText(lz, pal.fgMuted(), pal.card2)) }
+        col.addView(stat)
+        col.addView(Ui.spacer(this, 8))
+        val topics = repo.ar("topics")
+        if (topics != null && topics.length() > 0) {
+            val tr = hscrollChips()
+            for (i in 0 until minOf(8, topics.length())) {
+                val tx = topics.optString(i).trim()
+                if (tx.isNotBlank()) tr.addView(pillText("# $tx", pal.fgMuted(), pal.card2).also { it.setPadding(dp(10), dp(4), dp(10), dp(5)); it.setBackgroundColor(Color.TRANSPARENT) })
+            }
+            col.addView(chipsScroll(tr))
+            col.addView(Ui.spacer(this, 8))
+        }
+        val brow = Ui.hbox(this)
+        val open = Ui.button(this, "在浏览器打开仓库", 12.5f, pal.text, pal.card, 10f, 12, 7, true, pal.border)
+        open.setOnClickListener { openBrowser(this, repo.s("html_url", "https://github.com/${s.full}")) }
+        brow.addView(open)
+        brow.addView(Ui.hspace(this, 8))
+        val rf = Ui.button(this, "刷新", 12.5f, pal.text, pal.card, 10f, 12, 7, true, pal.border)
+        rf.setOnClickListener { refreshAll() }
+        brow.addView(rf)
+        col.addView(brow)
+        col.addView(Ui.spacer(this, 12))
+
+        if (rels.length() == 0) {
+            col.addView(emptyView("暂无可下载版本", "该仓库没有发布 Release；仍可打开仓库查看源码与安装说明"))
+            return@bg
+        }
+        col.addView(Ui.label(this, "发布版本（${rels.length()}）", 13f, pal.fgMuted(), true))
+        col.addView(Ui.spacer(this, 6))
+        rels.objs().forEachIndexed { idx, r ->
+            val rc = Ui.vbox(this, 14, 12)
+            rc.background = Ui.rounded(this, pal.card, 18f, pal.border, 1f)
+            rc.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+            val rh = Ui.hbox(this)
+            rh.addView(Ui.label(this, r.s("name").ifBlank { r.s("tag_name") }, 15.5f, pal.text, true).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+            if (idx == 0 && !r.optBoolean("draft", false)) rh.addView(pillText("最新", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()))
+            if (r.optBoolean("prerelease", false)) { rh.addView(Ui.hspace(this, 6)); rh.addView(pillText("预发布", pal.warn, if (pal.dark) 0xFF221D05.toInt() else 0xFFFFF8C5.toInt())) }
+            rc.addView(rh)
+            rc.addView(Ui.label(this, "发布于 ${U.fmtAgo(r.s("published_at").ifBlank { r.s("created_at") })} · ${r.s("tag_name")}", 11.8f, pal.fgMuted(), false))
+            val body = U.mdToPlain(r.s("body"))
+            if (body.isNotBlank()) {
+                rc.addView(Ui.spacer(this, 6))
+                val tv = Ui.label(this, body.take(3500), 12.8f, pal.text2, false)
+                tv.setLineSpacing(dp(2).toFloat(), 1.2f); tv.setTextIsSelectable(true); Ui.fills(tv); rc.addView(tv)
+            }
+            val assetsArr = r.ar("assets")?.objs() ?: emptyList()
+            if (assetsArr.isNotEmpty()) {
+                rc.addView(Ui.spacer(this, 8))
+                rc.addView(Ui.label(this, "下载文件（${assetsArr.size}）· 已按当前 Android 系统优先排序", 12f, pal.fgMuted(), true))
+                val sorted = assetsArr.sortedWith(compareByDescending<JSONObject> { assetKind(it.s("name")) == "android" }.thenByDescending { it.lg("download_count") })
+                for (a in sorted) {
+                    val aname = a.s("name")
+                    val kind = assetKind(aname)
+                    val row = Ui.hbox(this)
+                    row.setPadding(dp(8), dp(8), dp(8), dp(8))
+                    row.background = Ui.rounded(this, if (kind == "android") pal.accentSoft else pal.card2, 12f)
+                    row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) }
+                    row.addView(IconView(this, "download", if (kind == "android") pal.accent else pal.fgMuted(), 18f))
+                    row.addView(Ui.hspace(this, 8))
+                    val ac = Ui.vbox(this)
+                    ac.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    val an = Ui.label(this, aname, 12.8f, if (kind == "android") pal.accent else pal.text, true)
+                    an.maxLines = 1; an.ellipsize = TextUtils.TruncateAt.END
+                    ac.addView(an)
+                    ac.addView(Ui.label(this, "${assetKindLabel(kind)} · ${U.fmtBytes(a.lg("size"))} · ${U.fmtNum(a.lg("download_count"))} 次下载", 11.2f, pal.fgMuted(), false))
+                    row.addView(ac)
+                    row.addView(Ui.hspace(this, 6))
+                    row.addView(pillText(if (kind == "android") "下载 APK" else "下载", if (kind == "android") Color.WHITE else pal.text, if (kind == "android") pal.accent else pal.card))
+                    val url = a.s("browser_download_url")
+                    row.setOnClickListener { downloadAsset(url, aname) }
+                    rc.addView(row)
+                }
+            }
+            col.addView(rc)
+        }
+    }
+    return page
 }
 
 // ---------- Tab 3 我的 ----------
@@ -568,9 +843,9 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     // 关于
     col.addView(sectionTitle("关于"))
     val about = card(14, 12)
-    about.addView(Ui.label(this, "码仓 v5.28.0 · 原生安卓版", 14f, pal.text, true))
+    about.addView(Ui.label(this, "码仓 v5.29.0 · 原生安卓版", 14f, pal.text, true))
     about.addView(Ui.spacer(this, 3))
-    about.addView(Ui.label(this, "Kotlin + Android Framework 视图自绘，不内嵌 WebView / 不使用 AndroidX / Compose。数据来自 GitHub REST API。界面与功能对标上游码仓（A-9420/zh-github，MIT 许可）；采用澎湃 4 骨架 + Material You 3 / M3 Expressive 圆角与色调，随包分发开源思源黑体 CN，并支持 Android 12+ 动态取色。", 12.3f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f); Ui.fills(it) })
+    about.addView(Ui.label(this, "Kotlin + Android Framework 视图自绘，不内嵌 WebView / 不使用 AndroidX / Compose。数据来自 GitHub REST API。界面与功能对标上游码仓（A-9420/zh-github，MIT 许可）；采用澎湃 4 骨架 + Material You 3 / M3 Expressive 圆角与色调，随包分发开源思源黑体 CN，并支持 Android 12+ 动态取色，并内置 GitHub 软件商店。", 12.3f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f); Ui.fills(it) })
     about.addView(Ui.spacer(this, 8))
     val brow = Ui.hbox(this)
     val b1 = Ui.button(this, "上游项目", 12f, pal.accent, pal.accentSoft, 8f, 10, 6, true)
@@ -582,7 +857,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     about.addView(brow)
     col.addView(about)
     col.addView(Ui.spacer(this, 8))
-    val foot = Ui.label(this, "码仓 v5.28.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
+    val foot = Ui.label(this, "码仓 v5.29.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
     foot.gravity = Gravity.CENTER_HORIZONTAL
     col.addView(foot)
 }
@@ -686,7 +961,7 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
         val tabs = listOf("code" to "代码", "commits" to "提交", "issues" to "问题", "pulls" to "合并", "releases" to "发布", "actions" to "流水线")
         val trow = hscrollChips()
         for ((k, label) in tabs) trow.addView(chip(label, s.tab == k) { s.tab = k; s.dir = ""; render() })
-        col.addView(trow)
+        col.addView(chipsScroll(trow))
         col.addView(Ui.spacer(this, 10))
         // 星标状态后台获取
         if (store.token().isNotBlank() && s.starred == null) {
@@ -924,7 +1199,7 @@ fun MainActivity.issuesTab(col: LinearLayout, s: Scr.Repo) {
     col.addView(Ui.spacer(this, 8))
     val crow = hscrollChips()
     issueStateChips(s, false, crow)
-    col.addView(crow)
+    col.addView(chipsScroll(crow))
     col.addView(Ui.spacer(this, 10))
     val body = Ui.vbox(this, 0, 0); col.addView(body)
     body.addView(loadingView("正在加载问题列表…"))
@@ -1008,7 +1283,7 @@ fun MainActivity.pullsTab(col: LinearLayout, s: Scr.Repo) {
     col.addView(Ui.spacer(this, 8))
     val crow = hscrollChips()
     issueStateChips(s, true, crow)
-    col.addView(crow)
+    col.addView(chipsScroll(crow))
     col.addView(Ui.spacer(this, 10))
     val body = Ui.vbox(this, 0, 0); col.addView(body)
     body.addView(loadingView("正在加载合并请求…"))
