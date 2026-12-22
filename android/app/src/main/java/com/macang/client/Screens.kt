@@ -904,11 +904,12 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
         val repo = Api.obj(this, "/repos/${s.full}", fresh = false)
         val ref = s.branch ?: repo.s("default_branch", "main")
         val rels = try { Api.arr(this, "/repos/${s.full}/releases?per_page=100") } catch (_: Exception) { JSONArray() }
-        Triple(repo, ref, rels)
+        val contribs = try { Api.arr(this, "/repos/${s.full}/contributors?per_page=100") } catch (_: Exception) { JSONArray() }
+        arrayOf<Any>(repo, ref, rels, contribs)
     }) { res, err ->
         col.removeAllViews()
         if (err != null || res == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
-        val (repo, ref, rels) = res
+        val repo = res[0] as JSONObject; val ref = res[1] as String; val rels = res[2] as JSONArray; val contribs = res[3] as JSONArray
         val latest = rels.objs().firstOrNull()
         val name = repo.s("name")
         // 标题行
@@ -965,9 +966,9 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
         brow.addView(bellBtn, LinearLayout.LayoutParams(dp(52), -2))
         col.addView(brow)
         col.addView(Ui.spacer(this, 12))
-        // 仓库导航分组（议题 / 拉取请求 / 操作 / 智能体 / 发行版 / 代码 / 提交）
+        // 仓库信息分组（议题 / 拉取请求 / 操作 / 智能体 / 发行版 / 贡献者 / 关注者 / 许可）
         val nav = card(6, 6)
-        fun navRow(glyph: String, color: Int, label: String, count: String, tabKey: String, action: () -> Unit) {
+        fun navRow(parent: LinearLayout, glyph: String, color: Int, label: String, count: String, tabKey: String, action: () -> Unit) {
             val r = Ui.hbox(this); r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(dp(8), dp(9), dp(8), dp(9))
             r.background = Ui.rounded(this, if (tabKey.isNotBlank() && s.tab == tabKey) pal.card2 else pal.card, 12f)
             val ic = TextView(this); ic.text = glyph; ic.textSize = 14f; ic.gravity = Gravity.CENTER; ic.setTextColor(Color.WHITE); ic.background = Ui.rounded(this, color, 9f)
@@ -975,14 +976,14 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
             r.addView(Ui.label(this, label, 15f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
             if (count.isNotBlank()) r.addView(Ui.label(this, count, 14f, pal.fgMuted(), false))
             r.setOnClickListener { action() }
-            nav.addView(r, LinearLayout.LayoutParams(-1, -2))
+            parent.addView(r, LinearLayout.LayoutParams(-1, -2))
         }
         val gCount = repo.lg("open_issues_count").toString()
-        navRow("◎", 0xFF2DA44E.toInt(), "议题", gCount, "issues") { s.tab = "issues"; render() }
-        navRow("⑂", 0xFF0969DA.toInt(), "拉取请求", "›", "pulls") { s.tab = "pulls"; render() }
-        navRow("▶", 0xFFE8B339.toInt(), "操作", "", "actions") { s.tab = "actions"; render() }
-        navRow("✦", 0xFFD6409F.toInt(), "智能体", "", "") { toast("智能体：请在 GitHub 网页或官方 App 使用 Copilot") }
-        navRow("🏷", 0xFF57606A.toInt(), "发行版", rels.length().toString(), "releases") { s.tab = "releases"; render() }
+        navRow(nav, "◎", 0xFF2DA44E.toInt(), "议题", gCount, "issues") { s.tab = "issues"; render() }
+        navRow(nav, "⑂", 0xFF0969DA.toInt(), "拉取请求", "›", "pulls") { s.tab = "pulls"; render() }
+        navRow(nav, "▶", 0xFFE8B339.toInt(), "操作", "", "actions") { s.tab = "actions"; render() }
+        navRow(nav, "✦", 0xFFD6409F.toInt(), "智能体", "", "") { toast("智能体：请在 GitHub 网页或官方 App 使用 Copilot") }
+        navRow(nav, "🏷", 0xFF57606A.toInt(), "发行版", rels.length().toString(), "releases") { s.tab = "releases"; render() }
         if (latest != null) {
             val lc = LinearLayout(this); lc.orientation = LinearLayout.VERTICAL
             lc.setPadding(dp(12), dp(10), dp(12), dp(10)); lc.background = Ui.rounded(this, pal.card2, 12f)
@@ -993,11 +994,45 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
             lc.setOnClickListener { s.tab = "releases"; render() }
             nav.addView(lc, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(54), dp(2), dp(8), dp(8)) })
         }
-        navRow("▤", 0xFF57606A.toInt(), "代码", "", "code") { s.tab = "code"; s.dir = ""; render() }
-        navRow("◉", 0xFF57606A.toInt(), "提交", "", "commits") { s.tab = "commits"; render() }
+        navRow(nav, "👥", 0xFFE16F24.toInt(), "贡献者", contribs.length().toString(), "") {
+            if (contribs.length() == 0) toast("暂无贡献者") else {
+                val names = contribs.objs().map { it.s("login") + " · " + it.lg("contributions") + " 次提交" }.toTypedArray()
+                android.app.AlertDialog.Builder(this).setTitle("贡献者").setItems(names, null).setPositiveButton("关闭", null).show()
+            }
+        }
+        navRow(nav, "👁", 0xFFF2C94C.toInt(), "关注者", repo.lg("subscribers_count").toString(), "") { toast("关注者 ${repo.lg("subscribers_count")} 人") }
+        val licObj = repo.ob("license")
+        val licTxt = licObj?.s("spdx_id").takeIf { !it.isNullOrBlank() && it != "NOASSERTION" } ?: licObj?.s("name").takeIf { !it.isNullOrBlank() } ?: "Other"
+        navRow(nav, "⚖", 0xFFD64550.toInt(), "许可", licTxt, "") { toast("许可：$licTxt") }
         col.addView(nav)
+        col.addView(Ui.spacer(this, 10))
+        // 当前频道（分支）
+        val chan = card(12, 10)
+        val chRow = Ui.hbox(this); chRow.gravity = Gravity.CENTER_VERTICAL
+        chRow.addView(Ui.label(this, "⑂", 18f, pal.fgMuted(), false)); chRow.addView(Ui.hspace(this, 12))
+        val chCol = Ui.vbox(this, 0, 0)
+        chCol.addView(Ui.label(this, "当前频道", 12f, pal.fgMuted(), false))
+        chCol.addView(Ui.label(this, "$ref ✓", 14.5f, pal.text, true))
+        chRow.addView(chCol, LinearLayout.LayoutParams(0, -2, 1f))
+        val changeBtn = Ui.label(this, "更改", 13.5f, pal.accent, true); changeBtn.setPadding(dp(8), dp(3), dp(8), dp(3))
+        changeBtn.setOnClickListener {
+            bg({ try { Api.arr(this, "/repos/${s.full}/branches?per_page=100").objs().map { it.s("name") } } catch (_: Exception) { listOf(ref) } }) { names, e ->
+                if (e != null || names == null) { toast(e ?: "加载分支失败"); return@bg }
+                val arr = names.toTypedArray()
+                android.app.AlertDialog.Builder(this).setTitle("切换当前频道").setItems(arr) { _, i -> s.branch = arr[i]; s.dir = ""; render() }.show()
+            }
+        }
+        chRow.addView(changeBtn)
+        chan.addView(chRow)
+        col.addView(chan)
+        col.addView(Ui.spacer(this, 10))
+        // 代码 / 提交
+        val nav2 = card(6, 6)
+        navRow(nav2, "▤", 0xFF57606A.toInt(), "代码", "", "code") { s.tab = "code"; s.dir = ""; render() }
+        navRow(nav2, "◉", 0xFF57606A.toInt(), "提交", "", "commits") { s.tab = "commits"; render() }
+        col.addView(nav2)
         col.addView(Ui.spacer(this, 8))
-        // 分享、刷新与更多
+        // 分享、刷新
         val mrow = Ui.hbox(this)
         val shareBtn = Ui.button(this, "分享", 12.5f, pal.text, pal.card, 10f, 10, 7, true, pal.border)
         shareBtn.setOnClickListener { shareDialog(s.full, repo.s("html_url", "https://github.com/${s.full}")) }
@@ -1077,16 +1112,16 @@ fun MainActivity.codeTab(col: LinearLayout, s: Scr.Repo, ref: String) {
         } catch (e: RuntimeException) {
             if (s.dir.isNotBlank()) throw e
         }
-        var readmeName = ""; var readme = ""
+        var readmeName = ""; var readme = ""; var readmeSha = ""
         if (s.dir.isEmpty()) {
             try {
                 val r = Api.obj(this, "/repos/${s.full}/readme?ref=${Net.urlEnc(ref)}")
-                readmeName = r.s("name")
+                readmeName = r.s("name"); readmeSha = r.s("sha")
                 readme = U.mdToPlain(Net.b64Decode(r.s("content")))
             } catch (_: Exception) {}
         }
         val commits = try { Api.arr(this, "/repos/${s.full}/commits?sha=${Net.urlEnc(ref)}&per_page=5").objs() } catch (_: Exception) { emptyList<JSONObject>() }
-        arrayOf<Any>(branches, contents, readmeName, readme, commits)
+        arrayOf<Any>(branches, contents, readmeName, readme, commits, readmeSha)
     }) { res, err ->
         col.removeAllViews()
         if (err != null || res == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
@@ -1095,6 +1130,7 @@ fun MainActivity.codeTab(col: LinearLayout, s: Scr.Repo, ref: String) {
         val readmeName = res[2] as String
         val readme = res[3] as String
         val commits = @Suppress("UNCHECKED_CAST") (res[4] as List<JSONObject>)
+        val readmeSha = res[5] as String
         // 分支 + 新建文件 + 刷新
         val brow = Ui.hbox(this)
         val bsel = Ui.button(this, "⎇ $ref  ▾", 12.5f, pal.text, pal.card, 9f, 10, 7, true, pal.border)
@@ -1152,7 +1188,37 @@ fun MainActivity.codeTab(col: LinearLayout, s: Scr.Repo, ref: String) {
         // README
         if (readme.isNotBlank()) {
             val rc = card(14, 12)
-            rc.addView(Ui.label(this, "README · $readmeName", 13f, pal.fgMuted(), true))
+            val rh = Ui.hbox(this); rh.gravity = Gravity.CENTER_VERTICAL
+            rh.addView(Ui.label(this, "ⓘ README · $readmeName", 13f, pal.fgMuted(), true), LinearLayout.LayoutParams(0, -2, 1f))
+            val editBtn = Ui.label(this, "编辑", 13.5f, pal.accent, true); editBtn.setPadding(dp(8), dp(2), dp(4), dp(2))
+            editBtn.setOnClickListener {
+                if (store.token().isBlank()) { showLoginDialog { render() }; return@setOnClickListener }
+                bg({ val o = Api.obj(this, "/repos/${s.full}/contents/${encPath(readmeName)}?ref=${Net.urlEnc(ref)}"); Pair(Net.b64Decode(o.s("content")), o.s("sha").ifBlank { readmeSha }) }) { pr, e ->
+                    if (e != null || pr == null) { toast(e ?: "读取 README 失败"); return@bg }
+                    val box = Ui.vbox(this, 20, 10)
+                    box.addView(Ui.label(this, "编辑 $readmeName · $ref", 15f, pal.text, true)); box.addView(Ui.spacer(this, 6))
+                    val et = field("支持 Markdown", true); et.setText(pr.first); box.addView(et)
+                    val msg = field("提交说明（可选）"); box.addView(Ui.spacer(this, 6)); box.addView(msg)
+                    val dlg = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("取消", null).setPositiveButton("提交", null).create()
+                    dlg.setOnShowListener {
+                        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                            dlg.dismiss()
+                            val pd = android.app.ProgressDialog.show(this, "", "正在保存 $readmeName…", true, false)
+                            bg({
+                                val b = JSONObject().put("message", msg.text.toString().ifBlank { "docs: update $readmeName via Macang" })
+                                    .put("content", Net.b64Encode(et.text.toString())).put("sha", pr.second).put("branch", ref)
+                                Api.send(this, "PUT", "/repos/${s.full}/contents/${encPath(readmeName)}", b); true
+                            }) { _, err2 ->
+                                try { pd.dismiss() } catch (_: Exception) {}
+                                if (err2 != null) toast(err2) else { toast("已保存 $readmeName"); Api.clearCache(); render() }
+                            }
+                        }
+                    }
+                    dlg.show()
+                }
+            }
+            rh.addView(editBtn)
+            rc.addView(rh)
             rc.addView(Ui.spacer(this, 4))
             val tv = Ui.label(this, readme.take(20000), 13.5f, pal.text, false)
             tv.setLineSpacing(dp(3).toFloat(), 1.15f)
