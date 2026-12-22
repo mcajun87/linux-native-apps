@@ -22,7 +22,8 @@ import org.json.JSONObject
 
 sealed class Scr {
     data class Root(val tab: Int) : Scr()
-    data class Repo(val full: String, var tab: String = "code", var branch: String? = null, var dir: String = "", var issueState: String = "open", var pullState: String = "open", var starred: Int? = null) : Scr()
+    data class Repo(val full: String, var tab: String = "overview", var branch: String? = null, var dir: String = "", var issueState: String = "open", var pullState: String = "open", var starred: Int? = null) : Scr()
+    data class Files(val full: String, var branch: String? = null, var dir: String = "") : Scr()
     data class Blob(val full: String, val path: String, val ref: String) : Scr()
     data class Commit(val full: String, val sha: String) : Scr()
     data class Issue(val full: String, val num: Int, val isPull: Boolean) : Scr()
@@ -131,6 +132,7 @@ class MainActivity : Activity() {
         val view = when (val s = stack.last()) {
             is Scr.Root -> rootView(s, g)
             is Scr.Repo -> repoView(s, g)
+            is Scr.Files -> filesView(s, g)
             is Scr.Blob -> blobView(s, g)
             is Scr.Commit -> commitView(s, g)
             is Scr.Issue -> issueView(s, g)
@@ -146,6 +148,7 @@ class MainActivity : Activity() {
     fun screenTitle(): String = when (val s = stack.last()) {
         is Scr.Root -> "码仓"
         is Scr.Repo -> s.full
+        is Scr.Files -> "文件"
         is Scr.Blob -> s.path.substringAfterLast('/')
         is Scr.Commit -> "提交 ${s.sha.take(7)}"
         is Scr.Issue -> if (s.isPull) "合并 #${s.num}" else "问题 #${s.num}"
