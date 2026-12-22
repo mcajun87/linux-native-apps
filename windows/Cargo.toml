@@ -1,0 +1,12 @@
+[package]
+name = "image-viewer-native-windows"
+version = "1.0.0"
+edition = "2021"
+[dependencies]
+eframe = { version = "0.29", default-features = false, features = ["glow", "default_fonts"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "bmp", "gif"] }
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
+codegen-units = 1
