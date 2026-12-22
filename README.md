@@ -7,7 +7,7 @@
 | `doubao-native` | 豆包电脑版 3.0.0 | Rust + GTK3 | 纯 Rust 原生工作界面 + 纯 Rust 本地任务引擎（doubao-worker）；不内嵌网页、不含 Python/WebKit |
 | `doubao-official-wine` | 豆包官方 Windows 版（Wine）3.0.0 | Rust + GTK3 | 独立软件：Wine 运行官方 Windows 客户端，独立前缀，内置 Rust tar/zstd 离线解包 |
 | `doubao-web` | 豆包网页版 3.0.0 | Rust（纯启动器） | 独立网页入口：系统默认浏览器打开官网，不内嵌网页，与电脑版/Wine 版分开 |
-| `deepseek-harness-native` | DeepSeek Harness 原生控制台 2.0.0 | Rust + GTK3 | 深色侧边栏工作台、会话历史、运行时诊断、隔离 DSH_HOME、npm 安装官方 dsh、`dsh plugin` 插件管理；参考官方与第三方源码，纯 GTK3 无 WebView |
+| `deepseek-harness-native` | DeepSeek Harness 原生版 6.0.0（并入 Fusion） | Rust + GTK3 | 官方浅色桌面界面 + DeepSeek API/官方 dsh headless、插件市场（cordis.run/侧载/诊断/预设）、自动化任务、上下文洞察、技能、记忆；并入 AustinPerfect/Fusion（Mars 0.8.3）多模型协作：Codex 主控/执行节点、Antigravity(agy)、豆包 DeepSeek CLI 节点检测、共享上下文、并行派发、任务计划、活动日志、智能调度、结果回写当前对话与 Fusion CLI；纯 GTK3 无 WebView |
 | `traffic-monitor-native` | 流量监控原生版 1.0.0 | Rust + GTK3 | TrafficMonitor 重写：置顶网速悬浮窗 + 网卡/CPU/内存/磁盘/GPU/温度详情，数据来自 /proc 与 /sys |
 | `odin-assistant` | 搞机助手 1.0.0 | Rust + GTK3 | Odin4 线刷界面（BL/AP/CP/CSC、--check-only、确认后刷入）+ ADB 快捷工具 |
 | `doubao-ime` | 豆包输入法 1.0.0 | Rust + GTK3 + Fcitx5 | 豆包蓝白圆角候选窗、150 万词库、全拼/7 套双拼、云拼音；纯 Rust 设置面板 |
@@ -42,6 +42,6 @@
 - 音频：`lx-music-native`、`ttplayer-native` → `youjmusic-native`；`foobar2000-plus-native`（支持 USB 音频接入）与 `monkey-audio-native`（APE 工具）按要求保持独立
 - 追番：`aniplay-native`、`hoshiminest-native` → `bangumitoday-native`（已合并并删除冗余分支）
 - 下载器：`download-manager-native`、`qwdownload-native`、`sluice-native`、`lensing-native`、`htdlp-native` → `fluxdown-native` 2.0.0（已合并并删除冗余分支）
-- 暂不合并：`deepseek-harness-native`、`doubao-native`、`doubao-web`、`doubao-official-wine` 后续逐个用新 GitHub 链接补充功能；安全类、输入法类、工具类及其他独立项目保持独立
+- 暂不与其他软件合并：`deepseek-harness-native`（已并入 AustinPerfect/Fusion Mars 0.8.3，v6.0.0）、`doubao-native`、`doubao-web`、`doubao-official-wine` 后续逐个用新 GitHub 链接补充功能；安全类、输入法类、工具类及其他独立项目保持独立
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
