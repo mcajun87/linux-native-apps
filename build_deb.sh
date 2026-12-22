@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 构建独立软件「豆包官方 Windows 版（Wine）」3.0.0 deb（纯 Rust + GTK3）
+# 构建独立软件「豆包官方 Windows 版（Wine）」3.0.1 deb（纯 Rust + GTK3）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$ROOT/dist}"
-VER="3.0.0"
+VER="3.0.1"
 BIN="$ROOT/target/release/doubao-official-wine"
 [ -x "$BIN" ] || { echo "找不到 target/release/doubao-official-wine，请先 cargo build --release --offline"; exit 1; }
 STAGE="$(mktemp -d /tmp/doubao-wine-deb.XXXXXX)"
@@ -31,7 +31,7 @@ DESK
 cp "$ROOT/assets/icon.png" "$STAGE/usr/share/icons/hicolor/512x512/apps/doubao-official-wine.png"
 cp "$ROOT/assets/icon-256.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/doubao-official-wine.png"
 cat > "$STAGE/usr/share/doc/doubao-official-wine/README.md" <<'DOC'
-# 豆包官方 Windows 版（Wine）v3.0.0 — 独立软件
+# 豆包官方 Windows 版（Wine）v3.0.1 — 独立软件
 
 本软件与「豆包电脑版（Linux 原生 Rust）」、豆包网页版**完全分开**：
 - 它只做一件事：用 Wine 运行真正的豆包官方 Windows 客户端，并管理独立的 Wine 前缀 `~/.local/share/doubao-wine/prefix`。

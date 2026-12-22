@@ -4,6 +4,7 @@ use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::os::unix::fs::PermissionsExt;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct Marker {
@@ -84,13 +85,17 @@ pub fn load_marker() -> Option<Marker> {
 
 pub fn save_marker(exe: &Path, source: &str) -> Result<(), String> {
     fs::create_dir_all(data_dir()).map_err(|e| format!("创建数据目录失败：{}", e))?;
+    let _ = fs::set_permissions(data_dir(), fs::Permissions::from_mode(0o700));
     let m = Marker {
         exe: exe.to_string_lossy().to_string(),
         source: source.to_string(),
         deployed_at: chrono::Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
     };
     let s = serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?;
-    fs::write(marker_path(), s).map_err(|e| format!("写入 client.json 失败：{}", e))
+    let mp = marker_path();
+    fs::write(&mp, s).map_err(|e| format!("写入 client.json 失败：{}", e))?;
+    let _ = fs::set_permissions(&mp, fs::Permissions::from_mode(0o600));
+    Ok(())
 }
 
 fn scan_dir(root: &Path, depth: usize, best: &mut Option<(u8, PathBuf)>) {
@@ -269,7 +274,7 @@ pub fn deploy_offline(path_str: &str, log: &dyn Fn(String)) -> Result<PathBuf, S
             let f2 = File::open(&path).map_err(|e| e.to_string())?;
             match extract_tar_reader(f2, &dest, log, "TAR") {
                 Ok(n) => { log(format!("TAR 解包完成：{} 个条目", n)); return finalize(log, "offline-tar"); }
-                Err(e) => { log(format!("直接 TAR 解包失败：{}", e)); }
+                Err(e) => { log(format!("直接 TAR 解包失败：{}", e)); let _ = reset_dest(&dest); }
             }
         }
     }

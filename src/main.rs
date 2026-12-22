@@ -8,7 +8,7 @@ use std::time::Duration;
 
 mod wine;
 
-const VERSION: &str = "3.0.0";
+const VERSION: &str = "3.0.1";
 
 enum Msg { Log(String), Done }
 
