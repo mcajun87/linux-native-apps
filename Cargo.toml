@@ -1,6 +1,6 @@
 [package]
 name = "traffic-monitor-native"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
 description = "流量监控（TrafficMonitor）Linux 原生重写：纯 Rust + GTK3，任务栏网速悬浮窗、CPU/内存/磁盘/GPU 详情"
 publish = false
