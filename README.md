@@ -1,4 +1,4 @@
-# 豆包电脑版 · Linux 原生桌面客户端 v3.4.0（纯 Rust + GTK3，不内嵌网页）
+# 豆包电脑版 · Linux 原生桌面客户端 v3.5.0（纯 Rust + GTK3，不内嵌网页）
 
 用 Rust + GTK3 编写的独立 Linux 桌面软件，不是网页壳（不使用 Electron / Tauri / WebView / Python），
 界面照 Windows 端豆包桌面客户端（工作模式）布局还原。**网页是网页、电脑版是电脑版、官方 Windows 版（Wine）是另一个独立软件，三者分开。**
@@ -46,6 +46,7 @@
 - 设置弹窗 10 页签：账号/订阅/通用/插件/外观/通知/工作模式/快捷键/数据/关于；支持搜索过滤、浅色/深色主题、开机自启、API 配置、默认输出目录、清空历史。
 - 画布助手：侧栏「▷ 画布助手」入口 + 独立窗口 `--canvas-gui`，账号池 / 任务队列 / 豆包·画布·弹窗·即梦四模式 / 本地插件 HTTP API（v3.3.0 新增）。
 - 豆包驿站：侧栏「❖ 豆包驿站」入口 + 独立窗口 `--dock-gui`，多账号池 / 在线工作模型目录与偏好 / 额度与每日签到 / 工作模式流式对话（可见思考）/ 签名桥（官方客户端 CDP）与直连兼容 / 活动记录 / 备份导入导出（v3.4.0 新增）。
+- 豆包连接：侧栏「⇄ 豆包连接」入口 + 独立窗口 `--connect-gui`，本地 OpenAI 兼容桥 `http://127.0.0.1:18764/v1`，复用豆包驿站登录态调用豆包模型，支持流式 SSE / 工具调用 / 会话复用 / 标题本地回答 / 单飞队列 / 在线测试（v3.5.0 新增）。
 - 桌面壁纸：右下角「壁纸」按钮 + 原版风格壁纸面板、Steam 创意工坊 431960 / 本地图片 / GIF / 视频 / theme.json、磨砂侧栏、轮播与恢复（v3.2.0 新增）。
 - 本地电脑任务（真实执行，无需登录）：由随包安装的 Rust 二进制 `doubao-worker`（`/usr/lib/doubao-desktop/bin/doubao-worker`）执行——Word / PPT / Excel / Markdown 生成、文件夹整理（移动前必须确认）、Makefile/CMake/Cargo/Go/npm 项目识别与编译、终端命令（先确认后执行）。
 - 原生 API 对话：通过原生 HTTPS 调用火山方舟或任意 OpenAI 兼容 `/chat/completions` 接口；API Key 只保存在本机 `~/.config/doubao-desktop/state.json`。
@@ -108,6 +109,27 @@
 
 > 已实测（本地 mock 豆包服务端 + 系统 Chromium 独立登录 + 9222/19222 CDP 签名桥）：浏览器登录自动采集会话与 query、会话导入核验、账号检查（额度/套餐/签到状态）、模型目录同步与偏好、每日签到查询/领取/重复领取/奖励失败分类、直连与签名桥两种模式的流式对话（思考与正文分离、续聊游标）、模型测试、备份导出导入、活动记录；GTK3 界面 6 页实机截图（账号 / 模型 / 对话 / 签到 / 记录 / 传输）。
 
+## v3.5.0 新增：豆包连接（按 owdnys/dsh-doubao-connect 0.1.0 语义纯 Rust 原生实现）
+
+上游是 Node/ESM 写的 DeepSeek Harness bundle：随 DSH 启动一个本地 OpenAI 兼容桥（默认 `127.0.0.1:18764`），读取 Windows 豆包客户端的 `Local State` 拿 `sessionid` / `device_id`，把请求转换成豆包私有接口 `/chat/completion` 的 SSE，并在 `cordis.patch.yml` 中把 `llm-pi-ai` 的 `doubao` provider 指向这个本地桥。**本软件把整套桥以纯 Rust 原生并入豆包电脑版**（`src/connect/`：手写 `TcpListener` HTTP/1.1 服务 + `ureq` 调上游 + `serde_json` 处理，不引入 Node/Python，不内嵌网页），既能在豆包主界面里管理，也能让 DeepSeek Harness 或其他 OpenAI 兼容客户端直接接入。侧栏新增「⇄ 豆包连接」入口，也可独立运行 `doubao-desktop --connect-gui`。
+
+- **为什么并入豆包电脑版**：桥的会话凭据本来就来自豆包客户端/豆包驿站账号，豆包电脑版已有账号池（Cookie、query 中 `device_id`、会话游标），放在豆包里其他客户端都能复用；如果只并入 DeepSeek Harness，则仍要另带一份桥和凭据读取逻辑。
+- **接口**：`GET /health`、`GET /v1/models`（也接受 `/models`）、`POST /v1/chat/completions`（也接受 `/chat/completions`），支持 stream 与非 stream、`tools` / `tool_calls`、`stream_options.include_usage`、CORS 与 `OPTIONS` 预检。API Key 任意（如 `doubao-local`）。
+- **凭据顺序**：环境变量 `DOUBAO_SESSIONID`（可配 `DOUBAO_DEVICE_ID`）→「豆包驿站」当前账号（Cookie 中 `sessionid` 与 `device_id`）→ 豆包客户端 `Local State`（与上游一致读取 `aha.device.device_id`、`saman.local_storage_app_for_web.enterprise` 内的 `x-tt-multi-sids`，支持 `DOUBAO_USER_DATA` / `LOCALAPPDATA` / Linux 配置目录候选）。
+- **11 个模型**（OpenAI id / 显示名 / 豆包 `model_item_key`）：`auto` 自动 `9`、`doubao-2-1-lite` 豆包 2.1 Lite `seed-lite-7b`、`doubao-2-1-pro` 豆包 2.1 Pro `5`、`deepseek-v4-1-flash` DeepSeek V4.1 Flash `person-deepseek-v4-1-flash-261017`、`glm-5-4` GLM 5.4 `person-glm-5-4`、`qwen4-max` Qwen 4 Max `person-qwen4-max`、`kimi-k3-1-pro` Kimi K3.1 Pro `person-kimi-k3-1-pro-261111`、`kimi-k3-1-pro-highspeed` Kimi K3.1 Pro 高速 `person-kimi-k3-1-pro-highspeed-261111`、`kimi-k3` Kimi K3 `person-kimi-k3-261111`、`glm-5-3` GLM 5.3 `person-glm-5-3-261111`、`glm-5-3-flash` GLM 5.3 Flash `person-glm-5-3-flash-261111`。请求自动带 `conversation_init_ext.model_item_key`，默认 `reasoning_effort=5`、`mode_id=3`。
+- **上游请求语义**：固定 `https://www.doubao.com`、`bot_id=7338286299411103781`、Windows 豆包 UA 与 25 项 PC 客户端 query；`option.agent_mode` 默认 0（普通对话，`DOUBAO_AGENT_MODE=1` 可切工作 Agent），`need_create_conversation` 仅新会话为 true，`sse_recv_event_options.support_chunk_delta=true`、`support_lazy_fetch_stream=true`；`SSE_ACK` 取 `conversation_id` / `section_id`，`CHUNK_DELTA`、`STREAM_CHUNK`（仅 `patch_object=1` 且 `block_type=10000`、`parent_id` 为空）、`STREAM_MSG_NOTIFY` 取正文，`SSE_REPLY_END` 结束。
+- **会话复用**：按 `messages` 前缀 SHA-256（上游用 SHA-1，仅需内部一致）记录最多 80 条会话状态（`conversation_id` / `section_id` / `local_conversation_id` / `sent_count`）；前缀命中且末尾有真实新消息时只发新增部分并 `create=false`，跳过开头的 assistant 消息，续轮工具提示只列工具名；否则新开豆包会话。
+- **请求整形（与上游一致）**：默认 `DOUBAO_SYSTEM_MODE=drop` 不转发 system/developer 与含 `<system-reminder>` 的 user 消息（避免破甲/渗透提示触发豆包审核拒答），`keep` 才保留（system 截 6000 字、reminder 截 4000 字）；assistant 的 `tool_calls` 还原成 `<tool_call>{"name":...,"arguments":...}</tool_call>`；工具结果加 `【工具结果 名称】` 并每条截 1600 字；有工具时注入工具说明与 `<tool_call>` 协议（最多 8 个属性），并附加“有工具直接调用不要推脱”提醒；过滤 `tools` 存在时无 `tool_calls` 的“无法读取/没有权限”推脱回合；按 `DOUBAO_CONNECT_MAX_CHARS`（默认 20000，最小保留 4000）从末尾截断较早对话。
+- **工具调用**：解析正文中的 `<tool_call>{...}</tool_call>` 转为 OpenAI `tool_calls`（`id=call_<序号>_<8位>`, `arguments` 序列化为 JSON 字符串），`finish_reason=tool_calls` 并从正文移除标签；无工具时保持流式 token 输出，有工具时收齐后输出（流式下发 tool_calls delta）。
+- **标题请求本地处理**：识别 DSH 的 `Generate the session title from this JSON array of human messages:` 与 `Update the session title from this JSON object:`，取最后一条 human 文本或 `currentTitle`，去引号/空白、超 24 字加 `…`、空则「新对话」，直接本地返回 OpenAI 响应，不请求豆包。
+- **稳定性与错误分类**：全局单飞互斥，同一时刻只发一个豆包上游请求；空回复按 2s、5s 重试两次，工具结果后续轮追加“请直接根据工具结果用文字回答，不要再调用工具”，仍为空则流式返回 429 `upstream_empty`（带 `Retry-After: 20`）/ 非流式返回兜底提示；内容审核命中（涉嫌违反/使用规范/内容违规/content policy）且未发送 200 头时返回 400 `content_blocked`；上游 401/403→`session_dead`(401)、402→`hard_credit`(402)、429→`soft_rate`(429)、5xx→`server`、其他→`client`（502）。
+- **界面**：黑蓝暗色原生 GTK3 窗口——运行状态与 Base URL、复制 DSH 配置、监听端口、启动/停止/重启、登录态来源、最后错误、11 模型表、接入说明、模型选择与提示词在线测试（经本地 `/v1/chat/completions`，显示回复或 tool_calls）。
+- **CLI**：`--connect-help`、`--connect-open`、`--connect-gui`、`--connect-serve [--port N]`、`--connect-status [--port N]`、`--connect-models`、`--connect-chat PROMPT [--model ID] [--stream] [--port N]`。
+- **环境变量**：`DOUBAO_CONNECT_PORT`（默认 18764）、`DOUBAO_CONNECT_AUTOSTART=0` 关闭随主程序自动启动、`DOUBAO_SESSIONID` / `DOUBAO_DEVICE_ID`、`DOUBAO_USER_DATA`、`DOUBAO_SYSTEM_MODE=drop|keep`、`DOUBAO_CONNECT_MAX_CHARS`、`DOUBAO_AGENT_MODE`、`DOUBAO_THINK=1`（对全部模型强制开深度思考）、`DOUBAO_CONNECT_BASE_URL`（调试/自建代理）、`DOUBAO_CONNECT_LOG`（默认 `~/.config/doubao-desktop/connect.log`）。
+- **与上游的差异（如实说明）**：① 凭据优先复用豆包驿站当前账号，其次才读 Local State，并支持环境变量覆盖（上游仅 Windows Local State / 环境变量）；② 上游窗口化 SSE 头部预缓冲到 24 字才提交 200 头，本实现普通无工具流式同样预缓冲 24 字防把 `<tool_call` 前缀当正文，带工具时整段收齐后再发（行为正确但首个 token 延迟更高）；③ 上游用 SHA-1 做前缀哈希、本实现用 SHA-256（只用于进程内比对，无兼容影响）；④ 仅支持文本，不支持图片/文件附件；依赖豆包私有接口与登录态，豆包改版或账号被风控时可能失效；模型回复质量、工具调用命中率受豆包内置人设与上游审核影响。
+
+> 已实测（本地 mock 豆包 SSE 服务端，127.0.0.1:18201）：`/health`、`/v1/models`（11 个）、非流式与流式 `/v1/chat/completions`、工具调用两轮（首轮 `<tool_call>` → OpenAI `tool_calls`，次轮命中前缀复用 `conversation_id=7001` 且 `create=false`）、流式工具调用、标题本地回答（上游请求数不增加）、内容审核 400、空回复 2s+5s 重试、豆包驿站账号作为凭据来源、CLI `--connect-status/--connect-chat`、独立窗口与主界面侧栏入口实机截图（在线测试成功显示回复）。
+
 ## 三个独立软件/入口
 | 名称 | 形态 | 入口 |
 |---|---|---|
@@ -119,5 +141,5 @@
 Ubuntu 22.04 / 24.04（或 Debian 12+ 等 GTK3 桌面发行版）。依赖：`libgtk-3-0 | libgtk-3-0t64`、`xdg-utils`、`fonts-noto-cjk`。
 建议：`ca-certificates`（HTTPS 根证书）、`ffmpeg`（视频壁纸解码）。启动：应用菜单搜索「豆包」，或终端执行 `doubao-desktop`。
 
-配置目录：`~/.config/doubao-desktop/state.json`（主程序）；`~/.config/doubao-desktop/canvas.json`（画布助手）；`~/.config/doubao-desktop/dock.json`（豆包驿站）；`~/.config/doubao-wallpaper/settings.json`（壁纸）；默认输出：`~/Documents/豆包工作任务/`、`~/Downloads/豆包画布助手/`。
+配置目录：`~/.config/doubao-desktop/state.json`（主程序）；`~/.config/doubao-desktop/canvas.json`（画布助手）；`~/.config/doubao-desktop/dock.json`（豆包驿站）；`~/.config/doubao-desktop/connect.log`（豆包连接日志）；`~/.config/doubao-wallpaper/settings.json`（壁纸）；默认输出：`~/Documents/豆包工作任务/`、`~/Downloads/豆包画布助手/`。
 画布助手 / 豆包驿站浏览器登录依赖：建议安装 `chromium`（或 `chromium-browser`）与 `libnotify-bin`；可通过 `DOUBAO_CHROME=/path/to/chrome` 指定浏览器。

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 构建豆包电脑版 3.4.0 deb（纯 Rust + GTK3，不内嵌网页；本地任务引擎 doubao-worker 也是 Rust）
+# 构建豆包电脑版 3.5.0 deb（纯 Rust + GTK3，不内嵌网页；本地任务引擎 doubao-worker 也是 Rust）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$ROOT/dist}"
-VER="3.4.0"
+VER="3.5.0"
 BIN="$ROOT/target/release/doubao-desktop"
 WORKER="$ROOT/target/release/doubao-worker"
 [ -x "$BIN" ] || { echo "找不到已编译的 doubao-desktop，请先 cargo build --release --offline"; exit 1; }
@@ -43,7 +43,7 @@ Recommends: ffmpeg
 Suggests: doubao-official-wine, libnotify-bin, desktop-file-utils, chromium | chromium-browser
 Maintainer: Local Build <build@localhost>
 Description: 豆包电脑版 Linux 原生桌面客户端（纯 Rust + GTK3，不内嵌网页）
- 纯 Rust + GTK3 原生应用，内置纯 Rust 本地任务引擎（Word/PPT/Excel/Markdown、整理、终端命令）与原生 API 对话；模型选择器绑定火山方舟官方 Model ID（DeepSeek V4.1 Flash -> deepseek-v4-1-flash-261214），支持测试连接验证服务端实际返回模型；v3.4.0 并入「豆包驿站」原生模块（dsh-doubao-dock 语义：多账号池 / 独立 Chromium 登录采集 / 在线工作模型目录与偏好 / 额度与每日签到 / 工作模式流式思考对话 / 签名桥 CDP 与直连兼容 / 活动记录 / 备份导入导出，纯 Rust 原生，无 WebView）；v3.3.0 并入「豆包画布助手」原生模块（账号池 / 任务队列 / 豆包·画布·弹窗·即梦四模式 / 设置 / 本地插件 HTTP API / 字字动画接口，纯 Rust 原生 CDP 驱动本机 Chromium，无 WebView）；v3.2.0 已按 doubao-wallpaper 源码原生实现桌面壁纸（本地图片/GIF/视频/theme.json、Steam 创意工坊 431960、磨砂侧栏、模糊/暗化/阴影/玻璃滑杆、轮播与恢复）；不内嵌官方网页，网页版用系统浏览器打开，官方 Windows 客户端（Wine）为独立软件。
+ 纯 Rust + GTK3 原生应用，内置纯 Rust 本地任务引擎（Word/PPT/Excel/Markdown、整理、终端命令）与原生 API 对话；模型选择器绑定火山方舟官方 Model ID（DeepSeek V4.1 Flash -> deepseek-v4-1-flash-261214），支持测试连接验证服务端实际返回模型；v3.5.0 并入「豆包连接」原生模块（dsh-doubao-connect 0.1.0 语义：纯 Rust 手写 HTTP/1.1 本地桥 127.0.0.1:18764，提供 /health、/v1/models、/v1/chat/completions 与流式 SSE；复用豆包驿站账号或 Local State 的 sessionid/device_id，默认 drop 系统提示、agent_mode=0，会话前缀哈希复用豆包会话，<tool_call> 工具协议转 OpenAI tool_calls，标题请求本地回答，空回复 2s/5s 重试，上游单飞串行，11 个模型）；v3.4.0 并入「豆包驿站」原生模块（dsh-doubao-dock 语义：多账号池 / 独立 Chromium 登录采集 / 在线工作模型目录与偏好 / 额度与每日签到 / 工作模式流式思考对话 / 签名桥 CDP 与直连兼容 / 活动记录 / 备份导入导出，纯 Rust 原生，无 WebView）；v3.3.0 并入「豆包画布助手」原生模块（账号池 / 任务队列 / 豆包·画布·弹窗·即梦四模式 / 设置 / 本地插件 HTTP API / 字字动画接口，纯 Rust 原生 CDP 驱动本机 Chromium，无 WebView）；v3.2.0 已按 doubao-wallpaper 源码原生实现桌面壁纸（本地图片/GIF/视频/theme.json、Steam 创意工坊 431960、磨砂侧栏、模糊/暗化/阴影/玻璃滑杆、轮播与恢复）；不内嵌官方网页，网页版用系统浏览器打开，官方 Windows 客户端（Wine）为独立软件。
 EOF
 cat > "$STAGE/DEBIAN/postinst" <<'POST'
 #!/bin/sh

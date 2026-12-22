@@ -317,6 +317,8 @@ impl Ui {
         let btn_library = add_nav("▥", "资料库", "library", &sb_inner);
         let btn_canvas = add_nav("▷", "画布助手", "canvas", &sb_inner);
         let btn_dock = add_nav("❖", "豆包驿站", "dock", &sb_inner);
+        let btn_connect = add_nav("⇄", "豆包连接", "connect", &sb_inner);
+        let _ = &btn_connect;
         let _ = &btn_dock;
         let _ = &btn_canvas;
         let btn_side_more = add_nav("⋯", "更多", "more", &sb_inner);
@@ -835,7 +837,7 @@ impl Ui {
         }
         set_nav_scroll.add(&settings_nav);
         settings_left.add(&set_nav_scroll);
-        let version_lbl = label("豆包 3.4.0 · 原生版", "set-acc-id");
+        let version_lbl = label("豆包 3.5.0 · 原生版", "set-acc-id");
         version_lbl.set_halign(Align::Start);
         settings_left.add(&version_lbl);
         settings_panel.attach(&settings_left, 0, 0, 1, 1);
@@ -3046,7 +3048,7 @@ impl Ui {
             }
             "关于" => {
                 let card = self.add_group("豆包 Linux 原生桌面客户端");
-                let v = label("3.4.0", "set-val");
+                let v = label("3.5.0", "set-val");
                 card.add(&set_row("豆", "tile-blue", "版本", "Rust + GTK3 原生实现（非 Electron、非 WebView、不加载网页）", &v));
                 let a = label("x86_64 · Ubuntu 22.04+", "set-val");
                 card.add(&set_row("芯", "tile-teal", "架构 / 平台", "纯 Rust + 系统 GTK3（libgtk-3-0）与 Noto CJK 字体，无 WebView / Electron", &a));
@@ -3387,6 +3389,9 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
             "dock" => {
                 let _ = crate::dock::ui::open_window(Some(&ui2.window), crate::dock::global());
             }
+            "connect" => {
+                crate::connect::ui::open_window(Some(&ui2.window));
+            }
             "plugins" => {
                 let body = "本原生版内置 6 类本地任务技能，由纯 Rust 本地任务引擎真实执行：\n\nW  Word 文档 — 项目周报、报告、方案、总结（.docx）\nP  PPT 演示文稿 — 封面、目录、内容页（.pptx）\nX  Excel 表格 — 数据表、汇总表（.xlsx）\n>_ 脚本 / 终端 — 在所选目录执行命令，执行前需确认\nM  Markdown — 结构化需求说明 / 方案文档\n▤  文件夹整理 — 分类、确认后移动、生成汇总表\n\n使用方式：直接在输入框描述任务（如“写一份项目周报”），本地引擎会自动识别类型；也可以点输入框下方「技能·插件」快速填入。\n\n官方插件市场需要登录官方账号并加载网页，本原生版未接入；豆包网页版请在系统浏览器打开，官方 Windows 客户端是独立的 Wine 软件包。";
                 ui2.open_simple("技能·插件", body, vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]);
@@ -3413,7 +3418,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                     popup_menu(&ui2, &anchor, PositionType::Right, vec![
                         ("▯", "手机版", "需要官方手机客户端", Rc::new(move || a1.toast("手机版请使用官方手机客户端；本机运行的是 Linux 原生桌面版"))),
                         ("◎", "网页版", "独立网页：用系统浏览器打开", Rc::new(move || { open_web_version(); a2.toast("已在系统浏览器打开豆包网页版（独立网页，不在本软件内嵌）"); })),
-                        ("▣", "电脑版", "当前：Linux 原生版 3.4.0", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.4.0（纯 Rust + GTK3）"))),
+                        ("▣", "电脑版", "当前：Linux 原生版 3.5.0", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.5.0（纯 Rust + GTK3）"))),
                         ("⚙", "开发者", "纯 Rust + GTK3（本地引擎也为 Rust）", Rc::new(move || a4.toast("技术栈：Rust + GTK3 原生界面；Rust 本地任务引擎 doubao-worker；ureq + rustls 原生 HTTPS；无 WebView / Electron / Python"))),
                         ("?", "帮助与反馈", "查看随包使用说明", Rc::new(move || a5.toast("使用说明见安装目录 /usr/share/doc/doubao-desktop/README.md 或交付包内文档"))),
                     ]);
@@ -3502,7 +3507,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 ("⚙", "设置", "", Rc::new(move || u.open_settings(&s1, "通用"))),
                 ("◐", "外观设置", "", Rc::new(move || u2.open_settings(&s2, "外观"))),
                 ("☆", "收藏夹", "暂未内置（可在最近列表查看）", Rc::new(move || u3.toast("收藏夹功能暂未内置；可在左侧「最近」查看历史对话"))),
-                ("↻", "检查更新", "当前 3.4.0 本地安装包", Rc::new(move || u4.toast("当前为 3.4.0 本地安装包版本，未接入更新服务器"))),
+                ("↻", "检查更新", "当前 3.5.0 本地安装包", Rc::new(move || u4.toast("当前为 3.5.0 本地安装包版本，未接入更新服务器"))),
                 ("◇", "免费豆包工作", "", Rc::new(move || u5.open_settings(&s3, "订阅"))),
                 ("▤", "订阅", "", Rc::new(move || u6.open_settings(&s4, "订阅"))),
                 ("＋", "账号与网页版", "网页是网页 · 本软件不内嵌官方网页", Rc::new(move || {
