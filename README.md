@@ -28,13 +28,20 @@
 | `ssz-native` | SSZ 原生版 1.0.0 | Rust + GTK3 | 按 junyaoWu133/ssz 源码语义重做的 Linux 原生 EDR 控制台：37 条 JSON 规则 + 4 条 Sigma + IOC 情报、/proc 与目录快照采集、攻击链与 beacon 关联、Unix Socket 引擎 IPC、告警终止进程树、历史/清空、自身完整性监控与开机自启，纯 Rust 原生无 WebView |
 | `hrsword-native` | HRSword 火绒安全分析工具原生版 1.0.0 | Rust + GTK3 | 上游为闭源 Windows 二进制与 secanalysisui 界面资源，按其 7 大模块布局/文案/黑白双皮肤与功能语义在 Linux 重做：系统实时监控、进程树与详情/结束进程、启动项、systemd 服务、内核模块与存储挂载、TCP/UDP 连接与进程归属、一键诊断 11 项、系统摘要/硬件/网络配置/环境变量/已安装应用/Hosts，纯 Rust 原生无 WebView |
 | `bangumitoday-native` | BangumiToday 追番中心 2.0.0 | Rust + GTK3 | 以 BTMuli/BangumiToday 为底座的追番客户端，合并 aniplay-native 与 hoshiminest-native：放送日历/排行榜（P1 404 自动回退 v0）/多条件搜索/详情与收藏进度/Token 同步/BMF 与 AniBT·Mikan·Comicat·Anime Garden 资源聚合/HTTP 下载管理/播放记录；新增追番订阅（Mikan 关键词+字幕组/分辨率过滤、去重、30 分钟轮询、subs.json）、Nyaa 资源搜索（1_2 分类 HTML 解析、磁力/aria2c/BT 种子）、MKV 轨道工坊（ffprobe 识别 + ffmpeg -c copy 无损合并、B 版字幕设默认、纯字幕自动转 ASS）；原 `aniplay-native`、`hoshiminest-native` 已合并并删除 |
-
 | `youjmusic-native` | 柚见音乐原生版 0.2.0 | Rust + GTK3 | 以 happy1256/youjmusic 为底座的音乐中心，合并 lx-music-native（酷我音源）与 ttplayer-native（10 段均衡器）：QQ 音乐 / 网易云音乐 / 酷我音乐三源搜索分页与历史、三源下载（QQ FLAC/HQ/标准与网易云 5 档自动降级 + 酷我 MP3）、QMC2 解密、封面与 LRC 落盘、并发下载队列、本地音乐库与歌单管理、rodio 纯 Rust 播放器与全屏歌词、10 段图形均衡器（7 预设/±12dB/播放中实时生效/eq.json 持久化）、6 套主题；原 `lx-music-native`、`ttplayer-native` 已合并并删除；`foobar2000-plus-native`（USB 音频接入）与 `monkey-audio-native`（APE 工具）保持独立 |
-
 | `ptmate-native` | PT Mate（PT伴侣）Linux 原生版 3.0.0 | Rust + GTK3 | 按 JustLookAtNow/pt_mate 3.0.0+199 Flutter 源码语义重做的私有 PT 站点客户端：内置 41 个站点预设与 M-Team/NexusPHP/NexusPHPWeb(infoFinder)/RousiPro/Unit3D/Gazelle/PigGo 适配、首页搜索/分类/标签筛选/排序分页与资料卡、多线程聚合搜索、种子详情/收藏/下载、qBittorrent v2 / Transmission RPC / ruTorrent httprpc 任务管理与 .torrent/magnet 提交、Cookie Cloud 本地 AES 解密与站点匹配同步、WebDAV 备份恢复（兼容上游 1.4.0 格式）、晴空/蓝天/月夜三主题，纯 Rust 原生无 WebView |
 | `fluxdown-native` | FluxDown 下载中心原生版 2.0.0（下载器合并版） | Rust + GTK3 | 以 zerx-lab/FluxDown 为底座，合并 download-manager-native、qwdownload-native、sluice-native、lensing-native、htdlp-native 为一个软件/一个分支：原生 HTTP/HTTPS 动态分段与慢段接管、断点续传、FTP(PASV+REST)、HLS/m3u8(AES-128+fMP4)、原生 DASH/MPD(SegmentTemplate/Timeline/List/Base、多轨并行、ffmpeg 无损合流)、yt-dlp 视频引擎与 m3u8dl:// 协议解析、站点抓取/通配批量下载、A–M 共 14 个兼容引擎入口（Ghost/XDM 走 yt-dlp，其余统一原生内核）、剪贴板链接监听、HTTP/SOCKS5/系统环境变量代理、MCP stdio 工具服务(list/get/add/pause/resume/remove)、队列并发/三级限速/跨夜定时、校验值、RSS/Atom、Webhook+HMAC、剧集分组/TSV/TXT、7 套主题、CLI（--add/--grab/--mcp/--ytdlp-check）；纯 Rust GTK3 原生无 WebView（未内置 BT/eD2K P2P；原五个下载器分支已合并并删除） |
 | `bilisync-native` | Bili Sync 原生版 1.0.0 | Rust + GTK3 | 按 icezxf/bili-sync-cf 源码语义重做的 B 站视频同步到移动云盘 139 桌面客户端：UP 主投稿/收藏夹/稍后再看/合集/番剧五类源、关键词/时长/日期过滤与命名模板、B站渐进 MP4 与 DASH 音频下载、NFO/封面/弹幕 ASS、139 分片上传与删除、B站与139扫码登录、Webhook/企业微信通知、19 组 185 项设置动态表单、仪表盘/视频管理/视频详情/视频源/任务队列/日志/设置页面、深浅主题与 CLI；纯 Rust GTK3 原生无 WebView |
-
 | `rmmz-gpt-movement-native` | RMMZ NPC AI Movement 原生版 1.0.0 | Rust + GTK3 | 按 lemonhall/RMMZ_GPT_movement 源码语义重做的纯 Rust + GTK3 + Cairo 原生工作台：本地 HTTP 兼容服务 POST /v1/completions（与上游 server/main.py 同语义，返回 JSON 字符串字面量、system_prompt 仅注入一次）、豆包/火山方舟 Ark、Ollama、OpenAI 兼容与离线 Mock 提供方、原生 Cairo 场景预览、500ms×25 拍 NPC 朝事件 7 移动、jump、requestBalloon(1–10)、3 项 choices 与「没事了」结束回调、next_action 动作表现、设置对话框、导出上游 test.js 插件，含 CLI，沿用上游 MITNC-1.0 许可 |
+
+
+
+## 合并记录
+
+- 影音/短剧：`mydouyin-native`、`hongguo-native` → `jvideo-native`（已合并并删除冗余分支）
+- 音频：`lx-music-native`、`ttplayer-native` → `youjmusic-native`；`foobar2000-plus-native`（支持 USB 音频接入）与 `monkey-audio-native`（APE 工具）按要求保持独立
+- 追番：`aniplay-native`、`hoshiminest-native` → `bangumitoday-native`（已合并并删除冗余分支）
+- 下载器：`download-manager-native`、`qwdownload-native`、`sluice-native`、`lensing-native`、`htdlp-native` → `fluxdown-native` 2.0.0（已合并并删除冗余分支）
+- 暂不合并：`deepseek-harness-native`、`doubao-native`、`doubao-web`、`doubao-official-wine` 后续逐个用新 GitHub 链接补充功能；安全类、输入法类、工具类及其他独立项目保持独立
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
