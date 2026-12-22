@@ -1,12 +1,15 @@
-//! DeepSeek Harness Desktop · Linux 原生版 4.0.0（纯 Rust + GTK3）
+//! DeepSeek Harness Desktop · Linux 原生版 6.0.0（纯 Rust + GTK3）
 //! 外观与信息架构依据官方仓库 deepseek-ai/deepseek-harness 的 apps/desktop 与 packages/client
 //! （ui-sidebar / ui-brand-official / ui-chat / ui-conversation / ui-schedule / ui-skill / ui-plugin-market）。
 //! 参考 dsh-tauri/deepseek-harness-desktop 与 dataelement/dsh-desktop 的插件 / 档案 / 模型配置思路。
+//! v6.0.0 并入 AustinPerfect/Fusion (Mars 0.8.3) 多模型协作工作台能力。
 //! 纯 Rust + GTK3 原生实现：无 Electron、无 Tauri、无 WebView/WebKit、无 Python、不加载网页。
+mod fusion;
+
 use gtk::prelude::*;
 use gtk::{Align, Box as GBox, Button, CheckButton, ComboBoxText, Entry, FileChooserAction,
           FileChooserDialog, Image, Label, Orientation, Overlay, Popover, ProgressBar,
-          ScrolledWindow, Stack, TextView, Window};
+          ScrolledWindow, Stack, TextView, Window, WrapMode};
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::fs;
@@ -16,7 +19,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-const VERSION: &str = "4.0.0";
+const VERSION: &str = "6.0.0";
 
 fn home_dir() -> PathBuf { PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/home/user".into())) }
 fn cfg_dir() -> PathBuf { home_dir().join(".config/deepseek-harness-native") }
@@ -244,6 +247,14 @@ fn apply_css() {
     .suggest { background-color: #ffffff; background-image: none; border: 1px solid #e3e6ea; border-radius: 12px; color: #2a2f37; padding: 9px 14px; font-size: 13px; }
     .suggest:hover { background-color: #f6f8fb; border-color: #c9d8f5; }
     .teamcard { background-color: #f9fafb; border: 1px solid #e6e8ec; border-radius: 10px; padding: 14px 16px; }
+    .fusionnode { background-color: #f9fafb; border: 1px solid #e6e8ec; border-radius: 10px; padding: 12px; }
+    .fusionnode:hover { border-color: #c9d8f5; }
+    .fusioninputwrap { border: 1px solid #e1e4e8; border-radius: 10px; background-color: #ffffff; }
+    textview.fusioninput, textview.fusioninput text { background-color: #ffffff; color: #0f1115; font-size: 14px; }
+    .tagblue { background-color: #e8f1ff; color: #2160d8; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; }
+    .tagamber { background-color: #fff2dd; color: #b45309; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; }
+    .linkbtn { background-color: transparent; background-image: none; border: none; box-shadow: none; color: #4176e6; font-size: 12px; padding: 4px 7px; border-radius: 7px; }
+    .linkbtn:hover { background-color: #eef4ff; }
     ";
     if let Some(s) = gtk::gdk::Screen::default() {
         let p = gtk::CssProvider::new();
@@ -279,6 +290,59 @@ fn row_button(icon: &str, text: &str, class: &str) -> Button {
 }
 fn hbox_space() -> GBox { let s = GBox::new(Orientation::Horizontal, 0); s.set_hexpand(true); s }
 
+fn dsh_plugins_path() -> PathBuf { cfg_dir().join("plugins.json") }
+fn load_installed_plugins() -> Vec<String> { load_json::<Vec<String>>(&dsh_plugins_path()) }
+fn save_installed_plugins(v: &Vec<String>) { save_json(&dsh_plugins_path(), v); }
+
+#[derive(Clone)]
+struct MarketItem { slug: String, name: String, desc: String, stars: i64, category: String, package: String, install_hint: String, homepage: String, version: String, platforms: String, raw_detail: String }
+fn market_desc(v: &serde_json::Value) -> String {
+    if let Some(s) = v.as_str() { return s.to_string(); }
+    if let Some(s) = v.get("zh").and_then(|x| x.as_str()) { if !s.is_empty() { return s.to_string(); } }
+    v.get("en").and_then(|x| x.as_str()).unwrap_or("").to_string()
+}
+fn parse_market_item(v: &serde_json::Value) -> MarketItem {
+    let slug = v.get("slug").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let name = v.get("name").and_then(|x| x.as_str()).unwrap_or(&slug).to_string();
+    let desc = v.get("description").map(market_desc).unwrap_or_default();
+    let stars = v.get("stars").and_then(|x| x.as_i64()).unwrap_or(0);
+    let category = v.get("category").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let package = v.pointer("/source/packageName").and_then(|x| x.as_str()).unwrap_or(&slug).to_string();
+    let install_hint = v.get("installHint").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let homepage = v.get("homepage").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let version = v.pointer("/source/version").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let platforms = v.get("platforms").and_then(|x| x.as_array()).map(|a| a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default();
+    let raw_detail = serde_json::to_string_pretty(v).unwrap_or_default();
+    MarketItem { slug, name, desc, stars, category, package, install_hint, homepage, version, platforms, raw_detail }
+}
+fn cordis_search_api(q: &str) -> Result<(Vec<MarketItem>, String), String> {
+    let url = format!("https://cordis.run/api/v1/plugins?q={}&platform=web&limit=50", urlencode(q));
+    let out = Command::new("curl").args(["-sS", "--max-time", "15", "-f", "-A", "deepseek-harness-native/6.0 (Linux; Rust GTK3)", &url]).output()
+        .map_err(|e| format!("无法启动 curl：{}", e))?;
+    if !out.status.success() {
+        let err = String::from_utf8_lossy(&out.stderr);
+        return Err(format!("cordis.run API 请求失败：{}", err.trim().chars().take(180).collect::<String>()));
+    }
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("解析失败：{}", e))?;
+    let items = v.get("items").and_then(|x| x.as_array()).cloned().unwrap_or_default();
+    let count = v.get("count").and_then(|x| x.as_i64()).unwrap_or(items.len() as i64);
+    let rev = v.get("catalogRevision").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    Ok((items.iter().map(parse_market_item).collect(), format!("cordis.run 收录匹配 {} 个（本页 {} 个） · 目录 {}", count, items.len(), rev)))
+}
+fn shell_single_quote(s: &str) -> String {
+    let sq = char::from(39u8); let bs = char::from(92u8);
+    let rep = format!("{sq}{bs}{sq}{sq}");
+    format!("{sq}{}{sq}", s.replace(sq, &rep))
+}
+fn urlencode(s: &str) -> String {
+    let mut out = String::new();
+    for b in s.bytes() {
+        match b { b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => out.push(b as char), b' ' => out.push('+'), _ => out.push_str(&format!("%{:02X}", b)) }
+    }
+    out
+}
+
 struct App {
     win: Window, panel_stack: Stack, view_stack: Stack,
     cfg: RefCell<Config>, sessions: RefCell<Vec<Session>>, current: RefCell<usize>,
@@ -288,6 +352,8 @@ struct App {
     tab_btns: Vec<(String, Button)>, input: TextView, input_hint: Label, model_btn: Button, perm_btn: Button, footer_lbl: Label,
     trace_view: TextView, context_box: GBox, team_box: GBox,
     plugins_box: GBox, schedule_box: GBox, skills_box: GBox, memory_box: GBox, settings_box: GBox, panel_context_box: GBox,
+    fusion_box: GBox, fusion: RefCell<fusion::FusionSettings>, fusion_busy: RefCell<bool>,
+    fusion_pending: Arc<Mutex<Option<fusion::FusionRun>>>, fusion_draft: RefCell<String>,
     state_text: RefCell<String>, busy: RefCell<bool>,
     pending: Arc<Mutex<Option<Result<(String, String), (String, String)>>>>,
 }
@@ -305,6 +371,7 @@ impl App {
         }
         match name {
             "plugins" => self.rebuild_plugins(),
+            "fusion" => self.rebuild_fusion(),
             "schedule" => self.rebuild_schedule(),
             "context" => { self.rebuild_panel_context(); self.rebuild_context_views(); }
             "skills" => self.rebuild_skills(),
@@ -403,7 +470,7 @@ impl App {
             let v = GBox::new(Orientation::Vertical, 12); v.set_valign(Align::Center); v.set_halign(Align::Center); v.set_vexpand(true);
             let icon = img(&asset_path("icon.png"), 54, 54); icon.set_halign(Align::Center); v.pack_start(&icon, false, false, 0);
             let t = lbl("有什么可以帮忙的？", "h2"); t.set_halign(Align::Center); v.pack_start(&t, false, false, 0);
-            let sub = lbl("DeepSeek Harness Desktop · 纯 Rust + GTK3 原生客户端\n输入问题即可对话；在左侧可管理插件、自动化任务、上下文、技能与记忆。", "sub");
+            let sub = lbl("DeepSeek Harness Desktop · 纯 Rust + GTK3 原生客户端\n输入问题即可对话；左侧可管理插件、多模型协作（Fusion）、自动化任务、上下文、技能与记忆。", "sub");
             sub.set_justify(gtk::Justification::Center); sub.set_halign(Align::Center); v.pack_start(&sub, false, false, 0);
             let suggests = GBox::new(Orientation::Horizontal, 10); suggests.set_halign(Align::Center); suggests.set_margin_top(8);
             for text in ["分析当前工作区里的报错", "帮我设计一个自动化脚本", "总结这个项目的结构"] {
@@ -642,7 +709,7 @@ impl App {
                 }
                 let body = serde_json::json!({"model": model_api_id(&cfg.model), "messages": msgs, "stream": false});
                 let ag: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(180)))
-                    .http_status_as_error(false).user_agent("deepseek-harness-native/4.0 (Linux; Rust GTK3)").build().into();
+                    .http_status_as_error(false).user_agent("deepseek-harness-native/6.0 (Linux; Rust GTK3)").build().into();
                 match ag.post(&url).header("Authorization", &format!("Bearer {}", cfg.api_key.trim()))
                     .header("Content-Type", "application/json").send(serde_json::to_string(&body).unwrap_or_default()) {
                     Ok(mut res) => {
@@ -729,15 +796,314 @@ impl App {
         self.persist_sessions(); self.rebuild_sidebar(); self.refresh_chat(); self.update_footer();
     }
 
+    fn append_assistant_to_session(&self, title_hint: &str, content: String, thought: String) {
+        let idx = self.cur();
+        {
+            let mut ss = self.sessions.borrow_mut();
+            if ss.is_empty() { return; }
+            let s = &mut ss[idx];
+            if s.title == "新对话" {
+                let hint: String = title_hint.chars().take(16).collect();
+                s.title = format!("Fusion · {}", hint);
+            }
+            s.messages.push(Msg { role: "assistant".into(), content, thought, error: String::new(), code: String::new() });
+        }
+        self.persist_sessions(); self.rebuild_sidebar(); self.refresh_chat(); self.update_footer();
+    }
+
+    fn run_fusion_dispatch(&self, prompt: String, node_ids: Vec<String>) {
+        if *self.fusion_busy.borrow() { return; }
+        if prompt.trim().is_empty() { return; }
+        *self.fusion_busy.borrow_mut() = true;
+        let settings = self.fusion.borrow().clone();
+        let workspace = self.cfg.borrow().workspace.clone();
+        let pending = self.fusion_pending.clone();
+        pending.lock().unwrap().take();
+        self.rebuild_fusion();
+        std::thread::spawn(move || {
+            let run = fusion::execute_dispatch(&settings, &prompt, &node_ids, &workspace);
+            *pending.lock().unwrap() = Some(run);
+        });
+        let ap = self as *const App as usize;
+        gtk::glib::timeout_add_local(Duration::from_millis(200), move || {
+            let app = unsafe { &*(ap as *const App) };
+            let done = app.fusion_pending.lock().unwrap().take();
+            if let Some(run) = done {
+                *app.fusion_busy.borrow_mut() = false;
+                {
+                    let mut fs = app.fusion.borrow_mut();
+                    fusion::apply_run(&mut fs, &run);
+                }
+                let inject = app.fusion.borrow().inject_to_chat;
+                if inject {
+                    let summary = fusion::format_run_summary(&run);
+                    let thought = format!("Fusion {} · {} 个节点并行协作 · 共享上下文 {} 条",
+                        fusion::FUSION_VERSION, run.outputs.len(), app.fusion.borrow().shared_context.len());
+                    app.append_assistant_to_session(&run.prompt, summary, thought);
+                }
+                *app.state_text.borrow_mut() = format!("Fusion 协作{}", match run.status.as_str() { "completed" => "完成", "partial" => "部分完成", _ => "失败" });
+                app.update_footer();
+                app.rebuild_fusion();
+                return gtk::glib::ControlFlow::Break;
+            }
+            if *app.fusion_busy.borrow() { gtk::glib::ControlFlow::Continue } else { gtk::glib::ControlFlow::Break }
+        });
+    }
+
+    fn rebuild_fusion(&self) {
+        for ch in self.fusion_box.children() { self.fusion_box.remove(&ch); }
+        let ap = self as *const App as usize;
+        let fs = self.fusion.borrow().clone();
+        let workspace = self.cfg.borrow().workspace.clone();
+        let busy = *self.fusion_busy.borrow();
+
+        let head = GBox::new(Orientation::Vertical, 4);
+        let t = lbl("多模型协作", "h2"); t.set_halign(Align::Start); head.pack_start(&t, false, false, 0);
+        let sub = lbl(&format!("Fusion {}（AustinPerfect/Fusion）原生并入：项目「{}」 · 工作区 {} · 纯 Rust + GTK3 调度本机 CLI 节点，无 Node.js/WebView", fusion::FUSION_VERSION, fs.project_name, ws_display(&workspace)), "sub");
+        sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(100); head.pack_start(&sub, false, false, 0);
+        self.fusion_box.pack_start(&head, false, false, 0);
+
+        // ===== 节点状态 =====
+        let sec_nodes = GBox::new(Orientation::Horizontal, 8);
+        let ns = lbl("协作节点", "section"); ns.set_halign(Align::Start); ns.set_hexpand(true); sec_nodes.pack_start(&ns, false, false, 0);
+        let refresh = Button::with_label("刷新检测"); refresh.style_context().add_class("linkbtn"); sec_nodes.pack_end(&refresh, false, false, 0);
+        self.fusion_box.pack_start(&sec_nodes, false, false, 0);
+        let nodes_row = GBox::new(Orientation::Horizontal, 10); nodes_row.set_homogeneous(true);
+        for n in &fs.nodes {
+            let (ok, path) = fusion::node_cli_status(n);
+            let card = GBox::new(Orientation::Vertical, 4); card.style_context().add_class("fusionnode"); card.set_size_request(210, -1);
+            let top = GBox::new(Orientation::Horizontal, 6);
+            let nt = lbl(&n.title, "h3"); nt.set_halign(Align::Start); nt.set_hexpand(true); nt.set_ellipsize(gtk::pango::EllipsizeMode::End); nt.set_max_width_chars(20);
+            top.pack_start(&nt, true, true, 0);
+            let (tag_text, tag_class) = if !n.enabled { ("已停用", "taggray") } else if ok { ("在线", "tagok") } else { ("未安装", "tagred") };
+            top.pack_end(&lbl(tag_text, tag_class), false, false, 0);
+            card.pack_start(&top, false, false, 0);
+            let role = if n.role == "orchestrator" { "主控" } else { "执行节点" };
+            let mm = lbl(&format!("{} · {} / {}", role, n.model, n.effort), "meta"); mm.set_halign(Align::Start); mm.set_ellipsize(gtk::pango::EllipsizeMode::End); mm.set_max_width_chars(32); card.pack_start(&mm, false, false, 0);
+            let pm = lbl(&format!("{} · {}", if ok { "CLI" } else { "缺失" }, path.trim()), "meta"); pm.set_halign(Align::Start); pm.set_ellipsize(gtk::pango::EllipsizeMode::Middle); pm.set_max_width_chars(30); card.pack_start(&pm, false, false, 0);
+            let d = lbl(&n.description, "sub"); d.set_halign(Align::Start); d.set_line_wrap(true); d.set_max_width_chars(25); d.set_xalign(0.0); card.pack_start(&d, false, false, 0);
+            nodes_row.pack_start(&card, true, true, 0);
+        }
+        self.fusion_box.pack_start(&nodes_row, false, false, 0);
+        { let ap2 = ap; refresh.connect_clicked(move |_| { let app = unsafe { &*(ap2 as *const App) }; app.rebuild_fusion(); }); }
+
+        // ===== 新建协作任务 =====
+        let sec_d = lbl("新建协作任务（共享上下文自动注入各节点）", "section"); sec_d.set_halign(Align::Start); sec_d.set_margin_top(6); self.fusion_box.pack_start(&sec_d, false, false, 0);
+        let dcard = GBox::new(Orientation::Vertical, 8); dcard.style_context().add_class("rowcard");
+        let prompt_scroll = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); prompt_scroll.style_context().add_class("fusioninputwrap"); prompt_scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic); prompt_scroll.set_size_request(-1, 82);
+        let prompt_view = TextView::new(); prompt_view.style_context().add_class("fusioninput"); prompt_view.set_wrap_mode(gtk::WrapMode::WordChar); prompt_view.set_left_margin(10); prompt_view.set_right_margin(10); prompt_view.set_top_margin(8); prompt_view.set_bottom_margin(8);
+        prompt_view.buffer().unwrap().set_text(&self.fusion_draft.borrow());
+        prompt_scroll.add(&prompt_view); dcard.pack_start(&prompt_scroll, false, false, 0);
+        { let ap2 = ap; prompt_view.buffer().unwrap().connect_changed(move |b| {
+            let txt = b.text(&b.start_iter(), &b.end_iter(), false).map(|g| g.to_string()).unwrap_or_default();
+            let app = unsafe { &*(ap2 as *const App) }; *app.fusion_draft.borrow_mut() = txt;
+        }); }
+        let sel_row = GBox::new(Orientation::Horizontal, 10);
+        for n in fs.nodes.iter().filter(|n| n.enabled) {
+            let cb = CheckButton::with_label(&n.title);
+            cb.set_active(fs.selected_nodes.iter().any(|x| x == &n.id));
+            let id = n.id.clone(); let ap2 = ap;
+            cb.connect_toggled(move |c| {
+                let app = unsafe { &*(ap2 as *const App) };
+                { let mut f = app.fusion.borrow_mut();
+                  if c.is_active() { if !f.selected_nodes.contains(&id) { f.selected_nodes.push(id.clone()); } }
+                  else { f.selected_nodes.retain(|x| x != &id); }
+                  fusion::save_fusion(&f);
+                }
+            });
+            sel_row.pack_start(&cb, false, false, 0);
+        }
+        dcard.pack_start(&sel_row, false, false, 0);
+        let act_row = GBox::new(Orientation::Horizontal, 8);
+        let run_btn = Button::with_label(if busy { "正在并行协作…" } else { "并行派发" }); run_btn.style_context().add_class("accent"); run_btn.set_sensitive(!busy);
+        let suggest_btn = Button::with_label("智能检测建议"); suggest_btn.style_context().add_class("pill");
+        let inject_chk = CheckButton::with_label("结果写入当前对话"); inject_chk.set_active(fs.inject_to_chat);
+        act_row.pack_start(&run_btn, false, false, 0); act_row.pack_start(&suggest_btn, false, false, 0); act_row.pack_start(&inject_chk, false, false, 0);
+        let to_chat = Button::with_label("打开当前对话"); to_chat.style_context().add_class("linkbtn"); act_row.pack_end(&to_chat, false, false, 0);
+        dcard.pack_start(&act_row, false, false, 0);
+        let note_txt = if busy { "正在并行执行所选节点，完成后自动写入当前对话并刷新任务计划…".to_string() } else {
+            let st = self.state_text.borrow().clone();
+            if st == "就绪" { "提示：可同时勾选多个节点并行执行；相同问题会带上全部共享上下文，各节点输出分别署名展示。".to_string() } else { st }
+        };
+        let dstatus = lbl(&note_txt, "meta");
+        dstatus.set_halign(Align::Start); dstatus.set_line_wrap(true); dstatus.set_max_width_chars(96); dcard.pack_start(&dstatus, false, false, 0);
+        self.fusion_box.pack_start(&dcard, false, false, 0);
+        { let ap2 = ap; let pv = prompt_view.clone();
+          run_btn.connect_clicked(move |_| {
+              let app = unsafe { &*(ap2 as *const App) };
+              let b = pv.buffer().unwrap();
+              let text = b.text(&b.start_iter(), &b.end_iter(), false).map(|g| g.to_string()).unwrap_or_default();
+              let ids = app.fusion.borrow().selected_nodes.clone();
+              if text.trim().is_empty() { *app.state_text.borrow_mut() = "请输入协作任务内容".into(); app.update_footer(); return; }
+              *app.fusion_draft.borrow_mut() = String::new();
+              app.run_fusion_dispatch(text, ids);
+          });
+        }
+        { let ap2 = ap;
+          suggest_btn.connect_clicked(move |_| {
+              let app = unsafe { &*(ap2 as *const App) };
+              let draft = app.fusion_draft.borrow().clone();
+              let suggested = fusion::suggest_nodes(&app.fusion.borrow(), &draft);
+              { let mut f = app.fusion.borrow_mut(); f.selected_nodes = suggested.clone(); fusion::save_fusion(&f); }
+              *app.state_text.borrow_mut() = format!("智能建议节点：{}", suggested.join("、"));
+              app.update_footer();
+              app.rebuild_fusion();
+          });
+        }
+        { let ap2 = ap; inject_chk.connect_toggled(move |c| { let app = unsafe { &*(ap2 as *const App) }; app.fusion.borrow_mut().inject_to_chat = c.is_active(); fusion::save_fusion(&app.fusion.borrow()); }); }
+        { let ap2 = ap; to_chat.connect_clicked(move |_| { let app = unsafe { &*(ap2 as *const App) }; app.show_panel("chat"); app.switch_tab("chat"); }); }
+
+        // ===== 模型调度 =====
+        let sec_route = lbl("额度与模型调度", "section"); sec_route.set_halign(Align::Start); sec_route.set_margin_top(6); self.fusion_box.pack_start(&sec_route, false, false, 0);
+        let route_card = GBox::new(Orientation::Horizontal, 12); route_card.style_context().add_class("rowcard");
+        let smart = CheckButton::with_label("智能检测（轻量翻译/改写/解释优先交给 DeepSeek）"); smart.set_active(fs.smart_detection);
+        let strategy = ComboBoxText::new(); strategy.style_context().add_class("combo");
+        for st in ["极致节省", "额度优先", "智能均衡", "性能优先", "原生优先"] { strategy.append(Some(st), st); }
+        strategy.set_active_id(Some(fs.routing_strategy.as_str()));
+        route_card.pack_start(&smart, false, false, 0); route_card.pack_start(&lbl("调度策略", "meta"), false, false, 0); route_card.pack_start(&strategy, false, false, 0);
+        route_card.pack_start(&lbl(&format!("主控：{}", fs.primary_model), "meta"), false, false, 0);
+        self.fusion_box.pack_start(&route_card, false, false, 0);
+        { let ap2 = ap; smart.connect_toggled(move |c| { let app = unsafe { &*(ap2 as *const App) }; app.fusion.borrow_mut().smart_detection = c.is_active(); fusion::save_fusion(&app.fusion.borrow()); }); }
+        { let ap2 = ap; strategy.connect_changed(move |c| { if let Some(id) = c.active_id() { let app = unsafe { &*(ap2 as *const App) }; app.fusion.borrow_mut().routing_strategy = id.to_string(); fusion::save_fusion(&app.fusion.borrow()); } }); }
+
+        // ===== 共享上下文 =====
+        let sec_ctx = lbl(&format!("共享上下文（{} 条）", fs.shared_context.len()), "section"); sec_ctx.set_halign(Align::Start); sec_ctx.set_margin_top(6); self.fusion_box.pack_start(&sec_ctx, false, false, 0);
+        let ctx_add = GBox::new(Orientation::Horizontal, 6); ctx_add.style_context().add_class("rowcard");
+        let k_e = Entry::new(); k_e.set_placeholder_text(Some("key")); k_e.set_width_chars(16);
+        let ti_e = Entry::new(); ti_e.set_placeholder_text(Some("标题")); ti_e.set_width_chars(16);
+        let v_e = Entry::new(); v_e.set_placeholder_text(Some("共享给所有协作节点的上下文内容…")); v_e.set_hexpand(true);
+        let add_note = Button::with_label("保存上下文"); add_note.style_context().add_class("accent");
+        ctx_add.pack_start(&k_e, false, false, 0); ctx_add.pack_start(&ti_e, false, false, 0); ctx_add.pack_start(&v_e, true, true, 0); ctx_add.pack_start(&add_note, false, false, 0);
+        self.fusion_box.pack_start(&ctx_add, false, false, 0);
+        { let ap2 = ap; let k = k_e.clone(); let ti = ti_e.clone(); let v = v_e.clone();
+          add_note.connect_clicked(move |_| {
+              let app = unsafe { &*(ap2 as *const App) };
+              { let mut f = app.fusion.borrow_mut(); fusion::upsert_note(&mut f, &k.text(), &ti.text(), &v.text()); }
+              app.rebuild_fusion();
+          });
+        }
+        for (i, n) in fs.shared_context.iter().enumerate() {
+            let row = GBox::new(Orientation::Horizontal, 10); row.style_context().add_class("rowcard");
+            let txt = GBox::new(Orientation::Vertical, 2); txt.set_hexpand(true);
+            let top = GBox::new(Orientation::Horizontal, 6);
+            top.pack_start(&lbl(&format!("{}  ·  {}", if n.title.is_empty() { &n.key } else { &n.title }, n.key), "h3"), false, false, 0);
+            top.pack_start(&lbl(&format!("{} · {}", if n.author.is_empty() { "system" } else { &n.author }, n.updated_at), "meta"), false, false, 0);
+            txt.pack_start(&top, false, false, 0);
+            let val = lbl(&n.value, ""); val.set_halign(Align::Start); val.set_line_wrap(true); val.set_max_width_chars(88); val.set_xalign(0.0); txt.pack_start(&val, false, false, 0);
+            row.pack_start(&txt, true, true, 0);
+            let key = n.key.clone();
+            let del = Button::with_label("删除"); del.style_context().add_class("danger"); del.set_valign(Align::Center); let ap2 = ap;
+            del.connect_clicked(move |_| { let app = unsafe { &*(ap2 as *const App) }; { let mut f = app.fusion.borrow_mut(); fusion::delete_note(&mut f, &key); } app.rebuild_fusion(); let _ = i; });
+            row.pack_end(&del, false, false, 0);
+            self.fusion_box.pack_start(&row, false, false, 0);
+        }
+
+        // ===== 节点设置 =====
+        let sec_cfg = lbl("节点设置（CLI 命令 / 模型 / 推理档位）", "section"); sec_cfg.set_halign(Align::Start); sec_cfg.set_margin_top(6); self.fusion_box.pack_start(&sec_cfg, false, false, 0);
+        for n in &fs.nodes {
+            let row = GBox::new(Orientation::Horizontal, 6); row.style_context().add_class("rowcard");
+            let name = lbl(&n.title, "h3"); name.set_width_chars(18); name.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            let cmd_e = Entry::new(); cmd_e.set_text(&n.cmd); cmd_e.set_placeholder_text(Some("命令或路径")); cmd_e.set_width_chars(13);
+            let model_e = Entry::new(); model_e.set_text(&n.model); model_e.set_placeholder_text(Some("模型 ID")); model_e.set_width_chars(24); model_e.set_hexpand(true);
+            let effort_e = Entry::new(); effort_e.set_text(&n.effort); effort_e.set_placeholder_text(Some("档位")); effort_e.set_width_chars(7);
+            let en = CheckButton::with_label("启用"); en.set_active(n.enabled);
+            let save = Button::with_label("保存"); save.style_context().add_class("pill");
+            row.pack_start(&name, false, false, 0); row.pack_start(&cmd_e, false, false, 0); row.pack_start(&model_e, true, true, 0); row.pack_start(&effort_e, false, false, 0); row.pack_start(&en, false, false, 0); row.pack_start(&save, false, false, 0);
+            self.fusion_box.pack_start(&row, false, false, 0);
+            let nid = n.id.clone(); let ap2 = ap; let ce = cmd_e.clone(); let me = model_e.clone(); let ee = effort_e.clone(); let enc = en.clone();
+            save.connect_clicked(move |_| {
+                let app = unsafe { &*(ap2 as *const App) };
+                { let mut f = app.fusion.borrow_mut();
+                  if let Some(x) = f.nodes.iter_mut().find(|x| x.id == nid) {
+                      x.cmd = ce.text().trim().to_string(); x.model = me.text().trim().to_string(); x.effort = ee.text().trim().to_string(); x.enabled = enc.is_active();
+                  }
+                  if !enc.is_active() { f.selected_nodes.retain(|x| x != &nid); }
+                  fusion::save_fusion(&f);
+                }
+                app.rebuild_fusion();
+            });
+        }
+
+        // ===== 任务计划 =====
+        let sec_plan = lbl(&format!("任务计划（{} 条）", fs.plans.len()), "section"); sec_plan.set_halign(Align::Start); sec_plan.set_margin_top(6); self.fusion_box.pack_start(&sec_plan, false, false, 0);
+        if fs.plans.is_empty() {
+            let e = lbl("还没有协作计划。派发一次任务后，这里会按节点列出执行状态与结果摘要。", "sub"); e.set_halign(Align::Start); self.fusion_box.pack_start(&e, false, false, 0);
+        }
+        for p in fs.plans.iter().take(12) {
+            let row = GBox::new(Orientation::Horizontal, 8); row.style_context().add_class("rowcard");
+            let (tag, cls) = match p.status.as_str() { "completed" => ("已完成", "tagok"), "error" => ("失败", "tagred"), "timeout" => ("超时", "tagred"), "running" => ("执行中", "tagblue"), _ => (p.status.as_str(), "taggray") };
+            row.pack_start(&lbl(tag, cls), false, false, 0);
+            let body = GBox::new(Orientation::Vertical, 2); body.set_hexpand(true);
+            let tt = lbl(&format!("{} → {}", p.assignee, p.title), "h3"); tt.set_halign(Align::Start); tt.set_ellipsize(gtk::pango::EllipsizeMode::End); body.pack_start(&tt, false, false, 0);
+            let dd = lbl(&p.detail, "sub"); dd.set_halign(Align::Start); dd.set_ellipsize(gtk::pango::EllipsizeMode::End); dd.set_max_width_chars(100); body.pack_start(&dd, false, false, 0);
+            row.pack_start(&body, true, true, 0);
+            row.pack_end(&lbl(&p.updated_at, "meta"), false, false, 0);
+            self.fusion_box.pack_start(&row, false, false, 0);
+        }
+
+        // ===== 最近协作 =====
+        let sec_runs = lbl(&format!("最近协作（{} 次）", fs.runs.len()), "section"); sec_runs.set_halign(Align::Start); sec_runs.set_margin_top(6); self.fusion_box.pack_start(&sec_runs, false, false, 0);
+        if fs.runs.is_empty() {
+            let e = lbl("还没有协作记录。填写上方任务并点击「并行派发」即可开始。", "sub"); e.set_halign(Align::Start); self.fusion_box.pack_start(&e, false, false, 0);
+        }
+        for run in fs.runs.iter().take(8) {
+            let card = GBox::new(Orientation::Vertical, 6); card.style_context().add_class("rowcard");
+            let top = GBox::new(Orientation::Horizontal, 8);
+            let rt = lbl(&format!("{} · {}", run.created_at, fusion::clean_text(&run.prompt.replace('\n', " "), 70)), "h3"); rt.set_halign(Align::Start); rt.set_hexpand(true); rt.set_ellipsize(gtk::pango::EllipsizeMode::End);
+            top.pack_start(&rt, true, true, 0);
+            let (tag, cls) = match run.status.as_str() { "completed" => ("完成", "tagok"), "partial" => ("部分完成", "tagamber"), _ => ("失败", "tagred") };
+            top.pack_start(&lbl(tag, cls), false, false, 0);
+            let copy_btn = Button::with_label("复制结果"); copy_btn.style_context().add_class("linkbtn");
+            let sum = fusion::format_run_summary(run);
+            { let s = sum.clone(); copy_btn.connect_clicked(move |_| { let cb = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD); cb.set_text(&s); }); }
+            top.pack_start(&copy_btn, false, false, 0);
+            let write_btn = Button::with_label("写入当前对话"); write_btn.style_context().add_class("linkbtn");
+            { let ap2 = ap; let s = sum.clone(); let title = run.prompt.clone(); let thought = format!("Fusion {} · {} 个节点协作", fusion::FUSION_VERSION, run.outputs.len());
+              write_btn.connect_clicked(move |_| { let app = unsafe { &*(ap2 as *const App) }; app.append_assistant_to_session(&title, s.clone(), thought.clone()); app.show_panel("chat"); app.switch_tab("chat"); });
+            }
+            top.pack_start(&write_btn, false, false, 0);
+            card.pack_start(&top, false, false, 0);
+            for o in &run.outputs {
+                let oh = GBox::new(Orientation::Horizontal, 6);
+                let (tag2, cls2) = match o.status.as_str() { "completed" => ("完成", "tagok"), "running" => ("执行中", "tagblue"), _ => ("失败", "tagred") };
+                oh.pack_start(&lbl(&format!("{}（{} / {}）", o.title, o.model, o.effort), "h3"), false, false, 0);
+                oh.pack_end(&lbl(&format!("{}ms", o.duration_ms), "meta"), false, false, 0);
+                oh.pack_end(&lbl(tag2, cls2), false, false, 0);
+                card.pack_start(&oh, false, false, 0);
+                let body = if !o.error.is_empty() { format!("[错误] {}", o.error) } else { o.output.clone() };
+                let preview = fusion::clean_text(&body, 900);
+                let ot = lbl(&preview, "sub"); ot.set_halign(Align::Start); ot.set_line_wrap(true); ot.set_max_width_chars(92); ot.set_xalign(0.0); ot.set_selectable(true); card.pack_start(&ot, false, false, 0);
+                if !o.commands.is_empty() {
+                    let ct = lbl(&format!("命令：{}", o.commands.iter().take(3).cloned().collect::<Vec<_>>().join(" ; ")), "meta"); ct.set_halign(Align::Start); ct.set_line_wrap(true); ct.set_max_width_chars(92); card.pack_start(&ct, false, false, 0);
+                }
+            }
+            self.fusion_box.pack_start(&card, false, false, 0);
+        }
+
+        // ===== 活动日志 =====
+        let sec_ev = lbl(&format!("活动日志（{} 条）", fs.events.len()), "section"); sec_ev.set_halign(Align::Start); sec_ev.set_margin_top(6); self.fusion_box.pack_start(&sec_ev, false, false, 0);
+        for ev in fs.events.iter().take(15) {
+            let row = GBox::new(Orientation::Horizontal, 8); row.style_context().add_class("rowcard");
+            let (tag, cls) = match ev.severity.as_str() { "success" => ("成功", "tagok"), "warning" => ("警告", "tagamber"), "danger" => ("失败", "tagred"), _ => ("记录", "taggray") };
+            row.pack_start(&lbl(tag, cls), false, false, 0);
+            let v = GBox::new(Orientation::Vertical, 2); v.set_hexpand(true);
+            let et = lbl(&ev.title, "h3"); et.set_halign(Align::Start); v.pack_start(&et, false, false, 0);
+            let ed = lbl(&ev.detail, "sub"); ed.set_halign(Align::Start); ed.set_line_wrap(true); ed.set_max_width_chars(90); v.pack_start(&ed, false, false, 0);
+            row.pack_start(&v, true, true, 0); row.pack_end(&lbl(&ev.time, "meta"), false, false, 0);
+            self.fusion_box.pack_start(&row, false, false, 0);
+        }
+        self.fusion_box.show_all();
+    }
+
     fn rebuild_plugins(&self) {
         for ch in self.plugins_box.children() { self.plugins_box.remove(&ch); }
         let head = GBox::new(Orientation::Vertical, 4);
         let t = lbl("插件", "h2"); t.set_halign(Align::Start); head.pack_start(&t, false, false, 0);
-        let sub = lbl("参考官方 DSH 插件体系（everything-is-a-plugin）与 dsh-market 社区市场；内置能力由纯 Rust 原生实现，社区插件通过官方 dsh plugin add 安装。", "sub"); sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(96); head.pack_start(&sub, false, false, 0);
+        let sub = lbl("依据官方 DSH 插件体系与 web-casa/DeepSeek-Harness-Desktop：接入 cordis.run 插件市场（API v1，搜索/详情/安装），使用 dsh plugin --profile web add 安装，并支持离线 .tgz 侧载、诊断导出与运行时管理。", "sub"); sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(96); head.pack_start(&sub, false, false, 0);
         self.plugins_box.pack_start(&head, false, false, 0);
         let s1 = lbl("内置插件（已启用）", "section"); s1.set_halign(Align::Start); s1.set_margin_top(6); self.plugins_box.pack_start(&s1, false, false, 0);
         let builtins = [
-            ("插件市场", "浏览并安装社区插件，管理本地 dsh 插件运行时", "◈"),
+            ("插件市场", "cordis.run 原生客户端：浏览、搜索、安装社区插件，管理本地 dsh 插件运行时", "◈"),
             ("自动化任务", "本地任务编排：每日/每小时/手动，一键在会话中执行", "◷"),
             ("上下文洞察", "统计轮次、消息、估算 tokens 与上下文窗口占用", "▤"),
             ("技能中枢", "内置技能与本机 SKILL.md 文件夹导入管理", "✦"),
@@ -753,40 +1119,184 @@ impl App {
             let tag = lbl("已启用", "tagok"); tag.set_valign(Align::Center); c.pack_end(&tag, false, false, 0);
             self.plugins_box.pack_start(&c, false, false, 0);
         }
-        let s2 = lbl("社区插件市场", "section"); s2.set_halign(Align::Start); s2.set_margin_top(8); self.plugins_box.pack_start(&s2, false, false, 0);
-        let list = [
-            ("dshmarket", "DSH 可视化插件市场：浏览 12,000+ 社区插件、一键安装更新", "dsh-market/dsh-market"),
-            ("awesome-dsh-plugin", "DeepSeek Harness 插件精选列表", "awesome-dsh-plugin/awesome-dsh-plugin"),
-            ("@deepseek-ai/dsh-plugin-desktop", "官方 DSH Desktop 桌面壳插件（窗口/托盘/终端/工作区）", "deepseek-ai/deepseek-harness"),
-            ("@deepseek-ai/dsh-agent", "官方 Agent 工具集与模型提供方插件", "deepseek-ai/deepseek-harness"),
-            ("dsh-plugin-themes", "社区主题/皮肤插件（在线切换）", "dsh-market/dsh-market"),
-            ("dsh-plugin-mcp", "MCP 工具桥接插件", "awesome-dsh-plugin/awesome-dsh-plugin"),
-        ];
-        let status = lbl("", "meta"); status.set_halign(Align::Start); status.set_line_wrap(true);
-        for (name, desc, repo) in list {
-            let c = GBox::new(Orientation::Horizontal, 12); c.style_context().add_class("rowcard"); c.set_margin_top(2);
-            let v = GBox::new(Orientation::Vertical, 2); v.set_hexpand(true);
-            let nt = lbl(name, "h3"); nt.set_halign(Align::Start); let dt = lbl(desc, "sub"); dt.set_halign(Align::Start); dt.set_line_wrap(true);
-            let rt = lbl(&format!("来源：{}", repo), "meta"); rt.set_halign(Align::Start);
-            v.pack_start(&nt, false, false, 0); v.pack_start(&dt, false, false, 0); v.pack_start(&rt, false, false, 0); c.pack_start(&v, true, true, 0);
-            let b = Button::with_label("安装"); b.style_context().add_class("accent"); b.set_valign(Align::Center);
-            let pkg = name.to_string(); let st = status.clone();
-            b.connect_clicked(move |_| {
-                st.set_text(&format!("正在执行：dsh plugin add {}", pkg));
-                let out = run_cmd("sh", &["-c", &format!("dsh plugin add {} 2>&1", pkg)]);
-                st.set_text(&format!("dsh plugin add {} 结果：{}", pkg, out.trim().chars().take(300).collect::<String>()));
-            });
-            c.pack_end(&b, false, false, 0);
-            self.plugins_box.pack_start(&c, false, false, 0);
-        }
+        let s2 = lbl("Cordis 插件市场（cordis.run）", "section"); s2.set_halign(Align::Start); s2.set_margin_top(8); self.plugins_box.pack_start(&s2, false, false, 0);
+        let search_row = GBox::new(Orientation::Horizontal, 8);
+        let search = Entry::new(); search.set_placeholder_text(Some("搜索 cordis.run 插件…（留空浏览全部已审核插件）")); search.set_hexpand(true);
+        let b_search = Button::with_label("搜索"); b_search.style_context().add_class("accent");
+        let b_refresh = Button::with_label("刷新"); b_refresh.style_context().add_class("pill");
+        let b_side = Button::with_label("离线 .tgz 侧载…"); b_side.style_context().add_class("pill");
+        search_row.pack_start(&search, true, true, 0); search_row.pack_start(&b_search, false, false, 0); search_row.pack_start(&b_refresh, false, false, 0); search_row.pack_start(&b_side, false, false, 0);
+        self.plugins_box.pack_start(&search_row, false, false, 0);
+        let status = lbl("", "meta"); status.set_halign(Align::Start); status.set_line_wrap(true); status.set_max_width_chars(96);
         self.plugins_box.pack_start(&status, false, false, 0);
+        let results = GBox::new(Orientation::Vertical, 4);
+        self.plugins_box.pack_start(&results, false, false, 0);
+
+        let ap = self as *const App as usize;
+        let status_r = status.clone();
+        let render_results = {
+            let ap = ap;
+            move |items: Vec<MarketItem>, results: &GBox| {
+                for ch in results.children() { results.remove(&ch); }
+                let app = unsafe { &*(ap as *const App) };
+                let installed = load_installed_plugins();
+                if items.is_empty() {
+                    let e = lbl("没有匹配的插件。可尝试刷新或更换关键词。", "sub"); e.set_halign(Align::Start); results.pack_start(&e, false, false, 4);
+                }
+                for it in items {
+                    let c = GBox::new(Orientation::Horizontal, 12); c.style_context().add_class("rowcard"); c.set_margin_top(2);
+                    let v = GBox::new(Orientation::Vertical, 2); v.set_hexpand(true);
+                    let title_row = GBox::new(Orientation::Horizontal, 8);
+                    let nt = lbl(&it.name, "h3"); nt.set_halign(Align::Start); title_row.pack_start(&nt, false, false, 0);
+                    if !it.category.is_empty() { let ct = lbl(&it.category, "tag"); title_row.pack_start(&ct, false, false, 0); }
+                    let dt = Label::new(Some(&it.desc)); dt.set_xalign(0.0); dt.set_line_wrap(true); dt.set_max_width_chars(80); dt.style_context().add_class("sub");
+                    let meta = lbl(&format!("★ {} · {} · v{} · 包：{}{}", it.stars, if it.platforms.is_empty() { "web" } else { &it.platforms }, if it.version.is_empty() { "—" } else { &it.version }, it.package, if installed.contains(&it.slug) { " · 已记录安装" } else { "" }), "meta"); meta.set_halign(Align::Start);
+                    v.pack_start(&title_row, false, false, 0); v.pack_start(&dt, false, false, 0); v.pack_start(&meta, false, false, 0); c.pack_start(&v, true, true, 0);
+                    let btns = GBox::new(Orientation::Vertical, 4); btns.set_valign(Align::Center);
+                    let b_detail = Button::with_label("详情"); b_detail.style_context().add_class("pill");
+                    let b_install = Button::with_label(if installed.contains(&it.slug) { "重装/更新" } else { "安装" }); b_install.style_context().add_class("accent");
+                    btns.pack_start(&b_detail, false, false, 0); btns.pack_start(&b_install, false, false, 0);
+                    c.pack_end(&btns, false, false, 0);
+                    {
+                        let st = status_r.clone(); let item = it.clone();
+                        b_detail.connect_clicked(move |btn| {
+                            let dlg = Window::new(gtk::WindowType::Toplevel);
+                            dlg.set_title(&format!("插件详情 · {}", item.name)); dlg.set_transient_for(Some(&app.win)); dlg.set_modal(true); dlg.set_default_size(640, 520);
+                            let root = GBox::new(Orientation::Vertical, 8); root.set_margin_start(16); root.set_margin_end(16); root.set_margin_top(14); root.set_margin_bottom(14); dlg.add(&root);
+                            let title = lbl(&item.name, "h2"); title.set_halign(Align::Start); root.pack_start(&title, false, false, 0);
+                            let slug = lbl(&format!("slug：{}   包名：{}   category：{}", item.slug, item.package, item.category), "meta"); slug.set_halign(Align::Start); root.pack_start(&slug, false, false, 0);
+                            let desc = Label::new(Some(&item.desc)); desc.set_xalign(0.0); desc.set_line_wrap(true); desc.set_max_width_chars(76); desc.style_context().add_class("sub"); root.pack_start(&desc, false, false, 0);
+                            let info = lbl(&format!("版本：{}   ★ {}   平台：{}\n安装提示：{}\n主页：{}", if item.version.is_empty() { "—" } else { &item.version }, item.stars, item.platforms, if item.install_hint.is_empty() { "—" } else { &item.install_hint }, if item.homepage.is_empty() { "—" } else { &item.homepage }), "meta"); info.set_halign(Align::Start); info.set_line_wrap(true); root.pack_start(&info, false, false, 0);
+                            let sw = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); sw.set_vexpand(true);
+                            let tv = TextView::new(); tv.set_editable(false); tv.set_cursor_visible(false); tv.set_wrap_mode(WrapMode::WordChar); let buf = tv.buffer().unwrap(); buf.set_text(&item.raw_detail); sw.add(&tv); root.pack_start(&sw, true, true, 0);
+                            let br = GBox::new(Orientation::Horizontal, 8); br.set_halign(Align::End);
+                            let copy = Button::with_label("复制安装命令"); copy.style_context().add_class("pill");
+                            let close = Button::with_label("关闭"); close.style_context().add_class("accent");
+                            br.pack_start(&copy, false, false, 0); br.pack_start(&close, false, false, 0); root.pack_start(&br, false, false, 0);
+                            { let d2 = dlg.clone(); close.connect_clicked(move |_| d2.close()); }
+                            { let cmd = format!("dsh plugin --profile web add {}", item.package); let st2 = st.clone(); copy.connect_clicked(move |_| { let cb = gtk::Clipboard::get(&gtk::gdk::SELECTION_CLIPBOARD); cb.set_text(&cmd); st2.set_text(&format!("已复制：{}", cmd)); }); }
+                            dlg.show_all(); let _ = btn;
+                        });
+                    }
+                    {
+                        let st = status_r.clone(); let item = it.clone(); let results2 = results.clone(); let ap3 = ap;
+                        b_install.connect_clicked(move |_| {
+                            let app = unsafe { &*(ap3 as *const App) };
+                            let cmd = format!("dsh plugin --profile web add {} 2>&1", item.package);
+                            st.set_text(&format!("正在执行：{}", cmd));
+                            let out = run_cmd("sh", &["-c", &format!("command -v dsh >/dev/null 2>&1 || {{ echo '未找到 dsh（请先安装 @deepseek-ai/dsh / @deepseek/dsh）'; exit 127; }}; {}", cmd)]);
+                            let ok = !out.contains("未找到 dsh") && !out.contains("exit 127");
+                            if ok { let mut inst = load_installed_plugins(); if !inst.contains(&item.slug) { inst.push(item.slug.clone()); save_installed_plugins(&inst); } }
+                            st.set_text(&format!("{}：dsh plugin --profile web add {} → {}", if ok { "安装完成" } else { "安装未完成" }, item.package, out.trim().chars().take(300).collect::<String>()));
+                            let _ = &results2;
+                        });
+                    }
+                    results.pack_start(&c, false, false, 0);
+                }
+                results.show_all();
+            }
+        };
+        let render_results_rc = Rc::new(render_results);
+        let do_search: Box<dyn Fn(&str)> = {
+            let status = status.clone(); let results = results.clone(); let rr = render_results_rc.clone();
+            Box::new(move |q: &str| {
+                status.set_text("正在请求 cordis.run/api/v1/plugins …");
+                let q2 = q.to_string();
+                // 使用线程 + 主循环轮询，避免网络请求阻塞界面
+                let (tx, rx) = std::sync::mpsc::channel::<Result<(Vec<MarketItem>, String), String>>();
+                std::thread::spawn(move || { let _ = tx.send(cordis_search_api(&q2)); });
+                let st = status.clone(); let res = results.clone(); let rr = rr.clone();
+                gtk::glib::timeout_add_local(Duration::from_millis(100), move || {
+                    match rx.try_recv() {
+                        Ok(Ok((items, meta))) => { st.set_text(&meta); rr(items, &res); gtk::glib::ControlFlow::Break }
+                        Ok(Err(e)) => { st.set_text(&format!("{}（可重试刷新）", e)); gtk::glib::ControlFlow::Break }
+                        Err(std::sync::mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
+                        Err(_) => { st.set_text("请求被中断"); gtk::glib::ControlFlow::Break }
+                    }
+                });
+            })
+        };
+        let ds_rc = Rc::new(do_search);
+        {
+            let ds = ds_rc.clone(); let s = search.clone();
+            b_search.connect_clicked(move |_| ds(&s.text()));
+        }
+        {
+            let ds = ds_rc.clone();
+            b_refresh.connect_clicked(move |_| ds(""));
+        }
+        {
+            let st = status.clone(); let win = self.win.clone();
+            b_side.connect_clicked(move |_| {
+                let d = FileChooserDialog::new(Some("选择离线插件包 / 预设 (.tgz / .dshpreset)"), Some(&win), FileChooserAction::Open);
+                d.add_buttons(&[("取消", gtk::ResponseType::Cancel), ("安装", gtk::ResponseType::Accept)]);
+                let f = gtk::FileFilter::new(); f.set_name(Some("DSH 插件包 / 预设 (*.tgz, *.tar.gz, *.dshpreset)")); f.add_pattern("*.tgz"); f.add_pattern("*.tar.gz"); f.add_pattern("*.dshpreset"); d.add_filter(f);
+                let fa = gtk::FileFilter::new(); fa.set_name(Some("所有文件")); fa.add_pattern("*"); d.add_filter(fa);
+                if d.run() == gtk::ResponseType::Accept {
+                    if let Some(p) = d.filename() {
+                        let path = p.display().to_string();
+                        st.set_text(&format!("正在侧载：{}", path));
+                        let out = run_cmd("sh", &["-c", &format!("command -v dsh >/dev/null 2>&1 || {{ echo '未找到 dsh'; exit 127; }}; dsh plugin --profile web add '{}' 2>&1", shell_single_quote(&path))]);
+                        st.set_text(&format!("侧载结果：{}", out.trim().chars().take(320).collect::<String>()));
+                    }
+                }
+                d.close();
+            });
+        }
+        // 首次加载
+        let s0 = "";
+        ds_rc(s0);
+
         let rt = GBox::new(Orientation::Vertical, 4); rt.style_context().add_class("card"); rt.set_margin_top(6);
         let rtin = GBox::new(Orientation::Vertical, 4); rtin.set_margin_top(12); rtin.set_margin_bottom(12); rtin.set_margin_start(16); rtin.set_margin_end(16);
-        let rth = lbl("本地 dsh 运行时", "h3"); rth.set_halign(Align::Start); rtin.pack_start(&rth, false, false, 0);
+        let rth = lbl("本地 dsh 运行时与诊断", "h3"); rth.set_halign(Align::Start); rtin.pack_start(&rth, false, false, 0);
         let dshv = run_cmd("sh", &["-c", "dsh --version 2>&1 || echo 未安装"]); let nodev = run_cmd("sh", &["-c", "node --version 2>&1 || echo 未安装"]);
-        let info = lbl(&format!("dsh：{}   ·   node：{}\n插件安装命令：dsh plugin add <包名>；模型切到 dsh-agent 后由官方 dsh --profile headless 执行任务。", dshv.trim(), nodev.trim()), "sub");
+        let info = lbl(&format!("dsh：{}   ·   node：{}\n插件安装命令：dsh plugin --profile web add <包名/路径>（与 web-casa/DeepSeek-Harness-Desktop 使用同一 profiles/web 档案）。", dshv.trim(), nodev.trim()), "sub");
         info.set_halign(Align::Start); info.set_line_wrap(true); rtin.pack_start(&info, false, false, 0);
+        let diag_row = GBox::new(Orientation::Horizontal, 8);
+        let b_diag = Button::with_label("导出诊断信息"); b_diag.style_context().add_class("pill");
+        let b_preset = Button::with_label("导出配置预设 (.dshpreset)"); b_preset.style_context().add_class("pill");
+        diag_row.pack_start(&b_diag, false, false, 0); diag_row.pack_start(&b_preset, false, false, 0);
+        rtin.pack_start(&diag_row, false, false, 4);
+        let dstatus = lbl("", "meta"); dstatus.set_halign(Align::Start); dstatus.set_line_wrap(true); rtin.pack_start(&dstatus, false, false, 0);
+        {
+            let st = dstatus.clone(); let ap2 = ap; let cfg = self.cfg.borrow().clone();
+            b_diag.connect_clicked(move |_| {
+                let app = unsafe { &*(ap2 as *const App) };
+                let diag = serde_json::json!({
+                    "app": "deepseek-harness-native", "version": VERSION, "generatedAt": chrono::Local::now().to_rfc3339(),
+                    "dsh": run_cmd("sh", &["-c", "dsh --version 2>&1 || echo 未安装"]).trim(),
+                    "node": run_cmd("sh", &["-c", "node --version 2>&1 || echo 未安装"]).trim(),
+                    "platform": "linux", "arch": std::env::consts::ARCH,
+                    "model": app.cfg.borrow().model.clone(), "baseUrl": app.cfg.borrow().base_url.clone(),
+                    "workspace": app.cfg.borrow().workspace.clone(), "apiKeyConfigured": !app.cfg.borrow().api_key.trim().is_empty(),
+                    "installedPlugins": load_installed_plugins(),
+                    "sessions": app.sessions.borrow().len(), "tasks": app.tasks.borrow().len(), "memories": app.memories.borrow().len(), "skills": app.skills.borrow().len(),
+                    "configFile": cfg_path().display().to_string(), "dshProfileWebDir": format!("{}/.dsh/profiles/web", home_dir().display()),
+                });
+                let p = cfg_dir().join(format!("diagnostics-{}.json", chrono::Local::now().format("%Y%m%d-%H%M%S")));
+                let _ = fs::create_dir_all(cfg_dir());
+                match fs::write(&p, serde_json::to_string_pretty(&diag).unwrap_or_default()) { Ok(_) => st.set_text(&format!("诊断信息已导出：{}", p.display())), Err(e) => st.set_text(&format!("导出失败：{}", e)) }
+                let _ = &st;
+            });
+        }
+        {
+            let st = dstatus.clone(); let cfg = self.cfg.borrow().clone();
+            b_preset.connect_clicked(move |_| {
+                let preset = serde_json::json!({
+                    "format": "dshpreset", "version": 1, "name": "DeepSeek Harness Native Preset",
+                    "createdAt": chrono::Local::now().to_rfc3339(),
+                    "settings": { "model": cfg.model, "baseUrl": cfg.base_url, "workspace": cfg.workspace, "permission": cfg.permission, "mode": cfg.mode },
+                    "plugins": load_installed_plugins().into_iter().map(|s| serde_json::json!({"slug": s})).collect::<Vec<_>>(),
+                    "note": "不包含 API Key；可在 web-casa/DeepSeek-Harness-Desktop 中作为预设参考导入"
+                });
+                let p = cfg_dir().join(format!("export-{}.dshpreset", chrono::Local::now().format("%Y%m%d-%H%M%S")));
+                let _ = fs::create_dir_all(cfg_dir());
+                match fs::write(&p, serde_json::to_string_pretty(&preset).unwrap_or_default()) { Ok(_) => st.set_text(&format!("预设已导出：{}", p.display())), Err(e) => st.set_text(&format!("导出失败：{}", e)) }
+            });
+        }
         rt.pack_start(&rtin, true, true, 0); self.plugins_box.pack_start(&rt, false, false, 0);
+        let _ = &ap;
         self.plugins_box.show_all();
     }
 
@@ -971,7 +1481,7 @@ impl App {
         let cfg = self.cfg.borrow().clone();
         let head = GBox::new(Orientation::Vertical, 4);
         let t = lbl("设置", "h2"); t.set_halign(Align::Start); head.pack_start(&t, false, false, 0);
-        let sub = lbl("DeepSeek Harness Desktop · Linux 原生版 v4.0.0 · 纯 Rust + GTK3 · 界面与结构参考官方 deepseek-ai/deepseek-harness（apps/desktop、packages/client）", "sub");
+        let sub = lbl("DeepSeek Harness Desktop · Linux 原生版 v6.0.0 · 纯 Rust + GTK3 · 界面与结构参考官方 deepseek-ai/deepseek-harness（apps/desktop、packages/client）", "sub");
         sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(96); head.pack_start(&sub, false, false, 0);
         self.settings_box.pack_start(&head, false, false, 0);
         let card = GBox::new(Orientation::Vertical, 12); card.style_context().add_class("card"); card.set_margin_top(6);
@@ -1024,7 +1534,9 @@ impl App {
         let about = GBox::new(Orientation::Vertical, 5); about.style_context().add_class("card"); about.set_margin_top(6);
         let ab_in = GBox::new(Orientation::Vertical, 5); ab_in.set_margin_top(12); ab_in.set_margin_bottom(12); ab_in.set_margin_start(16); ab_in.set_margin_end(16);
         let at = lbl("关于与调研来源", "h3"); at.set_halign(Align::Start); ab_in.pack_start(&at, false, false, 0);
-        let ads = lbl("• deepseek-ai/deepseek-harness（官方 apps/desktop、packages/client）：品牌字标、侧栏面板、标签页、输入框、模型显示名、错误码与浅色主题色取自其源码\n• dsh-tauri/deepseek-harness-desktop：插件管理、配置/档案、模型配置、远程等桌面能力参考（未采用其 Tauri/Electron 运行时）\n• dataelement/dsh-desktop：模型提供方、工作台/Office/手机连接等产品功能参考（未采用其 Electron 壳）\n• xtekky/deepseek4free：第三方 DeepSeek 私有 API 逆向参考（Python，仅作协议研究，不内置、不依赖）\n• 1sh1ro/ai-api-zhongzhuan：公益/低价 API 中转导航（仅资料），可在设置里自行填写兼容 Base URL 与 Key\n• 其余 deepseek4j / deepcode-cli / DeepSeekBot / train-deepseek-r1 等为 SDK、CLI、Bot 与训练项目，未并入桌面端", "sub");
+        let ads = lbl("• AustinPerfect/Fusion（Mars 0.8.3）：并入多模型协作工作台——Codex 主控/执行节点、Antigravity(agy)、DeepSeek V4.1 Flash(豆包 CLI) 的本机节点检测、共享上下文、并行派发、任务计划、活动日志、模型调度与结果回写当前会话；纯 Rust 原生化，不引入 Node.js 服务或 WebView\n• deepseek-ai/deepseek-harness（官方 apps/desktop、packages/client）：品牌字标、侧栏面板、标签页、输入框、模型显示名、错误码与浅色主题色取自其源码\n• web-casa/DeepSeek-Harness-Desktop：接入 cordis.run 插件市场（搜索/详情/安装）、离线 .tgz 侧载、diagnostics 诊断与 .dshpreset 预设导出；未采用其 Tauri 壳
+• cordis.run：DeepSeek Harness 官方社区插件市场（API v1 目录、slug 与安装命令 dsh plugin --profile web add）；本软件以原生 GTK 界面直连其 API
+• dsh-tauri/deepseek-harness-desktop：插件管理、配置/档案、模型配置、远程等桌面能力参考（未采用其 Tauri/Electron 运行时）\n• dataelement/dsh-desktop：模型提供方、工作台/Office/手机连接等产品功能参考（未采用其 Electron 壳）\n• xtekky/deepseek4free：第三方 DeepSeek 私有 API 逆向参考（Python，仅作协议研究，不内置、不依赖）\n• 1sh1ro/ai-api-zhongzhuan：公益/低价 API 中转导航（仅资料），可在设置里自行填写兼容 Base URL 与 Key\n• 其余 deepseek4j / deepcode-cli / DeepSeekBot / train-deepseek-r1 等为 SDK、CLI、Bot 与训练项目，未并入桌面端", "sub");
         ads.set_halign(Align::Start); ads.set_line_wrap(true); ads.set_max_width_chars(92); ads.set_xalign(0.0); ab_in.pack_start(&ads, false, false, 0);
         about.pack_start(&ab_in, true, true, 0); self.settings_box.pack_start(&about, false, false, 0);
         self.settings_box.show_all();
@@ -1070,11 +1582,11 @@ impl App {
 fn build_team_view(team_box: &GBox) {
     for ch in team_box.children() { team_box.remove(&ch); }
     let t = lbl("编队", "h3"); t.set_halign(Align::Start); team_box.pack_start(&t, false, false, 0);
-    let sub = lbl("官方 DSH 的「编队」用于多智能体协作；本原生客户端支持单智能体（标准模式）与通过官方 dsh-agent 调用扩展插件/子智能体。", "sub"); sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(88); team_box.pack_start(&sub, false, false, 0);
+    let sub = lbl("官方 DSH 的「编队」用于多智能体协作；v6.0.0 已并入 Fusion Mars 0.8.3 多模型协作：在左侧「多模型协作」中选择 Codex / Antigravity / 豆包 DeepSeek 节点并行执行并共享上下文。", "sub"); sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(88); team_box.pack_start(&sub, false, false, 0);
     for (name, desc, tag) in [
         ("主智能体 · 标准模式", "当前会话由所选模型直接回答；上下文、技能与记忆在本机管理。", "运行中"),
         ("dsh-agent 代理", "在设置/模型菜单选择 dsh-agent 后，由本机官方 dsh --profile headless 执行任务，可加载官方插件、技能与 MCP。", "可选"),
-        ("子智能体编队", "安装官方 dsh 及多智能体插件后，可在 dsh web 或 dsh-agent 中使用并行子智能体；纯 Rust 原生端后续版本接入。", "需插件"),
+        ("Fusion 多模型协作", "左侧「多模型协作」中配置 Codex 主控/执行节点、Antigravity(agy) 与豆包 CLI DeepSeek 节点；共享上下文、并行派发、任务计划、活动日志与结果回写当前对话。", "已接入"),
     ] {
         let c = GBox::new(Orientation::Vertical, 3); c.style_context().add_class("teamcard"); c.set_margin_top(4);
         let top = GBox::new(Orientation::Horizontal, 8); top.pack_start(&lbl(name, "h3"), false, false, 0); top.pack_end(&lbl(tag, "taggray"), false, false, 0);
@@ -1086,8 +1598,35 @@ fn build_team_view(team_box: &GBox) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--version") { println!("deepseek-harness-native {}（DeepSeek Harness Desktop Linux 原生版，纯 Rust + GTK3）", VERSION); return; }
-    if args.iter().any(|a| a == "--help" || a == "-h") { println!("用法: deepseek-harness-native [--version|--doctor|--help]\n纯 Rust + GTK3 DeepSeek Harness 对话客户端：官方风格浅色界面，支持 DeepSeek API、官方 dsh headless、插件/自动化任务/上下文洞察/技能中枢/记忆系统。"); return; }
+    if args.iter().any(|a| a == "--version") { println!("deepseek-harness-native {}（DeepSeek Harness Desktop Linux 原生版 + Fusion {}，纯 Rust + GTK3）", VERSION, fusion::FUSION_VERSION); return; }
+    if args.iter().any(|a| a == "--help" || a == "-h") { println!("用法: deepseek-harness-native [--version|--doctor|--fusion-status|--fusion-dispatch <任务> [--nodes id1,id2] [--workspace 目录] [--json]|--help]\n纯 Rust + GTK3 DeepSeek Harness 对话客户端：官方风格浅色界面，支持 DeepSeek API、官方 dsh headless、插件/自动化任务/上下文洞察/技能中枢/记忆系统，以及 Fusion 多模型协作。"); return; }
+    if args.iter().any(|a| a == "--fusion-status") {
+        let cfg = load_cfg(); let fs = fusion::load_fusion();
+        println!("{}", fusion::status_report(&fs, &cfg.workspace));
+        return;
+    }
+    if let Some(pos) = args.iter().position(|a| a == "--fusion-dispatch") {
+        let prompt = args.get(pos + 1).cloned().unwrap_or_default();
+        if prompt.trim().is_empty() { eprintln!("--fusion-dispatch 需要任务文本"); std::process::exit(2); }
+        let mut nodes: Vec<String> = Vec::new();
+        let mut ws_override: Option<String> = None;
+        let mut j = pos + 2;
+        while j < args.len() {
+            match args[j].as_str() {
+                "--nodes" => { if let Some(v) = args.get(j + 1) { nodes = v.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(); } j += 2; }
+                "--workspace" => { if let Some(v) = args.get(j + 1) { ws_override = Some(v.clone()); } j += 2; }
+                _ => { j += 1; }
+            }
+        }
+        let cfg = load_cfg(); let mut settings = fusion::load_fusion();
+        let ws = ws_override.unwrap_or(cfg.workspace);
+        if nodes.is_empty() { nodes = if settings.selected_nodes.is_empty() { fusion::suggest_nodes(&settings, &prompt) } else { settings.selected_nodes.clone() }; }
+        let run = fusion::execute_dispatch(&settings, &prompt, &nodes, &ws);
+        fusion::apply_run(&mut settings, &run);
+        if args.iter().any(|a| a == "--json") { println!("{}", serde_json::to_string_pretty(&run).unwrap_or_default()); }
+        else { println!("{}", fusion::format_run_plain(&run)); }
+        return;
+    }
     if args.iter().any(|a| a == "--doctor") {
         let cfg = load_cfg();
         println!("deepseek-harness-native {}", VERSION);
@@ -1096,6 +1635,9 @@ fn main() {
         println!("配置: {}", cfg_path().display());
         println!("API Key: {}", if cfg.api_key.is_empty() { "未配置" } else { "已配置" });
         println!("工作区: {} · 模型: {} · 模型显示: {}", cfg.workspace, cfg.model, model_display(&cfg.model));
+        println!("Fusion: {}", fusion::FUSION_VERSION);
+        let fs = fusion::load_fusion();
+        for n in &fs.nodes { let (ok, p) = fusion::node_cli_status(n); println!("  - {}: {} ({})", n.title, if ok { "可用" } else { "未安装" }, p); }
         return;
     }
     gtk::init().expect("无法初始化 GTK3");
@@ -1105,6 +1647,7 @@ fn main() {
     let tasks: Vec<Task> = load_json(&tasks_path());
     let memories: Vec<MemItem> = load_json(&memory_path());
     let skills: Vec<SkillItem> = load_json(&skills_path());
+    let fusion_settings = fusion::load_fusion();
 
     let win = Window::new(gtk::WindowType::Toplevel);
     win.set_title("DeepSeek Harness");
@@ -1139,7 +1682,7 @@ fn main() {
 
     let panel_list = GBox::new(Orientation::Vertical, 2); panel_list.set_margin_start(8); panel_list.set_margin_end(8);
     let mut panel_btns_vec: Vec<(String, Button)> = Vec::new();
-    for (id, name, ic) in [("plugins", "插件", "◈"), ("schedule", "自动化任务", "◷"), ("context", "上下文洞察", "▤"), ("skills", "技能中枢", "✦"), ("memory", "记忆系统", "◎")] {
+    for (id, name, ic) in [("plugins", "插件", "◈"), ("fusion", "多模型协作", "⚡"), ("schedule", "自动化任务", "◷"), ("context", "上下文洞察", "▤"), ("skills", "技能中枢", "✦"), ("memory", "记忆系统", "◎")] {
         let b = row_button(ic, name, "panelrow"); b.set_halign(Align::Fill);
         b.set_size_request(-1, 36);
         panel_list.pack_start(&b, false, false, 0); panel_btns_vec.push((id.to_string(), b));
@@ -1237,6 +1780,7 @@ fn main() {
         sc.add(&b); (sc, b)
     };
     let (pl_scroll, plugins_box) = make_panel_scroll(); panel_stack.add_named(&pl_scroll, "plugins");
+    let (fu_scroll, fusion_box) = make_panel_scroll(); panel_stack.add_named(&fu_scroll, "fusion");
     let (sc_scroll, schedule_box) = make_panel_scroll(); panel_stack.add_named(&sc_scroll, "schedule");
     let (co_scroll, panel_context_box) = make_panel_scroll(); panel_stack.add_named(&co_scroll, "context");
     let (sk_scroll, skills_box) = make_panel_scroll(); panel_stack.add_named(&sk_scroll, "skills");
@@ -1254,6 +1798,8 @@ fn main() {
         tab_btns: tab_btns_vec, input: input.clone(), input_hint: input_hint.clone(), model_btn: model_btn.clone(), perm_btn: perm_btn.clone(), footer_lbl: footer_lbl.clone(),
         trace_view: trace_view.clone(), context_box: context_box.clone(), team_box: team_box.clone(),
         plugins_box, schedule_box, skills_box, memory_box, settings_box,
+        fusion_box, fusion: RefCell::new(fusion_settings), fusion_busy: RefCell::new(false),
+        fusion_pending: Arc::new(Mutex::new(None)), fusion_draft: RefCell::new(String::new()),
         state_text, busy: RefCell::new(false), pending,
     });
     let ap = Rc::as_ptr(&app) as usize;
@@ -1279,7 +1825,7 @@ fn main() {
           let app = unsafe { &*(ap2 as *const App) };
           let pop = Popover::new(None::<&gtk::Widget>); pop.set_relative_to(Some(&btn2)); pop.style_context().add_class("pop");
           let vb = GBox::new(Orientation::Vertical, 2);
-          for (label, action) in [("设置", "settings"), ("插件市场", "plugins"), ("记忆系统", "memory"), ("上下文洞察", "context"), ("清空当前对话", "clear"), ("关于", "about")] {
+          for (label, action) in [("设置", "settings"), ("多模型协作", "fusion"), ("插件市场", "plugins"), ("记忆系统", "memory"), ("上下文洞察", "context"), ("清空当前对话", "clear"), ("关于", "about")] {
               let b = Button::with_label(label); let pop2 = pop.clone(); let ap3 = ap2;
               b.connect_clicked(move |_| { let app = unsafe { &*(ap3 as *const App) }; pop2.popdown(); match action { "clear" => app.clear_current(), "about" => app.show_panel("settings"), n => app.show_panel(n) } });
               vb.pack_start(&b, false, false, 0);

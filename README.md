@@ -1,13 +1,18 @@
-# DeepSeek Harness Desktop · Linux 原生版 v4.0.0
+# DeepSeek Harness Desktop · Linux 原生版 v6.0.0
 
 纯 **Rust + GTK3** 原生桌面客户端（`deepseek-harness-native`）。不是 Electron/Tauri 壳，不使用 WebView/WebKit，不嵌入网页，不含 Python，不调用浏览器。
 
-v4.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 与 `packages/client`（`ui-sidebar`、`ui-brand-official`、`ui-chat`、`ui-conversation`、`ui-schedule`、`ui-skill`、`ui-plugin-market`、`ui-theme`）重做界面：官方浅色主题、官方品牌字标（鲸鱼 + deepseek HARNESS 字标取自 `BrandWordmark.tsx` 的 SVG 路径）、官方侧栏面板、标签页、输入框与模型显示名、官方错误码呈现。
+v6.0.0 在 v5.0.0 基础上并入 **`AustinPerfect/Fusion`（Mars 0.8.3）** 的多模型协作工作台能力：原生 GTK3 界面管理本机 CLI 节点、共享上下文、并行派发、任务计划、活动日志、模型调度，并把协作结果写回当前会话。仍为纯 Rust + GTK3，不启动 Node.js 服务、不引入 WebView。
+
+v5.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 与 `packages/client`（`ui-sidebar`、`ui-brand-official`、`ui-chat`、`ui-conversation`、`ui-schedule`、`ui-skill`、`ui-plugin-market`、`ui-theme`）重做界面：官方浅色主题、官方品牌字标（鲸鱼 + deepseek HARNESS 字标取自 `BrandWordmark.tsx` 的 SVG 路径）、官方侧栏面板、标签页、输入框与模型显示名、官方错误码呈现。
 
 ## 调研到的 GitHub 仓库与取舍
 
 | 仓库 | 结论 | 在本软件中的处理 |
 |---|---|---|
+| `AustinPerfect/Fusion`（Mars 0.8.3） | Node.js `fusion-hub` + SvelteKit 前端 + macOS Swift 壳的多模型协作工作台（GPL-3.0） | **按源码语义纯 Rust 原生并入本软件**：参考 `fusion-hub/src/{state,workers,model-options,server}.mjs` 的节点定义、`buildWorkerCommand`、共享上下文注入、并行派发、任务计划、活动日志与智能调度，重做为 GTK3「多模型协作」面板与 CLI；不引入 Node.js 服务或 WebView |
+| `web-casa/DeepSeek-Harness-Desktop` | Tauri 2 壳 + Svelte 包装官方 Harness Web UI | **不采用壳**；按其源码接入 cordis.run 插件市场 API（搜索/详情/安装）、`dsh plugin --profile web add`、离线 `.tgz` 侧载、diagnostics 诊断导出与 `.dshpreset` 预设导出 |
+| `cordis.run` | DeepSeek Harness 社区插件市场（API v1） | **直连其 API**：`GET /api/v1/plugins?q=&platform=web&limit=50`，展示插件名称/描述/★/分类/包名/版本，详情窗与安装命令 |
 | `deepseek-ai/deepseek-harness`（官方 org） | 官方桌面端与 dsh CLI 的真实源码，MIT | **直接依据**：`apps/desktop` 为 Electron 外壳（`@deepseek-ai/dsh-desktop` 0.3.0-rc.4），本软件只取外观/布局/文案/配色/错误码，用纯 Rust + GTK3 重写；`dsh-agent` 模式直接调用官方 `dsh --profile headless` |
 | `dsh-tauri/deepseek-harness-desktop` | Rust + Tauri，但界面仍是 Tauri/Chromium WebView 运行时 | **不采用壳**；仅参考其插件管理、档案/模型配置、主题、通知等桌面功能规划 |
 | `dataelement/dsh-desktop` | Electron 壳（MIT），功能丰富 | **不采用壳**；参考其模型提供方、工作台/Office 模板、手机连接、安全模式等产品思路；「关于」页注明来源 |
@@ -22,13 +27,33 @@ v4.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 
 | `BotHarness/DeepSeekBot` | Bot 团队框架 | 不并入桌面端 |
 | `Vizards/deepseek-v4-for-copilot` | VS Code 插件 | 不并入桌面端 |
 
+## v6.0.0 新增：Fusion 多模型协作
+
+- **四个协作节点（对齐上游 `WORKER_DEFINITIONS`）**：Codex 桌面主控（`codex-orchestrator` / `gpt-6.2-sol high`）、Antigravity（`agy` / `gemini-4-neon-high`）、DeepSeek V4.1 Flash（豆包 CLI / `person-deepseek-v4-1-flash-261017`）、Codex 执行节点（`codex-worker`）。
+- **本机 CLI 检测与覆盖**：自动检测 `codex` / `agy` / `doubao` 是否可用并显示真实路径；支持 `FUSION_CODEX_BIN`、`FUSION_AGY_BIN`、`FUSION_DOUBAO_BIN` 环境变量；面板内可逐节点修改命令、模型、推理档位并启停。
+- **共享上下文**：`~/.config/deepseek-harness-native/fusion.json` 持久化共享笔记（`key/title/value/author/updated_at`），每次派发自动注入所有节点的提示词。
+- **并行派发与结果回写**：选择多个节点后并行执行（`codex exec --json --skip-git-repo-check -m …`、`agy -p … --output-format stream-json --mode auto`、`doubao -C … --model … --output-format stream-json --permission-mode always_allow`），解析 stream-json 正文、执行命令与变更文件，结果可自动写入当前会话，按节点署名展示。
+- **任务计划 / 活动日志**：每次派发生成按节点的计划项（执行中 / 已完成 / 失败 / 超时），记录最近协作、输出摘要、命令与事件流，最多保留 30 次协作与 120 条事件。
+- **智能检测与策略**：支持开关智能检测与五种调度策略（极致节省 / 额度优先 / 智能均衡 / 性能优先 / 原生优先）；对翻译、改写、简短解释等轻量任务建议仅派发给 DeepSeek 节点（「智能检测建议」按钮）。
+- **CLI**：
+  - `--fusion-status`：查看节点可用性、共享上下文、计划与最近协作；
+  - `--fusion-dispatch <任务> [--nodes antigravity,deepseek-v4-1-flash,codex-worker] [--workspace 目录] [--json]`：无界面执行一轮协作并写入 `fusion.json`；
+  - `--doctor` 同步输出 Fusion 节点检测结果。
+- **已知未并入的 Fusion 子能力**：Linux 原生端不提供上游的画布、内置浏览器、macOS DMG 壳、Codex 原生会话历史导入、真实额度查询（`account/rateLimits/read` / `agy usage --json`）与 `fusion_*` MCP 工具服务；已并入的是多模型协作主链路。
+
+## v5.0.0 新增（对照 web-casa 与 cordis.run 源码）
+- **Cordis 插件市场**：原生 GTK 面板直接请求 `https://cordis.run/api/v1/plugins`（平台 web / 桌面通用），支持搜索、刷新、查看插件详情与原始 JSON、复制安装命令，以及执行 `dsh plugin --profile web add <包名>`（找不到 dsh 时给出明确提示）。
+- **离线插件侧载**：选择 `.tgz` / `.tar.gz` / `.dshpreset` 通过 `dsh plugin --profile web add <路径>` 安装。
+- **诊断与预设**：导出 `~/.config/deepseek-harness-native/diagnostics-<时间>.json`（版本/模型/工作区/已记录插件/会话统计，不含 API Key）；导出 `.dshpreset` 配置预设（不含 API Key）。
+- 已安装插件记录于 `~/.config/deepseek-harness-native/plugins.json`。
+
 ## 界面结构（与官方浅色桌面端一致）
 
 - **无装饰标题栏**：应用图标、`应用` / `编辑` 菜单（Popover）、拖拽移动、最小化 / 最大化 / 关闭。
 - **左侧 264px 浅灰侧栏**（`rgb(249,250,251)`）：
   - 官方 `brand.png` 字标（由官方 `assets/brand.svg` 生成，182×24）。
   - 白色圆角 `⊕ 新会话` 按钮。
-  - 五个面板：**插件** ◈ / **自动化任务** ◷ / **上下文洞察** ▤ / **技能中枢** ✦ / **记忆系统** ◎，以及 `⊞ 更多` 菜单。
+  - 六个面板：**插件** ◈ / **多模型协作** ⚡ / **自动化任务** ◷ / **上下文洞察** ▤ / **技能中枢** ✦ / **记忆系统** ◎，以及 `⊞ 更多` 菜单。
   - **工作区**：搜索（可展开会话过滤框）、过滤（跳到上下文洞察）、添加工作区（目录选择）；当前工作区置顶，树形工作区按钮 + 会话行（选中灰底、会话标题、`刚刚` / `N天`），其他工作区与未分组排在后面。
   - 底部账号行：`$USER` 圆形首字母头像，点击进入设置。
 - **主区对话页**：会话标题 + `标准模式 ⌄`（标准 / 规划 / 专家）、标签页 **对话 / 轨迹 / 上下文 / 编队 / ⋯**。
@@ -63,6 +88,7 @@ v4.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 
 - 会话：`~/.local/share/deepseek-harness-native/sessions.json`
 - 自动化任务：`~/.config/deepseek-harness-native/tasks.json`
 - 记忆：`~/.config/deepseek-harness-native/memory.json`
+- Fusion 多模型协作：`~/.config/deepseek-harness-native/fusion.json`（节点配置、共享上下文、任务计划、最近协作、活动日志）
 - 技能：`~/.config/deepseek-harness-native/skills.json`
 - 安装后的资源：`/usr/share/deepseek-harness-native/`（程序也兼容从源码目录 `assets/` 加载）
 
@@ -73,10 +99,18 @@ v4.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 
 cargo build --release --offline
 ./target/release/deepseek-harness-native --version
 ./target/release/deepseek-harness-native --doctor
-bash build_deb.sh            # 生成 dist/deepseek-harness-native_4.0.0_amd64.deb
+bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.0.0_amd64.deb
 ```
 
-命令行：`--version`、`--doctor`（dsh/node/配置/工作区/模型自检）、`--help`。
+命令行：`--version`、`--doctor`（dsh/node/配置/工作区/模型与 Fusion 节点自检）、`--fusion-status`、`--fusion-dispatch <任务> [--nodes …] [--workspace …] [--json]`、`--help`。
+
+## 验证记录（2026-12-22，Xvfb 1440×920 + 本地 CLI mock）
+
+- `cargo build --release --offline` 编译通过（v6.0.0）。
+- Fusion CLI：`--fusion-status` 正确识别 4 个节点；`--fusion-dispatch` 并行执行 Antigravity、DeepSeek（豆包 CLI）、Codex 执行节点，3 个节点均返回 stream-json 结果；mock 参数日志确认共享上下文已注入每个节点提示词，且 `--model` / `--effort` / `-C` / `--add-dir` 参数与上游 `buildWorkerCommand` 一致。
+- Fusion GUI：侧栏「多模型协作」进入面板，节点卡片显示在线状态与真实路径，输入任务点击「并行派发」后任务计划、最近协作、活动日志刷新，并自动写入当前会话（会话标题「Fusion · …」、助手消息署名各节点输出，含命令/文件）。
+- 缺失节点测试：`FUSION_AGY_BIN=/definitely/missing/agy --fusion-dispatch … --nodes antigravity` 返回 `status=error`，错误明确标注无法启动的路径，不崩溃。
+- 旧功能回归：DeepSeek API mock 对话、插件/自动化任务/上下文/技能/记忆等面板保持可用。
 
 ## 验证记录（2026-12-21，Xvfb 1400×900 + 本地 OpenAI 兼容 mock）
 
@@ -91,6 +125,6 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_4.0.0_amd64.d
 ## 已知限制
 
 - 自动化任务的定时（每天/每小时）仅作为计划记录与手动触发，后台守护调度尚未实现。
-- 「子智能体编队」需官方 dsh 多智能体插件；原生端仅提供说明与 dsh-agent 代理入口。
+- 官方 dsh 子智能体编队需安装 dsh 多智能体插件；本软件已原生提供 Fusion 多模型协作（本机 Codex/Antigravity/豆包 CLI）。
 - 图片附件、工具调用轨迹可视化未实现；助手工具调用通过 dsh-agent 模式由官方 dsh 输出文本回显。
 - 本软件不内置任何第三方私有 API 逆向实现；API Key 由用户自行配置。
