@@ -20,3 +20,5 @@
 Thumbs.db
 *.swp
 *~
+/ios/Macang.xcodeproj/xcuserdata/
+/ios/Macang.xcodeproj/project.xcworkspace/xcuserdata/
