@@ -1,0 +1,32 @@
+[package]
+name = "bilisync-native"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Bili Sync Linux 原生版（纯 Rust + GTK3）：Bilibili 视频同步到移动云盘 139 / 本地媒体库"
+
+[dependencies]
+gtk = "0.18"
+glib = "0.18"
+gdk-pixbuf = "0.18"
+gdk = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+aes = "0.8"
+cbc = { version = "0.1", features = ["alloc"] }
+md-5 = "0.10"
+sha2 = "0.10"
+sha1 = "0.10"
+hex = "0.4"
+chrono = { version = "0.4", features = ["clock", "serde"] }
+regex = "1"
+percent-encoding = "2"
+rand = "0.8"
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = "thin"
+codegen-units = 1

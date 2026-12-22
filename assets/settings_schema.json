@@ -1,0 +1,1244 @@
+[
+  {
+    "id": "naming",
+    "name": "文件命名",
+    "ico": "edit",
+    "fields": [
+      {
+        "key": "video_name",
+        "label": "视频文件夹模板",
+        "type": "text",
+        "def": "{{upper_name}}"
+      },
+      {
+        "key": "page_name",
+        "label": "单P文件名模板",
+        "type": "text",
+        "def": "{{pubtime}}-{{bvid}}"
+      },
+      {
+        "key": "multi_page_name",
+        "label": "多P文件名模板",
+        "type": "text",
+        "def": "P{{pid_pad}}.{{ptitle}}"
+      },
+      {
+        "key": "bangumi_name",
+        "label": "番剧文件名模板",
+        "type": "text",
+        "def": "{{title}} S{{season_pad}}E{{pid_pad}} - {{ptitle}}"
+      },
+      {
+        "key": "bangumi_folder_name",
+        "label": "番剧文件夹模板",
+        "type": "text",
+        "def": "{{title}}"
+      },
+      {
+        "key": "collection_unified_name",
+        "label": "合集统一命名",
+        "type": "text",
+        "def": "S01E{{episode_pad}}{{#if is_multi_page}}P{{pid_pad}}{{/if}} - {{title}}"
+      },
+      {
+        "key": "collection_folder_mode",
+        "label": "合集文件夹模式",
+        "type": "select:separate,unified,up_seasonal",
+        "def": "unified"
+      },
+      {
+        "key": "folder_structure",
+        "label": "文件夹结构",
+        "type": "text",
+        "def": "Season {{season_pad}}"
+      },
+      {
+        "key": "time_format",
+        "label": "时间格式",
+        "type": "text",
+        "def": "%Y%m%d%H%M%S"
+      },
+      {
+        "key": "download_staging_dir",
+        "label": "下载暂存目录",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "multi_page_use_season_structure",
+        "label": "多P使用分季结构",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "auto_reorganize_pages",
+        "label": "自动重组分页",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "filename_strict_cleaning",
+        "label": "文件名严格清理",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "collection_use_season_structure",
+        "label": "合集使用分季结构",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "bangumi_use_season_structure",
+        "label": "番剧使用分季结构",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "nfo_include_genre",
+        "label": "NFO包含类型",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "nfo_time_type",
+        "label": "NFO时间类型",
+        "type": "select:favtime,pubtime",
+        "def": "favtime"
+      },
+      {
+        "key": "nfo_include_bilibili_info",
+        "label": "NFO包含B站信息",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "nfo_include_actor_info",
+        "label": "NFO包含演员(UP主)信息",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "nfo_enabled",
+        "label": "生成NFO文件",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "nfo_default_country",
+        "label": "NFO默认国家",
+        "type": "text",
+        "def": "中国"
+      },
+      {
+        "key": "nfo_default_studio",
+        "label": "NFO默认制作方",
+        "type": "text",
+        "def": "哔哩哔哩"
+      },
+      {
+        "key": "nfo_default_tvshow_status",
+        "label": "NFO剧集默认状态",
+        "type": "text",
+        "def": "Continuing"
+      },
+      {
+        "key": "nfo_default_mpaa",
+        "label": "NFO默认分级(留空不写)",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "nfo_empty_upper_strategy",
+        "label": "空UP主策略",
+        "type": "select:skip,placeholder,default",
+        "def": "skip"
+      },
+      {
+        "key": "nfo_empty_upper_placeholder",
+        "label": "空UP主占位名",
+        "type": "text",
+        "def": "官方内容"
+      },
+      {
+        "key": "nfo_empty_upper_default_name",
+        "label": "空UP主默认名",
+        "type": "text",
+        "def": "哔哩哔哩"
+      }
+    ]
+  },
+  {
+    "id": "quality",
+    "name": "视频质量",
+    "ico": "🎬",
+    "fields": [
+      {
+        "key": "video_max_quality",
+        "label": "视频最高质量",
+        "type": "select:8k,4k,1080p,720p,480p,360p",
+        "def": "8k"
+      },
+      {
+        "key": "video_min_quality",
+        "label": "视频最低质量",
+        "type": "select:360p,480p,720p,1080p,4k",
+        "def": "360p"
+      },
+      {
+        "key": "audio_max_quality",
+        "label": "音频最高质量",
+        "type": "select:hires,320k,192k,128k,64k",
+        "def": "hires"
+      },
+      {
+        "key": "audio_min_quality",
+        "label": "音频最低质量",
+        "type": "select:64k,128k",
+        "def": "64k"
+      },
+      {
+        "key": "codec_priority",
+        "label": "编解码器优先级",
+        "type": "select:avc_hev_av1,av1_hev_avc,hev_avc_av1,avc_only",
+        "def": "avc_hev_av1"
+      },
+      {
+        "key": "no_dolby_video",
+        "label": "禁用杜比视界",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "no_dolby_audio",
+        "label": "禁用杜比音频",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "no_hdr",
+        "label": "禁用HDR",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "no_hires",
+        "label": "禁用Hi-Res",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "prefer_douyin_original",
+        "label": "抖音优先原画",
+        "type": "bool",
+        "def": ""
+      }
+    ]
+  },
+  {
+    "id": "download",
+    "name": "下载设置",
+    "ico": "download",
+    "fields": [
+      {
+        "key": "ytdlp_format",
+        "label": "yt-dlp格式（留空自动生成）",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "ytdlp_args",
+        "label": "额外参数",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "timeout",
+        "label": "单源超时(秒)",
+        "type": "number",
+        "def": "1800"
+      },
+      {
+        "key": "concurrent_sources",
+        "label": "同时处理源数",
+        "type": "number",
+        "def": "1"
+      },
+      {
+        "key": "parallel_download_threads",
+        "label": "下载线程数",
+        "type": "number",
+        "def": "4"
+      },
+      {
+        "key": "parallel_download_googlevideo_max_connections",
+        "label": "GoogleVideo连接数",
+        "type": "number",
+        "def": "16"
+      },
+      {
+        "key": "parallel_download_enabled",
+        "label": "启用并行下载",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "parallel_download_use_aria2",
+        "label": "使用Aria2",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "concurrent_video",
+        "label": "同时处理视频数",
+        "type": "number",
+        "def": "3"
+      },
+      {
+        "key": "concurrent_page",
+        "label": "每视频并发分页",
+        "type": "number",
+        "def": "2"
+      },
+      {
+        "key": "rate_limit",
+        "label": "速率限制（每时长次数）",
+        "type": "text",
+        "def": "4"
+      },
+      {
+        "key": "rate_duration",
+        "label": "限速时长(ms)",
+        "type": "text",
+        "def": "250"
+      },
+      {
+        "key": "submission_scan_batch_size",
+        "label": "每轮扫描数量(建议2)",
+        "type": "number",
+        "def": "2"
+      },
+      {
+        "key": "submission_adaptive_scan",
+        "label": "B站源自适应扫描频率",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "submission_adaptive_max_hours",
+        "label": "自适应最大间隔(小时)",
+        "type": "number",
+        "def": "24"
+      },
+      {
+        "key": "paused_scan_platforms",
+        "label": "暂停扫描平台(逗号分隔:B站,YouTube,抖音,TikTok)",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "skip_bangumi_preview",
+        "label": "跳过番剧预告",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "upload_concurrent_parts",
+        "label": "139上传分片并发数(默认4,1=串行)",
+        "type": "number",
+        "def": "4"
+      },
+      {
+        "key": "upload_concurrent_files",
+        "label": "139上传文件并发数(默认2)",
+        "type": "number",
+        "def": "2"
+      }
+    ]
+  },
+  {
+    "id": "danmaku",
+    "name": "弹幕设置",
+    "ico": "message",
+    "fields": [
+      {
+        "key": "danmaku_duration",
+        "label": "弹幕持续时间(秒)",
+        "type": "number",
+        "def": "15"
+      },
+      {
+        "key": "danmaku_font",
+        "label": "字体",
+        "type": "text",
+        "def": "黑体"
+      },
+      {
+        "key": "danmaku_font_size",
+        "label": "字体大小",
+        "type": "number",
+        "def": "25"
+      },
+      {
+        "key": "danmaku_width_ratio",
+        "label": "宽度比例",
+        "type": "number",
+        "def": "1.2"
+      },
+      {
+        "key": "danmaku_horizontal_gap",
+        "label": "水平间距",
+        "type": "number",
+        "def": "20"
+      },
+      {
+        "key": "danmaku_lane_size",
+        "label": "轨道高度",
+        "type": "number",
+        "def": "32"
+      },
+      {
+        "key": "danmaku_float_percentage",
+        "label": "滚动弹幕比例",
+        "type": "number",
+        "def": "0.5"
+      },
+      {
+        "key": "danmaku_bottom_percentage",
+        "label": "底部弹幕比例",
+        "type": "number",
+        "def": "0.3"
+      },
+      {
+        "key": "danmaku_opacity",
+        "label": "透明度(0-255)",
+        "type": "number",
+        "def": "76"
+      },
+      {
+        "key": "danmaku_outline",
+        "label": "描边",
+        "type": "number",
+        "def": "0.8"
+      },
+      {
+        "key": "danmaku_time_offset",
+        "label": "时间偏移",
+        "type": "number",
+        "def": "0"
+      },
+      {
+        "key": "danmaku_bold",
+        "label": "粗体",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "danmaku_update_enabled",
+        "label": "启用弹幕更新",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "danmaku_update_fresh_days",
+        "label": "新视频更新天数",
+        "type": "number",
+        "def": "3"
+      },
+      {
+        "key": "danmaku_update_fresh_interval_hours",
+        "label": "新视频更新间隔(时)",
+        "type": "number",
+        "def": "6"
+      },
+      {
+        "key": "danmaku_update_mature_days",
+        "label": "成熟视频天数",
+        "type": "number",
+        "def": "30"
+      },
+      {
+        "key": "danmaku_update_mature_interval_days",
+        "label": "成熟视频更新间隔(天)",
+        "type": "number",
+        "def": "3"
+      },
+      {
+        "key": "danmaku_update_cold_days",
+        "label": "冷门视频天数",
+        "type": "number",
+        "def": "180"
+      },
+      {
+        "key": "danmaku_update_cold_interval_days",
+        "label": "冷门视频更新间隔(天)",
+        "type": "number",
+        "def": "30"
+      }
+    ]
+  },
+  {
+    "id": "credential",
+    "name": "B站凭证",
+    "ico": "key",
+    "fields": [
+      {
+        "key": "sessdata",
+        "label": "SESSDATA",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "bili_jct",
+        "label": "bili_jct",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "buvid3",
+        "label": "buvid3",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "dedeuserid",
+        "label": "DedeUserID",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "ac_time_value",
+        "label": "ac_time_value",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "buvid4",
+        "label": "buvid4",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "dedeuserid_ck_md5",
+        "label": "DedeUserID__ckMd5",
+        "type": "password",
+        "def": ""
+      }
+    ]
+  },
+  {
+    "id": "youtube_login",
+    "name": "YouTube 登录状态",
+    "ico": "play",
+    "fields": [
+      {
+        "key": "youtube_cookies",
+        "label": "YouTube cookies.txt(Netscape)",
+        "type": "textarea",
+        "def": ""
+      }
+    ]
+  },
+  {
+    "id": "network_proxy",
+    "name": "网络代理",
+    "ico": "globe",
+    "fields": [
+      {
+        "key": "network_proxy",
+        "label": "网络代理地址（已停用，直连）",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "youtube_proxy",
+        "label": "YouTube 专用代理（已停用）",
+        "type": "text",
+        "def": ""
+      }
+    ]
+  },
+  {
+    "id": "douyin_login",
+    "name": "抖音登录状态",
+    "ico": "music",
+    "fields": [
+      {
+        "key": "douyin_cookie",
+        "label": "抖音 Cookie",
+        "type": "password",
+        "def": ""
+      }
+    ]
+  },
+  {
+    "id": "tiktok_login",
+    "name": "TikTok 登录状态",
+    "ico": "music",
+    "fields": [
+      {
+        "key": "tiktok_cookie",
+        "label": "TikTok Cookie",
+        "type": "password",
+        "def": ""
+      }
+    ]
+  },
+  {
+    "id": "risk",
+    "name": "风控配置",
+    "ico": "shield",
+    "fields": [
+      {
+        "key": "large_submission_threshold",
+        "label": "大量视频UP主阈值",
+        "type": "number",
+        "def": "100"
+      },
+      {
+        "key": "base_request_delay",
+        "label": "基础请求间隔(ms)",
+        "type": "number",
+        "def": "200"
+      },
+      {
+        "key": "source_delay",
+        "label": "源之间延迟(秒)",
+        "type": "number",
+        "def": "2"
+      },
+      {
+        "key": "submission_source_delay",
+        "label": "投稿源延迟(秒)",
+        "type": "number",
+        "def": "5"
+      },
+      {
+        "key": "dynamic_api_delay_multiplier",
+        "label": "动态API延迟倍数",
+        "type": "number",
+        "def": "1.5"
+      },
+      {
+        "key": "batch_size",
+        "label": "批量大小",
+        "type": "number",
+        "def": "5"
+      },
+      {
+        "key": "batch_delay_seconds",
+        "label": "批量间隔(秒)",
+        "type": "number",
+        "def": "2"
+      },
+      {
+        "key": "max_delay_multiplier",
+        "label": "最大延迟倍数",
+        "type": "number",
+        "def": "4"
+      },
+      {
+        "key": "auto_backoff_base_seconds",
+        "label": "退避基数(秒)",
+        "type": "number",
+        "def": "10"
+      },
+      {
+        "key": "auto_backoff_max_multiplier",
+        "label": "退避最大倍数",
+        "type": "number",
+        "def": "5"
+      },
+      {
+        "key": "large_source_download_threshold",
+        "label": "大源下载阈值",
+        "type": "number",
+        "def": "1000"
+      },
+      {
+        "key": "large_source_max_videos_per_round",
+        "label": "大源每轮最大视频",
+        "type": "number",
+        "def": "0"
+      },
+      {
+        "key": "large_source_max_pages_per_round",
+        "label": "大源每轮最大分页",
+        "type": "number",
+        "def": "2000"
+      },
+      {
+        "key": "large_source_concurrent_video",
+        "label": "大源并发视频",
+        "type": "number",
+        "def": "1"
+      },
+      {
+        "key": "large_source_concurrent_page",
+        "label": "大源并发分页",
+        "type": "number",
+        "def": "1"
+      },
+      {
+        "key": "enable_progressive_delay",
+        "label": "渐进式延迟",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "enable_dynamic_api_delay",
+        "label": "动态API延迟",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "enable_batch_processing",
+        "label": "批量处理",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "enable_auto_backoff",
+        "label": "自动退避",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "enable_large_source_download_limit",
+        "label": "大源下载限制",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "large_submission_delay_multiplier",
+        "label": "大量投稿延迟倍数",
+        "type": "number",
+        "def": "2"
+      },
+      {
+        "key": "large_source_download_page_threshold",
+        "label": "大源下载分页阈值",
+        "type": "number",
+        "def": "1000"
+      },
+      {
+        "key": "large_source_playurl_limit",
+        "label": "大源playurl限制",
+        "type": "number",
+        "def": "1"
+      },
+      {
+        "key": "large_source_playurl_duration_ms",
+        "label": "大源playurl时长(ms)",
+        "type": "number",
+        "def": "1000"
+      },
+      {
+        "key": "enable_incremental_fetch",
+        "label": "启用增量获取",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "incremental_fallback_to_full",
+        "label": "增量回退全量",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "audio_only_use_low_qn_for_playurl",
+        "label": "仅音频用低质量playurl",
+        "type": "bool",
+        "def": "true"
+      }
+    ]
+  },
+  {
+    "id": "captcha",
+    "name": "验证码风控",
+    "ico": "lock",
+    "fields": [
+      {
+        "key": "risk_control_enabled",
+        "label": "启用风控验证",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "risk_control_timeout",
+        "label": "验证超时(秒)",
+        "type": "number",
+        "def": "300"
+      },
+      {
+        "key": "auto_solve_api_key",
+        "label": "验证码服务API Key",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "auto_solve_max_retries",
+        "label": "最大重试",
+        "type": "number",
+        "def": "3"
+      },
+      {
+        "key": "auto_solve_timeout",
+        "label": "打码超时(秒)",
+        "type": "number",
+        "def": "300"
+      }
+    ]
+  },
+  {
+    "id": "aria2",
+    "name": "Aria2监控",
+    "ico": "package",
+    "fields": [
+      {
+        "key": "enable_aria2_health_check",
+        "label": "启用健康检查",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "aria2_health_check_interval",
+        "label": "检查间隔(秒)",
+        "type": "number",
+        "def": "300"
+      },
+      {
+        "key": "enable_aria2_auto_restart",
+        "label": "启用自动重启",
+        "type": "bool",
+        "def": ""
+      }
+    ]
+  },
+  {
+    "id": "interface",
+    "name": "界面设置",
+    "ico": "palette",
+    "fields": [
+      {
+        "key": "theme",
+        "label": "主题",
+        "type": "select:auto,light,dark",
+        "def": ""
+      },
+      {
+        "key": "language",
+        "label": "界面语言",
+        "type": "select:zh-CN,en",
+        "def": "zh-CN"
+      }
+    ]
+  },
+  {
+    "id": "notification",
+    "name": "推送通知",
+    "ico": "bell",
+    "fields": [
+      {
+        "key": "notify_channel",
+        "label": "渠道",
+        "type": "select:none,serverchan,serverchan3,wecom,webhook",
+        "def": ""
+      },
+      {
+        "key": "serverchan_key",
+        "label": "Server酱 SendKey",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "serverchan3_uid",
+        "label": "Server酱3 UID",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "serverchan3_sendkey",
+        "label": "Server酱3 SendKey",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "wecom_webhook",
+        "label": "企业微信Webhook",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "wecom_mentioned_list",
+        "label": "企业微信@列表",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "wecom_mention_all",
+        "label": "@所有人",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "wecom_msgtype",
+        "label": "企业微信消息类型",
+        "type": "select:markdown,text",
+        "def": "markdown"
+      },
+      {
+        "key": "webhook_url",
+        "label": "Webhook URL",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "webhook_bearer",
+        "label": "Bearer Token",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "webhook_custom_headers",
+        "label": "自定义Headers",
+        "type": "textarea",
+        "def": ""
+      },
+      {
+        "key": "webhook_body",
+        "label": "自定义Body",
+        "type": "textarea",
+        "def": ""
+      },
+      {
+        "key": "notify_min_videos",
+        "label": "最少新增视频",
+        "type": "number",
+        "def": "1"
+      },
+      {
+        "key": "notify_channel_enabled",
+        "label": "扫描完成通知（达到阈值才推）",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "webhook_synology_chat_template",
+        "label": "群晖Chat模板",
+        "type": "textarea",
+        "def": ""
+      },
+      {
+        "key": "webhook_format",
+        "label": "Webhook 格式",
+        "type": "select:auto,generic,opensend,custom,synology_chat",
+        "def": "auto"
+      },
+      {
+        "key": "notification_timeout",
+        "label": "通知超时(秒)",
+        "type": "number",
+        "def": "10"
+      },
+      {
+        "key": "notification_retry_count",
+        "label": "通知重试次数",
+        "type": "number",
+        "def": "3"
+      }
+    ]
+  },
+  {
+    "id": "ai_rename",
+    "name": "AI重命名",
+    "ico": "sparkle",
+    "fields": [
+      {
+        "key": "ai_rename_enabled",
+        "label": "启用AI重命名",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "ai_provider",
+        "label": "提供商",
+        "type": "select:deepseek_web,deepseek,custom",
+        "def": ""
+      },
+      {
+        "key": "ai_token",
+        "label": "DeepSeek Web Token",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "ai_base_url",
+        "label": "API Base URL",
+        "type": "text",
+        "def": "https://api.deepseek.com/v1"
+      },
+      {
+        "key": "ai_api_key",
+        "label": "API Key",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "ai_model",
+        "label": "模型",
+        "type": "text",
+        "def": "deepseek-v4-flash"
+      },
+      {
+        "key": "ai_timeout",
+        "label": "超时(秒)",
+        "type": "number",
+        "def": "30"
+      },
+      {
+        "key": "ai_video_prompt",
+        "label": "视频命名提示词",
+        "type": "textarea",
+        "def": ""
+      },
+      {
+        "key": "ai_audio_prompt",
+        "label": "音频命名提示词",
+        "type": "textarea",
+        "def": ""
+      },
+      {
+        "key": "ai_rename_parent_dir",
+        "label": "重命名父目录",
+        "type": "bool",
+        "def": ""
+      }
+    ]
+  },
+  {
+    "id": "database",
+    "name": "数据库管理",
+    "ico": "🗄️",
+    "fields": []
+  },
+  {
+    "id": "mobile_cloud",
+    "name": "移动云盘(139)",
+    "ico": "cloud",
+    "fields": [
+      {
+        "key": "mobile139_enabled",
+        "label": "启用云盘同步",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "cloud_upload_relay",
+        "label": "139走CF中转(关=直连上传)",
+        "type": "bool",
+        "def": "true"
+      },
+      {
+        "key": "mobile139_auth",
+        "label": "Authorization（可扫码填入）",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "mobile139_remote_root",
+        "label": "云盘根目录",
+        "type": "text",
+        "def": "BiliSync"
+      },
+      {
+        "key": "mobile139_proxy",
+        "label": "云盘专用代理（已停用，走CF中转）",
+        "type": "text",
+        "def": ""
+      }
+    ]
+  },
+  {
+    "id": "quick_paths",
+    "name": "快捷订阅路径模板",
+    "ico": "collection",
+    "fields": [
+      {
+        "key": "favorite_quick_path",
+        "label": "B站 · 收藏夹",
+        "type": "text",
+        "def": "/Downloads/收藏夹/{{name}}"
+      },
+      {
+        "key": "collection_quick_path",
+        "label": "B站 · 合集",
+        "type": "text",
+        "def": "/Downloads/合集/{{name}}"
+      },
+      {
+        "key": "submission_quick_path",
+        "label": "B站 · UP主投稿",
+        "type": "text",
+        "def": "/Downloads/{{upper_name}}/{{name}}"
+      },
+      {
+        "key": "bangumi_quick_path",
+        "label": "B站 · 番剧",
+        "type": "text",
+        "def": "/Downloads/番剧/{{name}}"
+      },
+      {
+        "key": "pugv_quick_path",
+        "label": "B站 · 课程",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "manga_quick_path",
+        "label": "B站 · 漫画",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "qp_yt_channel",
+        "label": "YouTube · 频道",
+        "type": "text",
+        "def": "/Downloads/YouTube/{{name}}"
+      },
+      {
+        "key": "qp_yt_playlist",
+        "label": "YouTube · 播放列表",
+        "type": "text",
+        "def": "/Downloads/YouTube/{{name}}"
+      },
+      {
+        "key": "qp_yt_subscriptions",
+        "label": "YouTube · 我的订阅",
+        "type": "text",
+        "def": "/Downloads/YouTube/{{name}}"
+      },
+      {
+        "key": "qp_yt_liked",
+        "label": "YouTube · 喜欢的视频",
+        "type": "text",
+        "def": "/Downloads/YouTube/{{name}}"
+      },
+      {
+        "key": "qp_yt_watch_later",
+        "label": "YouTube · 稍后再看",
+        "type": "text",
+        "def": "/Downloads/YouTube/{{name}}"
+      },
+      {
+        "key": "qp_dy_author",
+        "label": "抖音 · 作者主页",
+        "type": "text",
+        "def": "/Downloads/抖音/{{name}}"
+      },
+      {
+        "key": "qp_dy_liked",
+        "label": "抖音 · 我的喜欢",
+        "type": "text",
+        "def": "/Downloads/抖音/{{name}}"
+      },
+      {
+        "key": "qp_dy_collection",
+        "label": "抖音 · 收藏夹",
+        "type": "text",
+        "def": "/Downloads/抖音/{{name}}"
+      },
+      {
+        "key": "qp_dy_watch_later",
+        "label": "抖音 · 稍后再看",
+        "type": "text",
+        "def": "/Downloads/抖音/{{name}}"
+      },
+      {
+        "key": "qp_dy_theater",
+        "label": "抖音 · 剧场",
+        "type": "text",
+        "def": "/Downloads/抖音/{{name}}"
+      },
+      {
+        "key": "qp_dy_series",
+        "label": "抖音 · 短剧",
+        "type": "text",
+        "def": "/Downloads/抖音/{{name}}"
+      },
+      {
+        "key": "qp_dy_mix",
+        "label": "抖音 · 合集",
+        "type": "text",
+        "def": "/Downloads/抖音/{{name}}"
+      },
+      {
+        "key": "qp_tt_favorite",
+        "label": "TikTok · 收藏",
+        "type": "text",
+        "def": "/Downloads/TikTok/{{name}}"
+      },
+      {
+        "key": "qp_tt_collection",
+        "label": "TikTok · 合集",
+        "type": "text",
+        "def": "/Downloads/TikTok/{{name}}"
+      }
+    ]
+  },
+  {
+    "id": "system",
+    "name": "系统设置",
+    "ico": "⚙️",
+    "fields": [
+      {
+        "key": "interval",
+        "label": "扫描间隔(秒)",
+        "type": "number",
+        "def": "1200"
+      },
+      {
+        "key": "admin_password",
+        "label": "登录密码(改后立即生效)",
+        "type": "password",
+        "def": ""
+      },
+      {
+        "key": "bind_address",
+        "label": "服务端口",
+        "type": "text",
+        "def": "0.0.0.0:12345"
+      },
+      {
+        "key": "upper_path",
+        "label": "UP主头像缓存(已停用,原版不上传云盘)",
+        "type": "text",
+        "def": "upper_face"
+      },
+      {
+        "key": "ffmpeg_path",
+        "label": "ffmpeg路径",
+        "type": "text",
+        "def": ""
+      },
+      {
+        "key": "cdn_sorting",
+        "label": "启用CDN排序",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "scan_deleted_videos",
+        "label": "默认扫描已删除",
+        "type": "bool",
+        "def": ""
+      },
+      {
+        "key": "ai_subtitle_language",
+        "label": "AI字幕语言",
+        "type": "text",
+        "def": "zh-CN"
+      }
+    ]
+  }
+]
