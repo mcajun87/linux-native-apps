@@ -1,0 +1,21 @@
+[package]
+name = "youjmusic-native"
+version = "0.2.0"
+edition = "2021"
+license = "MIT"
+description = "柚见音乐（youjmusic）Linux 原生版：QQ 音乐 / 网易云音乐双源搜索、下载、QMC2 解密、本地音乐库、歌单与纯 Rust 播放器"
+
+[dependencies]
+gtk = "0.18"
+glib = "0.18"
+gdk-pixbuf = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+rusqlite = { version = "0.40", features = ["bundled"] }
+aes = "0.8"
+md-5 = "0.10"
+sha2 = "0.10"
+rand = "0.8"
+rodio = "0.19"
