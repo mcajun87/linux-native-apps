@@ -415,12 +415,49 @@ fn run_process(bin: &str, args: &[String], workspace: &str, timeout_secs: u64) -
 }
 
 pub fn context_prompt(settings: &FusionSettings, prompt: &str) -> String {
-    if settings.shared_context.is_empty() { return prompt.to_string(); }
+    context_prompt_with_routing(settings, prompt, None)
+}
+
+pub fn context_prompt_with_routing(settings: &FusionSettings, prompt: &str, routing: Option<&crate::usage::QuotaRouting>) -> String {
+    let mut prefix = String::new();
+    if let Some(r) = routing {
+        if !r.advice.is_empty() || r.prefer.is_some() {
+            prefix.push_str(&format!("【Fusion 额度路由建议（仅定性信号，不含余额/账号信息）】\nGPT={} · Gemini={} · 建议={}{}\n\n",
+                r.gpt, r.gemini, r.prefer.as_deref().unwrap_or("不切换"),
+                if r.advice.is_empty() { String::new() } else { format!(" · {}", r.advice) }));
+        }
+    }
+    if settings.shared_context.is_empty() { return format!("{}{}", prefix, prompt.trim()); }
     let notes = settings.shared_context.iter().map(|n| {
         let title = if n.title.trim().is_empty() { &n.key } else { &n.title };
         format!("- {}（{}）: {}", title, if n.author.trim().is_empty() { "system" } else { &n.author }, n.value.trim())
     }).collect::<Vec<_>>().join("\n");
-    format!("【Fusion 共享上下文】\n{}\n\n【本轮任务】\n{}", notes, prompt.trim())
+    format!("{}【Fusion 共享上下文】\n{}\n\n【本轮任务】\n{}", prefix, notes, prompt.trim())
+}
+
+/// 在智能建议基础上应用真实额度路由：优先模型有可用节点时置顶并收敛到该节点；未确认余量不改变选择。
+pub fn suggest_nodes_with_routing(settings: &FusionSettings, prompt: &str, routing: Option<&crate::usage::QuotaRouting>) -> (Vec<String>, String) {
+    let base = suggest_nodes(settings, prompt);
+    let Some(r) = routing else { return (base, String::new()) };
+    let backend_hint = match r.prefer.as_deref() {
+        Some("antigravity") => Some("antigravity"),
+        Some("codex-worker") => None,
+        _ => None,
+    };
+    if r.prefer.is_none() { return (base, r.advice.clone()); }
+    let target = settings.nodes.iter().filter(|n| n.enabled && n.role == "worker").find(|n| {
+        match r.prefer.as_deref() {
+            Some("antigravity") => n.backend == "antigravity" || backend_hint == Some("antigravity") && n.id.contains("antigravity"),
+            Some("codex-worker") => n.id == "codex-worker" || n.backend == "codex",
+            _ => false,
+        }
+    });
+    if let Some(n) = target {
+        let mut next = vec![n.id.clone()];
+        for id in base { if id != n.id { next.push(id); } }
+        return (next, format!("{}（额度路由优先：{}）", r.advice, n.title));
+    }
+    (base, r.advice.clone())
 }
 
 pub fn is_light_task(prompt: &str) -> bool {
@@ -460,7 +497,8 @@ pub fn execute_dispatch(settings: &FusionSettings, prompt: &str, node_ids: &[Str
         if !x.is_empty() && !ids.iter().any(|v| v == x) { ids.push(x.to_string()); }
     }
     if ids.is_empty() { ids = settings.selected_nodes.clone(); }
-    let full_prompt = context_prompt(settings, prompt);
+    let cached_routing = crate::usage::peek_cached().map(|s| s.routing);
+    let full_prompt = context_prompt_with_routing(settings, prompt, cached_routing.as_ref());
     let ws = if workspace.trim().is_empty() { home_dir().display().to_string() } else { workspace.to_string() };
     let shared_settings = Arc::new(settings.clone());
     let shared_prompt = Arc::new(full_prompt);
@@ -626,4 +664,36 @@ pub fn status_report(settings: &FusionSettings, workspace: &str) -> String {
         s.push_str(&format!("\n最近一次协作：{} · {}\n{}\n", r.created_at, r.status, clean_text(&r.prompt.replace('\n', " "), 120)));
     }
     s.trim_end().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::usage::{AccountReport, QuotaRouting};
+
+    fn routing(prefer: Option<&str>) -> QuotaRouting {
+        QuotaRouting { gpt: "empty".into(), gemini: "ok".into(), gpt_allowance: "empty".into(),
+            prefer: prefer.map(|s| s.to_string()), may_spend_credits: false, advice: "可用 Gemini 处理适合的任务。".into() }
+    }
+
+    #[test]
+    fn routing_prefers_available_model_node() {
+        let s = FusionSettings::default();
+        let (nodes, advice) = suggest_nodes_with_routing(&s, "帮我实现一个 Rust 解析器", Some(&routing(Some("antigravity"))));
+        assert_eq!(nodes.first().map(|x| x.as_str()), Some("antigravity"));
+        assert!(advice.contains("额度路由优先"));
+        assert!(nodes.contains(&"deepseek-v4-1-flash".to_string()), "其余可用节点保留为后备");
+    }
+
+    #[test]
+    fn unknown_or_none_routing_does_not_change_base_suggestion() {
+        let s = FusionSettings::default();
+        let base = suggest_nodes(&s, "简短总结一下这段话");
+        let (nodes, advice) = suggest_nodes_with_routing(&s, "简短总结一下这段话", Some(&routing(None)));
+        assert_eq!(nodes, base);
+        assert!(advice.contains("未确认") == false && advice.contains("Gemini"));
+        let (nodes2, _) = suggest_nodes_with_routing(&s, "简短总结一下这段话", None);
+        assert_eq!(nodes2, base);
+        let _ = std::mem::size_of::<AccountReport>();
+    }
 }

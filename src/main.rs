@@ -1,10 +1,13 @@
-//! DeepSeek Harness Desktop · Linux 原生版 6.0.0（纯 Rust + GTK3）
+//! DeepSeek Harness Desktop · Linux 原生版 6.1.0（纯 Rust + GTK3）
 //! 外观与信息架构依据官方仓库 deepseek-ai/deepseek-harness 的 apps/desktop 与 packages/client
 //! （ui-sidebar / ui-brand-official / ui-chat / ui-conversation / ui-schedule / ui-skill / ui-plugin-market）。
 //! 参考 dsh-tauri/deepseek-harness-desktop 与 dataelement/dsh-desktop 的插件 / 档案 / 模型配置思路。
 //! v6.0.0 并入 AustinPerfect/Fusion (Mars 0.8.3) 多模型协作工作台能力。
+//! v6.1.0 补齐 Fusion 的真实额度查询（Codex app-server / agy usage --json）与按需内置浏览器（纯 Rust 原生文字视图）。
 //! 纯 Rust + GTK3 原生实现：无 Electron、无 Tauri、无 WebView/WebKit、无 Python、不加载网页。
+mod browser;
 mod fusion;
+mod usage;
 
 use gtk::prelude::*;
 use gtk::{Align, Box as GBox, Button, CheckButton, ComboBoxText, Entry, FileChooserAction,
@@ -19,7 +22,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-const VERSION: &str = "6.0.0";
+const VERSION: &str = "6.1.0";
 
 fn home_dir() -> PathBuf { PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/home/user".into())) }
 fn cfg_dir() -> PathBuf { home_dir().join(".config/deepseek-harness-native") }
@@ -255,6 +258,19 @@ fn apply_css() {
     .tagamber { background-color: #fff2dd; color: #b45309; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; }
     .linkbtn { background-color: transparent; background-image: none; border: none; box-shadow: none; color: #4176e6; font-size: 12px; padding: 4px 7px; border-radius: 7px; }
     .linkbtn:hover { background-color: #eef4ff; }
+    .quota-row { background-color: #f9fafb; border: 1px solid #e6e8ec; border-radius: 10px; padding: 10px 12px; }
+    .quota-num { font-size: 20px; font-weight: 700; color: #0f1115; }
+    .quota-danger { color: #d93a3f; font-weight: 700; }
+    .quota-warn { color: #b45309; font-weight: 700; }
+    .quota-ok { color: #1a8f4a; font-weight: 700; }
+    .quota-meta { color: #8a919e; font-size: 11px; }
+    .browserbar { background-color: #f9fafb; border-bottom: 1px solid #eceef2; }
+    .browserhead { background-color: #ffffff; border-bottom: 1px solid #f1f2f4; }
+    .browser-title { font-size: 18px; font-weight: 700; color: #0f1115; }
+    .browser-url { color: #7b8494; font-size: 12px; }
+    .browser-status { color: #6b7280; font-size: 12px; }
+    .browserscroll, .browserscroll viewport { background-color: #ffffff; }
+    textview.browserpage, textview.browserpage text { background-color: #ffffff; color: #1a1d22; font-family: 'Noto Sans CJK SC','Source Han Sans SC','Microsoft YaHei','DejaVu Sans',sans-serif; font-size: 15px; }
     ";
     if let Some(s) = gtk::gdk::Screen::default() {
         let p = gtk::CssProvider::new();
@@ -354,6 +370,8 @@ struct App {
     plugins_box: GBox, schedule_box: GBox, skills_box: GBox, memory_box: GBox, settings_box: GBox, panel_context_box: GBox,
     fusion_box: GBox, fusion: RefCell<fusion::FusionSettings>, fusion_busy: RefCell<bool>,
     fusion_pending: Arc<Mutex<Option<fusion::FusionRun>>>, fusion_draft: RefCell<String>,
+    usage: RefCell<Option<usage::UsageSnapshot>>, usage_busy: RefCell<bool>,
+    usage_pending: Arc<Mutex<Option<usage::UsageSnapshot>>>,
     state_text: RefCell<String>, busy: RefCell<bool>,
     pending: Arc<Mutex<Option<Result<(String, String), (String, String)>>>>,
 }
@@ -371,7 +389,7 @@ impl App {
         }
         match name {
             "plugins" => self.rebuild_plugins(),
-            "fusion" => self.rebuild_fusion(),
+            "fusion" => { self.rebuild_fusion(); if self.usage.borrow().is_none() && !*self.usage_busy.borrow() { self.refresh_usage(false); } }
             "schedule" => self.rebuild_schedule(),
             "context" => { self.rebuild_panel_context(); self.rebuild_context_views(); }
             "skills" => self.rebuild_skills(),
@@ -850,12 +868,40 @@ impl App {
         });
     }
 
+    fn refresh_usage(&self, force: bool) {
+        if *self.usage_busy.borrow() { return; }
+        *self.usage_busy.borrow_mut() = true;
+        self.usage_pending.lock().unwrap().take();
+        self.rebuild_fusion();
+        let pending = self.usage_pending.clone();
+        std::thread::spawn(move || {
+            let snap = usage::snapshot_cached(force);
+            *pending.lock().unwrap() = Some(snap);
+        });
+        let ap = self as *const App as usize;
+        gtk::glib::timeout_add_local(Duration::from_millis(180), move || {
+            let app = unsafe { &*(ap as *const App) };
+            let done = app.usage_pending.lock().unwrap().take();
+            if let Some(snap) = done {
+                *app.usage_busy.borrow_mut() = false;
+                *app.usage.borrow_mut() = Some(snap);
+                *app.state_text.borrow_mut() = "已刷新真实额度".into();
+                app.update_footer();
+                app.rebuild_fusion();
+                return gtk::glib::ControlFlow::Break;
+            }
+            if *app.usage_busy.borrow() { gtk::glib::ControlFlow::Continue } else { gtk::glib::ControlFlow::Break }
+        });
+    }
+
     fn rebuild_fusion(&self) {
         for ch in self.fusion_box.children() { self.fusion_box.remove(&ch); }
         let ap = self as *const App as usize;
         let fs = self.fusion.borrow().clone();
         let workspace = self.cfg.borrow().workspace.clone();
         let busy = *self.fusion_busy.borrow();
+        let usage_busy = *self.usage_busy.borrow();
+        let usage_snap = self.usage.borrow().clone();
 
         let head = GBox::new(Orientation::Vertical, 4);
         let t = lbl("多模型协作", "h2"); t.set_halign(Align::Start); head.pack_start(&t, false, false, 0);
@@ -943,9 +989,10 @@ impl App {
           suggest_btn.connect_clicked(move |_| {
               let app = unsafe { &*(ap2 as *const App) };
               let draft = app.fusion_draft.borrow().clone();
-              let suggested = fusion::suggest_nodes(&app.fusion.borrow(), &draft);
+              let routing = app.usage.borrow().as_ref().map(|s| s.routing.clone());
+              let (suggested, advice) = fusion::suggest_nodes_with_routing(&app.fusion.borrow(), &draft, routing.as_ref());
               { let mut f = app.fusion.borrow_mut(); f.selected_nodes = suggested.clone(); fusion::save_fusion(&f); }
-              *app.state_text.borrow_mut() = format!("智能建议节点：{}", suggested.join("、"));
+              *app.state_text.borrow_mut() = if advice.is_empty() { format!("智能建议节点：{}", suggested.join("、")) } else { format!("智能建议节点：{} · {}", suggested.join("、"), advice) };
               app.update_footer();
               app.rebuild_fusion();
           });
@@ -965,6 +1012,74 @@ impl App {
         self.fusion_box.pack_start(&route_card, false, false, 0);
         { let ap2 = ap; smart.connect_toggled(move |c| { let app = unsafe { &*(ap2 as *const App) }; app.fusion.borrow_mut().smart_detection = c.is_active(); fusion::save_fusion(&app.fusion.borrow()); }); }
         { let ap2 = ap; strategy.connect_changed(move |c| { if let Some(id) = c.active_id() { let app = unsafe { &*(ap2 as *const App) }; app.fusion.borrow_mut().routing_strategy = id.to_string(); fusion::save_fusion(&app.fusion.borrow()); } }); }
+
+        // ===== 真实额度（v6.1.0）=====
+        let sec_quota = GBox::new(Orientation::Horizontal, 8);
+        let qs = lbl("真实额度（Codex rateLimits · Antigravity agy usage --json）", "section"); qs.set_halign(Align::Start); qs.set_hexpand(true); sec_quota.pack_start(&qs, false, false, 0);
+        let qref = Button::with_label(if usage_busy { "读取中…" } else { "刷新真实额度" }); qref.style_context().add_class("pill"); qref.set_sensitive(!usage_busy); sec_quota.pack_end(&qref, false, false, 0);
+        self.fusion_box.pack_start(&sec_quota, false, false, 0);
+        let qcard = GBox::new(Orientation::Vertical, 8); qcard.style_context().add_class("rowcard");
+        match &usage_snap {
+            None => {
+                let hint = lbl(if usage_busy { "正在并行读取 Codex（app-server JSON-RPC account/rateLimits/read）与 Antigravity（agy usage --json），约需数秒…" } else { "尚未读取真实额度。点击右上角「刷新真实额度」，读取结果将用于下方「智能检测建议」的额度路由。" }, "meta");
+                hint.set_halign(Align::Start); hint.set_line_wrap(true); hint.set_max_width_chars(96); qcard.pack_start(&hint, false, false, 0);
+            }
+            Some(snap) => {
+                let top = GBox::new(Orientation::Horizontal, 8);
+                let when = snap.fetched_at.replace('T', " "); let when = when.trim_end_matches('Z');
+                top.pack_start(&lbl(&format!("读取时间 {}（UTC）", when), "meta"), false, false, 0);
+                if usage_busy { top.pack_end(&lbl("正在后台刷新…", "meta"), false, false, 0); }
+                let route_tag = match snap.routing.prefer.as_deref() { Some("antigravity") => "额度路由：优先 Gemini/Antigravity", Some("codex-worker") => "额度路由：优先 GPT/Codex", _ => "额度路由：不切换模型" };
+                top.pack_end(&lbl(route_tag, "tagblue"), false, false, 0);
+                qcard.pack_start(&top, false, false, 0);
+                let acc_row = GBox::new(Orientation::Horizontal, 10); acc_row.set_homogeneous(true);
+                for a in &snap.accounts {
+                    let card = GBox::new(Orientation::Vertical, 4); card.style_context().add_class("quota-row");
+                    let head = GBox::new(Orientation::Horizontal, 6);
+                    head.pack_start(&lbl(&a.provider_label, "h3"), false, false, 0);
+                    head.pack_start(&lbl(&format!("· {}", a.harness), "meta"), false, false, 0);
+                    head.pack_start(&hbox_space(), true, true, 0);
+                    let (tag, cls) = if a.status == "available" { ("可用", "tagok") } else { ("不可用", "taggray") };
+                    head.pack_end(&lbl(tag, cls), false, false, 0);
+                    card.pack_start(&head, false, false, 0);
+                    if let Some(plan) = a.plan_label.as_deref().filter(|x| !x.is_empty()) { let pl = lbl(&format!("套餐：{}", plan), "meta"); pl.set_halign(Align::Start); card.pack_start(&pl, false, false, 0); }
+                    for w in &a.windows {
+                        let row = GBox::new(Orientation::Horizontal, 6);
+                        let dot = match w.tone.as_str() { "danger" => "●", "warning" => "▲", "ok" => "●", _ => "○" };
+                        let dot_cls = match w.tone.as_str() { "danger" => "quota-danger", "warning" => "quota-warn", "ok" => "quota-ok", _ => "meta" };
+                        row.pack_start(&lbl(dot, dot_cls), false, false, 0);
+                        let name = lbl(&w.label, ""); name.set_hexpand(true); name.set_xalign(0.0); name.set_ellipsize(gtk::pango::EllipsizeMode::End); name.set_max_width_chars(24); row.pack_start(&name, true, true, 0);
+                        let pct_txt = match w.remaining_pct { Some(p) => format!("剩余 {:.1}%", p), None => "剩余 —".into() };
+                        let pct_cls = match w.tone.as_str() { "danger" => "quota-danger", "warning" => "quota-warn", "ok" => "quota-ok", _ => "" };
+                        row.pack_end(&lbl(&pct_txt, pct_cls), false, false, 0);
+                        card.pack_start(&row, false, false, 0);
+                        let used_txt = match (w.used_pct, w.resets_at.as_deref()) {
+                            (u, Some(r)) => format!("已用 {} · 重置 {}", u.map(|v| format!("{:.1}%", v)).unwrap_or_else(|| "—".into()), r.replace('T', " ").trim_end_matches('Z').to_string()),
+                            (u, None) => format!("已用 {}", u.map(|v| format!("{:.1}%", v)).unwrap_or_else(|| "—".into())),
+                        };
+                        let ul = lbl(&used_txt, "quota-meta"); ul.set_halign(Align::Start); ul.set_ellipsize(gtk::pango::EllipsizeMode::End); card.pack_start(&ul, false, false, 0);
+                    }
+                    for b in &a.balances {
+                        let amount = if b.unlimited { "不限量".to_string() } else { b.remaining.map(|v| format!("{:.2}", v)).unwrap_or_else(|| "未知".into()) };
+                        let mut line = format!("◆ {}：{}", b.label, amount);
+                        if let Some(exp) = b.expires_at.as_deref() { line.push_str(&format!(" · 到期 {}", exp.get(0..10).unwrap_or(exp))); }
+                        let bl = lbl(&line, "quota-meta"); bl.set_halign(Align::Start); card.pack_start(&bl, false, false, 0);
+                    }
+                    if a.allowance_blocked { let b = lbl("▲ 套餐额度用尽/消费受限（积分可能仍可用）", "quota-warn"); b.set_halign(Align::Start); b.set_line_wrap(true); card.pack_start(&b, false, false, 0); }
+                    if let Some(e) = a.error.as_deref().filter(|x| !x.is_empty()) { let el = lbl(e, "meta"); el.set_halign(Align::Start); el.set_line_wrap(true); el.set_max_width_chars(26); card.pack_start(&el, false, false, 0); }
+                    acc_row.pack_start(&card, true, true, 0);
+                }
+                qcard.pack_start(&acc_row, false, false, 0);
+                let r = &snap.routing;
+                let route_txt = format!("路由信号：GPT={}（套餐 {}） · Gemini={} · 建议模型={} · 可能消耗付费积分={}",
+                    r.gpt, r.gpt_allowance, r.gemini, r.prefer.as_deref().unwrap_or("不切换"), if r.may_spend_credits { "是" } else { "否" });
+                let rl = lbl(&route_txt, ""); rl.set_halign(Align::Start); rl.set_line_wrap(true); rl.set_max_width_chars(96); qcard.pack_start(&rl, false, false, 0);
+                if !r.advice.is_empty() { let adv = lbl(&format!("建议：{}", r.advice), "meta"); adv.set_halign(Align::Start); adv.set_line_wrap(true); adv.set_max_width_chars(96); qcard.pack_start(&adv, false, false, 0); }
+                let foot = lbl("数据来源：Codex app-server account/rateLimits/read；agy usage --json。DeepSeek 豆包 CLI 暂未提供可核验额度接口；只展示脱敏窗口与积分，不保存账号信息。", "quota-meta"); foot.set_halign(Align::Start); foot.set_line_wrap(true); foot.set_max_width_chars(96); qcard.pack_start(&foot, false, false, 0);
+            }
+        }
+        self.fusion_box.pack_start(&qcard, false, false, 0);
+        { let ap2 = ap; qref.connect_clicked(move |_| { let app = unsafe { &*(ap2 as *const App) }; app.refresh_usage(true); }); }
 
         // ===== 共享上下文 =====
         let sec_ctx = lbl(&format!("共享上下文（{} 条）", fs.shared_context.len()), "section"); sec_ctx.set_halign(Align::Start); sec_ctx.set_margin_top(6); self.fusion_box.pack_start(&sec_ctx, false, false, 0);
@@ -1481,7 +1596,7 @@ impl App {
         let cfg = self.cfg.borrow().clone();
         let head = GBox::new(Orientation::Vertical, 4);
         let t = lbl("设置", "h2"); t.set_halign(Align::Start); head.pack_start(&t, false, false, 0);
-        let sub = lbl("DeepSeek Harness Desktop · Linux 原生版 v6.0.0 · 纯 Rust + GTK3 · 界面与结构参考官方 deepseek-ai/deepseek-harness（apps/desktop、packages/client）", "sub");
+        let sub = lbl("DeepSeek Harness Desktop · Linux 原生版 v6.1.0 · 纯 Rust + GTK3 · 界面与结构参考官方 deepseek-ai/deepseek-harness（apps/desktop、packages/client）", "sub");
         sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(96); head.pack_start(&sub, false, false, 0);
         self.settings_box.pack_start(&head, false, false, 0);
         let card = GBox::new(Orientation::Vertical, 12); card.style_context().add_class("card"); card.set_margin_top(6);
@@ -1582,7 +1697,7 @@ impl App {
 fn build_team_view(team_box: &GBox) {
     for ch in team_box.children() { team_box.remove(&ch); }
     let t = lbl("编队", "h3"); t.set_halign(Align::Start); team_box.pack_start(&t, false, false, 0);
-    let sub = lbl("官方 DSH 的「编队」用于多智能体协作；v6.0.0 已并入 Fusion Mars 0.8.3 多模型协作：在左侧「多模型协作」中选择 Codex / Antigravity / 豆包 DeepSeek 节点并行执行并共享上下文。", "sub"); sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(88); team_box.pack_start(&sub, false, false, 0);
+    let sub = lbl("官方 DSH 的「编队」用于多智能体协作；v6.0.0 起并入 Fusion Mars 0.8.3 多模型协作；v6.1.0 补齐真实额度查询（Codex / Antigravity，用于额度路由）与按需内置浏览器（「更多 → 内置浏览器」，纯 Rust 原生文字视图，默认不启用）。", "sub"); sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(88); team_box.pack_start(&sub, false, false, 0);
     for (name, desc, tag) in [
         ("主智能体 · 标准模式", "当前会话由所选模型直接回答；上下文、技能与记忆在本机管理。", "运行中"),
         ("dsh-agent 代理", "在设置/模型菜单选择 dsh-agent 后，由本机官方 dsh --profile headless 执行任务，可加载官方插件、技能与 MCP。", "可选"),
@@ -1599,12 +1714,21 @@ fn build_team_view(team_box: &GBox) {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--version") { println!("deepseek-harness-native {}（DeepSeek Harness Desktop Linux 原生版 + Fusion {}，纯 Rust + GTK3）", VERSION, fusion::FUSION_VERSION); return; }
-    if args.iter().any(|a| a == "--help" || a == "-h") { println!("用法: deepseek-harness-native [--version|--doctor|--fusion-status|--fusion-dispatch <任务> [--nodes id1,id2] [--workspace 目录] [--json]|--help]\n纯 Rust + GTK3 DeepSeek Harness 对话客户端：官方风格浅色界面，支持 DeepSeek API、官方 dsh headless、插件/自动化任务/上下文洞察/技能中枢/记忆系统，以及 Fusion 多模型协作。"); return; }
+    if args.iter().any(|a| a == "--help" || a == "-h") { println!("用法: deepseek-harness-native [--version|--doctor|--fusion-status|--fusion-quota [--json]|--fusion-dispatch <任务> [--nodes id1,id2] [--workspace 目录] [--json]|--browser [网址]|--help]\n纯 Rust + GTK3 DeepSeek Harness 对话客户端：官方风格浅色界面，支持 DeepSeek API、官方 dsh headless、插件/自动化任务/上下文洞察/技能中枢/记忆系统，Fusion 多模型协作、真实额度查询与按需内置浏览器。"); return; }
     if args.iter().any(|a| a == "--fusion-status") {
         let cfg = load_cfg(); let fs = fusion::load_fusion();
         println!("{}", fusion::status_report(&fs, &cfg.workspace));
         return;
     }
+    if args.iter().any(|a| a == "--fusion-quota") {
+        let snap = usage::snapshot_cached(true);
+        if args.iter().any(|a| a == "--json") { println!("{}", serde_json::to_string_pretty(&snap).unwrap_or_default()); }
+        else { println!("{}", usage::format_snapshot_plain(&snap)); }
+        return;
+    }
+    let browser_arg: Option<String> = if let Some(pos) = args.iter().position(|a| a == "--browser") {
+        Some(args.get(pos + 1).filter(|v| !v.starts_with("--")).cloned().unwrap_or_default())
+    } else { None };
     if let Some(pos) = args.iter().position(|a| a == "--fusion-dispatch") {
         let prompt = args.get(pos + 1).cloned().unwrap_or_default();
         if prompt.trim().is_empty() { eprintln!("--fusion-dispatch 需要任务文本"); std::process::exit(2); }
@@ -1620,6 +1744,7 @@ fn main() {
         }
         let cfg = load_cfg(); let mut settings = fusion::load_fusion();
         let ws = ws_override.unwrap_or(cfg.workspace);
+        let _ = usage::warm_cache(1100);
         if nodes.is_empty() { nodes = if settings.selected_nodes.is_empty() { fusion::suggest_nodes(&settings, &prompt) } else { settings.selected_nodes.clone() }; }
         let run = fusion::execute_dispatch(&settings, &prompt, &nodes, &ws);
         fusion::apply_run(&mut settings, &run);
@@ -1638,6 +1763,8 @@ fn main() {
         println!("Fusion: {}", fusion::FUSION_VERSION);
         let fs = fusion::load_fusion();
         for n in &fs.nodes { let (ok, p) = fusion::node_cli_status(n); println!("  - {}: {} ({})", n.title, if ok { "可用" } else { "未安装" }, p); }
+        println!("真实额度: codex app-server account/rateLimits/read + agy usage --json（可用 --fusion-quota 查看）");
+        println!("内置浏览器: 纯 Rust 原生轻量文字视图（无 WebView/WebKit），入口「更多 → 内置浏览器」，默认不启用");
         return;
     }
     gtk::init().expect("无法初始化 GTK3");
@@ -1800,6 +1927,7 @@ fn main() {
         plugins_box, schedule_box, skills_box, memory_box, settings_box,
         fusion_box, fusion: RefCell::new(fusion_settings), fusion_busy: RefCell::new(false),
         fusion_pending: Arc::new(Mutex::new(None)), fusion_draft: RefCell::new(String::new()),
+        usage: RefCell::new(None), usage_busy: RefCell::new(false), usage_pending: Arc::new(Mutex::new(None)),
         state_text, busy: RefCell::new(false), pending,
     });
     let ap = Rc::as_ptr(&app) as usize;
@@ -1825,9 +1953,9 @@ fn main() {
           let app = unsafe { &*(ap2 as *const App) };
           let pop = Popover::new(None::<&gtk::Widget>); pop.set_relative_to(Some(&btn2)); pop.style_context().add_class("pop");
           let vb = GBox::new(Orientation::Vertical, 2);
-          for (label, action) in [("设置", "settings"), ("多模型协作", "fusion"), ("插件市场", "plugins"), ("记忆系统", "memory"), ("上下文洞察", "context"), ("清空当前对话", "clear"), ("关于", "about")] {
+          for (label, action) in [("设置", "settings"), ("多模型协作", "fusion"), ("内置浏览器", "browser"), ("插件市场", "plugins"), ("记忆系统", "memory"), ("上下文洞察", "context"), ("清空当前对话", "clear"), ("关于", "about")] {
               let b = Button::with_label(label); let pop2 = pop.clone(); let ap3 = ap2;
-              b.connect_clicked(move |_| { let app = unsafe { &*(ap3 as *const App) }; pop2.popdown(); match action { "clear" => app.clear_current(), "about" => app.show_panel("settings"), n => app.show_panel(n) } });
+              b.connect_clicked(move |_| { let app = unsafe { &*(ap3 as *const App) }; pop2.popdown(); match action { "clear" => app.clear_current(), "about" => app.show_panel("settings"), "browser" => browser::open(Some(&app.win), None), n => app.show_panel(n) } });
               vb.pack_start(&b, false, false, 0);
           }
           pop.add(&vb); pop.show_all(); pop.popup();
@@ -1838,9 +1966,9 @@ fn main() {
           let app = unsafe { &*(ap2 as *const App) };
           let pop = Popover::new(None::<&gtk::Widget>); pop.set_relative_to(Some(&btn2)); pop.style_context().add_class("pop");
           let vb = GBox::new(Orientation::Vertical, 2);
-          for (label, action) in [("新建会话", "new"), ("设置…", "settings"), ("退出", "quit")] {
+          for (label, action) in [("新建会话", "new"), ("内置浏览器", "browser"), ("设置…", "settings"), ("退出", "quit")] {
               let b = Button::with_label(label); let pop2 = pop.clone(); let ap3 = ap2;
-              b.connect_clicked(move |_| { let app = unsafe { &*(ap3 as *const App) }; pop2.popdown(); match action { "new" => app.new_session(), "settings" => app.show_panel("settings"), _ => app.win.close() } });
+              b.connect_clicked(move |_| { let app = unsafe { &*(ap3 as *const App) }; pop2.popdown(); match action { "new" => app.new_session(), "browser" => browser::open(Some(&app.win), None), "settings" => app.show_panel("settings"), _ => app.win.close() } });
               vb.pack_start(&b, false, false, 0);
           }
           pop.add(&vb); pop.show_all(); pop.popup();
@@ -1913,5 +2041,6 @@ fn main() {
     search_entry.set_visible(false);
     app.show_panel("chat");
     input.grab_focus();
+    if let Some(bu) = browser_arg { browser::open(Some(&win), if bu.trim().is_empty() { None } else { Some(bu.trim()) }); }
     gtk::main();
 }

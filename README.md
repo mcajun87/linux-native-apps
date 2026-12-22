@@ -1,6 +1,8 @@
-# DeepSeek Harness Desktop · Linux 原生版 v6.0.0
+# DeepSeek Harness Desktop · Linux 原生版 v6.1.0
 
-纯 **Rust + GTK3** 原生桌面客户端（`deepseek-harness-native`）。不是 Electron/Tauri 壳，不使用 WebView/WebKit，不嵌入网页，不含 Python，不调用浏览器。
+纯 **Rust + GTK3** 原生桌面客户端（`deepseek-harness-native`）。不是 Electron/Tauri 壳，不内嵌 WebView/WebKit，不含 Python；内置浏览器为纯 Rust 原生文字视图，仅在用户主动打开时使用，需要完整网页交互时可调用系统浏览器外部打开。
+
+v6.1.0 在 v6.0.0 基础上补齐 Fusion 的两项子能力：**真实额度查询与额度路由**（Codex app-server `account/rateLimits/read`、Antigravity `agy usage --json`；DeepSeek 豆包 CLI 暂无可核验接口，如实标注）与**按需内置浏览器**（纯 Rust 原生轻量文字视图，默认不启用、不占主流程）。
 
 v6.0.0 在 v5.0.0 基础上并入 **`AustinPerfect/Fusion`（Mars 0.8.3）** 的多模型协作工作台能力：原生 GTK3 界面管理本机 CLI 节点、共享上下文、并行派发、任务计划、活动日志、模型调度，并把协作结果写回当前会话。仍为纯 Rust + GTK3，不启动 Node.js 服务、不引入 WebView。
 
@@ -10,7 +12,7 @@ v5.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 
 
 | 仓库 | 结论 | 在本软件中的处理 |
 |---|---|---|
-| `AustinPerfect/Fusion`（Mars 0.8.3） | Node.js `fusion-hub` + SvelteKit 前端 + macOS Swift 壳的多模型协作工作台（GPL-3.0） | **按源码语义纯 Rust 原生并入本软件**：参考 `fusion-hub/src/{state,workers,model-options,server}.mjs` 的节点定义、`buildWorkerCommand`、共享上下文注入、并行派发、任务计划、活动日志与智能调度，重做为 GTK3「多模型协作」面板与 CLI；不引入 Node.js 服务或 WebView |
+| `AustinPerfect/Fusion`（Mars 0.8.3） | Node.js `fusion-hub` + SvelteKit 前端 + macOS Swift 壳的多模型协作工作台（GPL-3.0） | **按源码语义纯 Rust 原生并入本软件**：参考 `fusion-hub/src/{state,workers,model-options,server}.mjs` 的节点定义、`buildWorkerCommand`、共享上下文注入、并行派发、任务计划、活动日志与智能调度；v6.1.0 再按 `fusion-hub/src/{usage,codex-native}.mjs` 与 `macos/FusionBrowser.swift` 移植真实额度查询/路由与按需内置浏览器，重做为 GTK3「多模型协作」面板与 CLI；不引入 Node.js 服务或 WebView |
 | `web-casa/DeepSeek-Harness-Desktop` | Tauri 2 壳 + Svelte 包装官方 Harness Web UI | **不采用壳**；按其源码接入 cordis.run 插件市场 API（搜索/详情/安装）、`dsh plugin --profile web add`、离线 `.tgz` 侧载、diagnostics 诊断导出与 `.dshpreset` 预设导出 |
 | `cordis.run` | DeepSeek Harness 社区插件市场（API v1） | **直连其 API**：`GET /api/v1/plugins?q=&platform=web&limit=50`，展示插件名称/描述/★/分类/包名/版本，详情窗与安装命令 |
 | `deepseek-ai/deepseek-harness`（官方 org） | 官方桌面端与 dsh CLI 的真实源码，MIT | **直接依据**：`apps/desktop` 为 Electron 外壳（`@deepseek-ai/dsh-desktop` 0.3.0-rc.4），本软件只取外观/布局/文案/配色/错误码，用纯 Rust + GTK3 重写；`dsh-agent` 模式直接调用官方 `dsh --profile headless` |
@@ -27,6 +29,24 @@ v5.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 
 | `BotHarness/DeepSeekBot` | Bot 团队框架 | 不并入桌面端 |
 | `Vizards/deepseek-v4-for-copilot` | VS Code 插件 | 不并入桌面端 |
 
+## v6.1.0 新增：真实额度 + 内置浏览器
+
+### 真实额度查询与额度路由（对照 `fusion-hub/src/usage.mjs`、`codex-native.mjs`）
+
+- **Codex（GPT）**：启动本机 `codex app-server --listen stdio://`，完成 `initialize` / `initialized` 握手后以 JSON-RPC 调用 `account/rateLimits/read`（9.5 秒读取超时），解析主 `codex` bucket 的 5 小时 / 每周窗口、`planType`、`spendControlReached`、`ordinaryUsageAllowed` 与购买积分 `credits`；`rateLimitResetCredits`（重置券）不会被当作购买积分。只保留脱敏窗口与积分，不保存/展示 `accountId` 等原始账号数据。
+- **Antigravity（Gemini）**：执行 `agy usage --json`（`NO_COLOR=1`，9.5 秒超时），只纳入 Gemini 分组或 `gemini-*` 桶，按窗口时长排序展示剩余百分比与重置时间。
+- **DeepSeek 豆包 CLI**：上游同样未提供可核验额度接口，本端如实显示「不可用：已安装/未检测到，豆包 CLI 未提供可核验的额度」，不编造额度。
+- **额度路由**：按套餐压力（`ok / low / empty / unknown`）与可用积分计算定性信号 `gpt / gemini / gpt_allowance / prefer / may_spend_credits / advice`：GPT 套餐耗尽但积分可用时仍可继续 GPT；`spending_blocked` 视为不可用；未确认余量不用于切换模型；Gemini 耗尽且 GPT 可用时建议 `codex-worker`。缓存 60 秒（任一来源失败 15 秒，且不超过最近重置/过期时间）；读取结果只作为定性建议注入派发上下文（`【Fusion 额度路由建议】`），不泄露余额数值。面板「智能检测建议」会优先选择建议模型的节点。
+- **界面**：多模型协作面板新增「真实额度」卡片，三列展示 GPT / Gemini / DeepSeek 账号状态、套餐、窗口剩余百分比（绿/橙/红状态点）、已用百分比、重置时间、可用积分，以及路由信号与建议；支持「刷新真实额度」。首次进入面板自动后台读取。
+- **CLI**：`--fusion-quota` 输出脱敏文本报告，`--fusion-quota --json` 输出结构化快照；`--fusion-dispatch` 派发前最多等待 1.1 秒预热额度缓存，不阻塞超时。
+
+### 内置浏览器（按需使用，默认不启用；对照 `macos/FusionBrowser.swift`）
+
+- 入口：**更多菜单 → 内置浏览器**，或 **应用菜单 → 内置浏览器**，或 `--browser [网址]` 启动独立窗口；主对话/协作流程不会自动打开它。
+- 工具栏：后退 / 前进 / 刷新 / 地址栏 / 打开 / 用系统浏览器打开；地址补全规则与上游一致：`//` 前缀补 `https:`，无协议时 `localhost`、`127.0.0.1`、`::1`、`[::1]` 用 `http://`，其余用 `https://`；只允许 http/https、不允许带账号密码的 URL；不持久化 Cookie/缓存。
+- 渲染方式：遵守本软件「纯 Rust 原生、不内嵌 WebView/WebKit」约束，使用 `ureq` 抓取（15 秒超时、2 MB 上限）并用原生 HTML→文字排版渲染标题、正文、列表和绝对化后的页面链接列表，不执行 JavaScript；复杂页面可点「用系统浏览器打开 ↗」交给 `xdg-open`。这是与 macOS WKWebView 的明确差异，不冒充完整浏览器内核。
+- 加载过程异步进行，不阻塞 GTK 主线程；错误（无效 URL、非 HTTP(S)、HTTP 4xx/5xx、超时）在窗口内明确提示，不崩溃。
+
 ## v6.0.0 新增：Fusion 多模型协作
 
 - **四个协作节点（对齐上游 `WORKER_DEFINITIONS`）**：Codex 桌面主控（`codex-orchestrator` / `gpt-6.2-sol high`）、Antigravity（`agy` / `gemini-4-neon-high`）、DeepSeek V4.1 Flash（豆包 CLI / `person-deepseek-v4-1-flash-261017`）、Codex 执行节点（`codex-worker`）。
@@ -39,7 +59,7 @@ v5.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 
   - `--fusion-status`：查看节点可用性、共享上下文、计划与最近协作；
   - `--fusion-dispatch <任务> [--nodes antigravity,deepseek-v4-1-flash,codex-worker] [--workspace 目录] [--json]`：无界面执行一轮协作并写入 `fusion.json`；
   - `--doctor` 同步输出 Fusion 节点检测结果。
-- **已知未并入的 Fusion 子能力**：Linux 原生端不提供上游的画布、内置浏览器、macOS DMG 壳、Codex 原生会话历史导入、真实额度查询（`account/rateLimits/read` / `agy usage --json`）与 `fusion_*` MCP 工具服务；已并入的是多模型协作主链路。
+- **v6.0.0 时未并入、v6.1.0 已补齐**：真实额度查询（`account/rateLimits/read` / `agy usage --json`）与按需内置浏览器（纯 Rust 文字视图）；**仍未并入**：画布、macOS DMG 壳、Codex 原生会话历史导入、`fusion_*` MCP 工具服务。
 
 ## v5.0.0 新增（对照 web-casa 与 cordis.run 源码）
 - **Cordis 插件市场**：原生 GTK 面板直接请求 `https://cordis.run/api/v1/plugins`（平台 web / 桌面通用），支持搜索、刷新、查看插件详情与原始 JSON、复制安装命令，以及执行 `dsh plugin --profile web add <包名>`（找不到 dsh 时给出明确提示）。
@@ -72,7 +92,7 @@ v5.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 
 - **技能中枢**：6 个内置技能 + 「导入技能目录…」（选择含 `SKILL.md` 的目录，读取 `# 标题` 与首行描述，持久化到 `skills.json`，可移除）。
 - **记忆系统**：`memory.json`；CheckButton 开关「在 API 对话中自动注入长期记忆（作为 system 提示）」；Entry 添加、列表删除；对话中以「记住」/「remember」开头的用户消息也会自动写入记忆。开启注入后，每次 API 请求会在 messages 前加入 system 记忆提示。
 - **设置**：API Key（密码框，可用环境变量 `DEEPSEEK_API_KEY`）、Base URL、模型 ID、默认工作区；保存设置、添加工作区、运行环境自检、一键安装官方 `@deepseek-ai/dsh@0.3.0-rc.4`；「关于与调研来源」卡片。
-- **更多 / 应用 / 编辑 / ⋯ 菜单**：新建会话、设置、插件市场、记忆、上下文洞察、清空当前对话、复制最后一条回复、导出会话 Markdown 到当前工作区 `dsh-session-<id>.md`、退出。
+- **更多 / 应用 / 编辑 / ⋯ 菜单**：新建会话、设置、插件市场、记忆、上下文洞察、清空当前对话、内置浏览器（按需）、复制最后一条回复、导出会话 Markdown 到当前工作区 `dsh-session-<id>.md`、退出。
 
 ## 网络与错误处理
 
@@ -99,12 +119,19 @@ v5.0.0 依据官方仓库 **`deepseek-ai/deepseek-harness`** 的 `apps/desktop` 
 cargo build --release --offline
 ./target/release/deepseek-harness-native --version
 ./target/release/deepseek-harness-native --doctor
-bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.0.0_amd64.deb
+bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.1.0_amd64.deb
 ```
 
-命令行：`--version`、`--doctor`（dsh/node/配置/工作区/模型与 Fusion 节点自检）、`--fusion-status`、`--fusion-dispatch <任务> [--nodes …] [--workspace …] [--json]`、`--help`。
+命令行：`--version`、`--doctor`（dsh/node/配置/工作区/模型与 Fusion 节点、真实额度入口自检）、`--fusion-status`、`--fusion-quota [--json]`（真实额度与路由）、`--fusion-dispatch <任务> [--nodes …] [--workspace …] [--json]`、`--browser [网址]`（按需打开内置浏览器窗口）、`--help`。
 
-## 验证记录（2026-12-22，Xvfb 1440×920 + 本地 CLI mock）
+## 验证记录（2026-12-22，v6.1.0：Xvfb 1440×920 + 本地 CLI / HTTP mock）
+
+- `cargo build --release --offline` 编译通过；`cargo test --release --offline` 11 项单元测试全部通过（Codex 主 bucket/重置券/未知值、Gemini 分组排序、积分与消费限制路由、过期积分、路径补全/URL 白名单/HTML 渲染、额度路由节点优先级）。
+- 真实额度 CLI（mock `codex app-server` 与 `agy usage --json`）：`--fusion-quota` 显示 GPT 5 小时 0%、每周 70%、可用积分 123.45，Gemini 5 小时 90%、每周 62%，DeepSeek 不可用；`--json` 结构化输出正确且不包含 `accountId` 私密标记；缺失 codex/agy 时返回明确不可用说明不崩溃；日志确认 `agy usage --json` 带 `NO_COLOR=1`、Codex 使用 `app-server --listen stdio://`。
+- 真实额度 GUI：Xvfb 启动后进入「多模型协作」自动读取，三列额度卡片、状态色点、路由信号与建议、数据来源脚注渲染正常（截图见交付目录）。
+- 内置浏览器 GUI：`--browser http://127.0.0.1:18876/` 与「更多 → 内置浏览器」均可打开独立窗口；本地测试页标题/正文/列表/链接列表渲染正常，`<script>` 未执行、`javascript:` 链接被忽略；地址栏进入第二页后点「后退」返回首页；纯 Rust 原生、无 WebView/WebKit 进程或依赖。
+
+## 验证记录（2026-12-22，v6.0.0：Xvfb 1440×920 + 本地 CLI mock）
 
 - `cargo build --release --offline` 编译通过（v6.0.0）。
 - Fusion CLI：`--fusion-status` 正确识别 4 个节点；`--fusion-dispatch` 并行执行 Antigravity、DeepSeek（豆包 CLI）、Codex 执行节点，3 个节点均返回 stream-json 结果；mock 参数日志确认共享上下文已注入每个节点提示词，且 `--model` / `--effort` / `-C` / `--add-dir` 参数与上游 `buildWorkerCommand` 一致。
@@ -128,3 +155,4 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.0.0_amd64.d
 - 官方 dsh 子智能体编队需安装 dsh 多智能体插件；本软件已原生提供 Fusion 多模型协作（本机 Codex/Antigravity/豆包 CLI）。
 - 图片附件、工具调用轨迹可视化未实现；助手工具调用通过 dsh-agent 模式由官方 dsh 输出文本回显。
 - 本软件不内置任何第三方私有 API 逆向实现；API Key 由用户自行配置。
+- 内置浏览器为纯 Rust 文字视图（无 JS/CSS 完整排版、无 WebView 引擎），不是 Chromium/WebKit 替代品；需要完整网页交互时使用「用系统浏览器打开」。DeepSeek 豆包 CLI 的真实额度上游未提供，因此只显示不可用原因。

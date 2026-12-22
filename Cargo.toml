@@ -1,6 +1,6 @@
 [package]
 name = "deepseek-harness-native"
-version = "6.0.0"
+version = "6.1.0"
 edition = "2021"
 description = "DeepSeek Harness Desktop Linux 原生版（纯 Rust + GTK3 + ureq，并入 AustinPerfect/Fusion Mars 0.8.3 多模型协作）"
 publish = false
