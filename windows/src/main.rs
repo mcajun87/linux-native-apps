@@ -13,8 +13,8 @@ const POLICIES: &[&str] = &["极致节省", "额度优先", "智能均衡", "性
 
 #[derive(Serialize, Deserialize, Clone)] struct Msg { role: String, content: String }
 #[derive(Serialize, Deserialize, Clone)] struct Note { k: String, v: String }
-#[derive(Serialize, Deserialize)] struct Prefs { key: String, base: String, model: usize, custom: String, dark: bool, policy: usize, messages: Vec<Msg>, notes: Vec<Note>, node_paths: Vec<String> }
-impl Default for Prefs { fn default() -> Self { Self { key: String::new(), base: "https://api.deepseek.com/v1".into(), model: 0, custom: String::new(), dark: true, policy: 2, messages: vec![], notes: vec![], node_paths: vec!["未检测".into(); 4] } } }
+#[derive(Serialize, Deserialize)] struct Prefs { key: String, base: String, model: usize, custom: String, dark: bool, policy: usize, messages: Vec<Msg>, notes: Vec<Note>, node_paths: Vec<String>, #[serde(default)] memories: Vec<String> }
+impl Default for Prefs { fn default() -> Self { Self { key: String::new(), base: "https://api.deepseek.com/v1".into(), model: 0, custom: String::new(), dark: true, policy: 2, messages: vec![], notes: vec![], node_paths: vec!["未检测".into(); 4], memories: vec![] } } }
 fn cfg_path() -> PathBuf { std::env::var("APPDATA").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from(".")).join("deepseek-harness").join("config.json") }
 fn load() -> Prefs { let mut p: Prefs = fs::read_to_string(cfg_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default(); if p.node_paths.len() != NODES.len() { p.node_paths = vec!["未检测".into(); NODES.len()]; } p }
 fn save(p: &Prefs) { let path = cfg_path(); if let Some(d) = path.parent() { let _ = fs::create_dir_all(d); } let _ = fs::write(path, serde_json::to_string_pretty(p).unwrap_or_default()); }
@@ -33,7 +33,7 @@ fn call_api(base: &str, key: &str, model: &str, history: &[Msg]) -> String {
         Err(ureq::Error::StatusCode(c)) => format!("请求失败 HTTP {}", c), Err(e) => format!("网络错误：{}", e),
     }
 }
-struct App { p: Prefs, tab: usize, input: String, sending: bool, rx: Option<std::sync::mpsc::Receiver<String>>, status: String, note_k: String, note_v: String }
+struct App { p: Prefs, tab: usize, input: String, mem_input: String, sending: bool, rx: Option<std::sync::mpsc::Receiver<String>>, status: String, note_k: String, note_v: String }
 impl App {
     fn card(&self) -> Frame { Frame::none().fill(if self.p.dark { Color32::from_rgb(27,30,38) } else { Color32::WHITE }).rounding(Rounding::same(24.0)).stroke(Stroke::new(1.0, if self.p.dark { Color32::from_rgb(44,49,62) } else { Color32::from_rgb(228,231,239) })).inner_margin(Margin::same(16.0)) }
     fn text(&self) -> Color32 { if self.p.dark { Color32::from_rgb(241,243,248) } else { Color32::from_rgb(24,26,32) } }
@@ -45,8 +45,8 @@ impl App {
         if self.p.key.trim().is_empty() { self.tab = 2; self.status = "请先在「设置」页填写 API Key".into(); return; }
         self.input.clear(); self.p.messages.push(Msg { role: "user".into(), content: prompt }); self.p.messages.push(Msg { role: "assistant".into(), content: "正在思考…".into() }); save(&self.p);
         let (tx, rx) = std::sync::mpsc::channel(); self.rx = Some(rx); self.sending = true; self.status.clear();
-        let base = self.p.base.clone(); let key = self.p.key.clone(); let model = if self.p.custom.trim().is_empty() { MODELS[self.p.model.min(MODELS.len()-1)].1.to_string() } else { self.p.custom.trim().to_string() }; let hist = self.p.messages.clone(); let ctx: Vec<String> = self.p.notes.iter().map(|n| format!("{}: {}", n.k, n.v)).collect();
-        std::thread::spawn(move || { let mut sysless = hist.clone(); if !ctx.is_empty() { let idx = sysless.len().saturating_sub(2); sysless.insert(idx, Msg { role: "system".into(), content: format!("【Fusion 共享上下文】\n{}\n【调度策略】{}", ctx.join("\n"), POLICIES[2]) }); } let out = call_api(&base, &key, &model, &sysless); let _ = tx.send(out); });
+        let base = self.p.base.clone(); let key = self.p.key.clone(); let model = if self.p.custom.trim().is_empty() { MODELS[self.p.model.min(MODELS.len()-1)].1.to_string() } else { self.p.custom.trim().to_string() }; let hist = self.p.messages.clone(); let ctx: Vec<String> = self.p.notes.iter().map(|n| format!("{}: {}", n.k, n.v)).collect(); let mems = self.p.memories.clone();
+        std::thread::spawn(move || { let mut sysless = hist.clone(); let idx = sysless.len().saturating_sub(2); if !ctx.is_empty() { sysless.insert(idx, Msg { role: "system".into(), content: format!("【Fusion 共享上下文】\n{}\n【调度策略】{}", ctx.join("\n"), POLICIES[2]) }); } if !mems.is_empty() { sysless.insert(0, Msg { role: "system".into(), content: format!("【长期记忆】\n{}", mems.iter().map(|m| format!("- {}", m)).collect::<Vec<_>>().join("\n")) }); } let out = call_api(&base, &key, &model, &sysless); let _ = tx.send(out); });
     }
     fn pump(&mut self) { if let Some(rx) = &self.rx { if let Ok(ans) = rx.try_recv() { if let Some(last) = self.p.messages.last_mut() { last.content = ans; } self.sending = false; self.rx = None; save(&self.p); } } }
 }
@@ -93,6 +93,18 @@ impl eframe::App for App {
                             ui.label(RichText::new("官方 API").size(19.0).strong().color(self.text())); ui.label(RichText::new("Base URL").size(12.5).color(self.muted())); ui.add(egui::TextEdit::singleline(&mut self.p.base).desired_width(f32::INFINITY)); ui.label(RichText::new("API Key").size(12.5).color(self.muted())); ui.add(egui::TextEdit::singleline(&mut self.p.key).password(true).desired_width(f32::INFINITY)); ui.label(RichText::new("自定义模型 ID（留空使用下方所选模型）").size(12.5).color(self.muted())); ui.add(egui::TextEdit::singleline(&mut self.p.custom).desired_width(f32::INFINITY)); ui.add_space(6.0); if ui.button("保存配置").clicked() { save(&self.p); self.status = "已保存到本机配置目录".into(); }
                             ui.add_space(8.0); ui.label(RichText::new("模型选择").strong().color(self.text())); for (i, (name, id)) in MODELS.iter().enumerate() { let sel = self.p.model == i; if ui.add(egui::Button::new(RichText::new(format!("{} {}  {}", if sel { "✓" } else { " " }, name, id)).color(self.text())).fill(if sel { Color32::from_rgb(37,45,77) } else { self.surface() }).rounding(Rounding::same(14.0)).min_size(Vec2::new(ui.available_width(), 42.0))).clicked() { self.p.model = i; save(&self.p); } }
                         });
+                        ui.add_space(10.0); self.card().show(ui, |ui| {
+                            ui.label(RichText::new("长期记忆（不限条数）").size(19.0).strong().color(self.text()));
+                            ui.label(RichText::new("跨会话保存在本机；每次对话自动注入全部记忆作为系统上下文，独立于 Fusion 共享上下文。").size(12.5).color(self.muted()));
+                            ui.add_space(4.0); ui.horizontal(|ui| {
+                                ui.add(egui::TextEdit::singleline(&mut self.mem_input).hint_text("例如：我的项目叫 d1x，使用 crDroid 17").desired_width(ui.available_width() - 74.0));
+                                if ui.button("添加").clicked() { let v = self.mem_input.trim().to_string(); if !v.is_empty() { self.p.memories.push(v); self.mem_input.clear(); save(&self.p); } }
+                            });
+                            if self.p.memories.is_empty() { ui.label(RichText::new("暂无长期记忆").size(12.5).color(self.muted())); }
+                            let mut del: Option<usize> = None;
+                            for (i, m) in self.p.memories.iter().enumerate() { ui.horizontal(|ui| { ui.label(RichText::new(format!("• {}", m)).color(self.text())); ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if ui.button("删除").clicked() { del = Some(i); } }); }); }
+                            if let Some(i) = del { self.p.memories.remove(i); save(&self.p); }
+                        });
                         ui.add_space(10.0); self.card().show(ui, |ui| { ui.label(RichText::new(format!("DeepSeek Harness {} · Windows 原生版", VERSION)).strong().color(self.text())); ui.label(RichText::new("纯 Rust eframe/egui 原生界面，无 WebView、无 Node.js 服务；思源黑体内置。不包含关机、重启、睡眠、休眠或锁屏，仅可退出软件。").color(self.muted())); ui.add_space(6.0); if ui.button("退出软件").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); } });
                     }
                 }
@@ -103,5 +115,5 @@ impl eframe::App for App {
 }
 fn main() -> eframe::Result<()> {
     let opt = eframe::NativeOptions { viewport: egui::ViewportBuilder::default().with_inner_size([560.0, 800.0]).with_title("DeepSeek Harness"), ..Default::default() };
-    eframe::run_native("DeepSeek Harness", opt, Box::new(|cc| { let mut fonts = egui::FontDefinitions::default(); fonts.font_data.insert("source_han".into(), egui::FontData::from_static(FONT).into()); fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "source_han".into()); fonts.families.entry(egui::FontFamily::Monospace).or_default().push("source_han".into()); cc.egui_ctx.set_fonts(fonts); Ok(Box::new(App { p: load(), tab: 0, input: String::new(), sending: false, rx: None, status: String::new(), note_k: String::new(), note_v: String::new() })) }))
+    eframe::run_native("DeepSeek Harness", opt, Box::new(|cc| { let mut fonts = egui::FontDefinitions::default(); fonts.font_data.insert("source_han".into(), egui::FontData::from_static(FONT).into()); fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "source_han".into()); fonts.families.entry(egui::FontFamily::Monospace).or_default().push("source_han".into()); cc.egui_ctx.set_fonts(fonts); Ok(Box::new(App { p: load(), tab: 0, input: String::new(), mem_input: String::new(), sending: false, rx: None, status: String::new(), note_k: String::new(), note_v: String::new() })) }))
 }

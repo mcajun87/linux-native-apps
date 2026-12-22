@@ -36,11 +36,14 @@ final class DshStore: ObservableObject {
     @AppStorage("policy") var policy = 2
     @AppStorage("messages") var messagesRaw = "[]"
     @AppStorage("notes") var notesRaw = "[]"
+    @AppStorage("memories") var memoriesRaw = "[]"
     @AppStorage("theme") var theme = "system"
     @Published var key = dshKeyGet()
     func saveKey(_ k: String) { key = k; dshKeySet(k) }
     var messages: [DshMsg] { (try? JSONDecoder().decode([DshMsg].self, from: Data(messagesRaw.utf8))) ?? [] }
     func setMessages(_ m: [DshMsg]) { if let d = try? JSONEncoder().encode(m), let s = String(data: d, encoding: .utf8) { messagesRaw = s } }
+    var memories: [String] { (try? JSONDecoder().decode([String].self, from: Data(memoriesRaw.utf8))) ?? [] }
+    func setMemories(_ m: [String]) { if let d = try? JSONEncoder().encode(m), let s = String(data: d, encoding: .utf8) { memoriesRaw = s } }
     var notes: [Note] { (try? JSONDecoder().decode([Note].self, from: Data(notesRaw.utf8))) ?? [] }
     func setNotes(_ n: [Note]) { if let d = try? JSONEncoder().encode(n), let s = String(data: d, encoding: .utf8) { notesRaw = s } }
 }
@@ -68,6 +71,7 @@ struct ContentView: View {
     @State private var customDraft = ""
     @State private var noteK = ""
     @State private var noteV = ""
+    @State private var memInput = ""
     private var dark: Bool { store.theme == "system" ? false : store.theme == "dark" }
     private var bg: Color { dark ? Color(dshHex: 0x101217) : Color(dshHex: 0xF6F7FB) }
     private var text: Color { dark ? Color(dshHex: 0xF1F3F8) : Color(dshHex: 0x181A20) }
@@ -157,6 +161,18 @@ struct ContentView: View {
             }
         }
         DshCard(dark: dark) {
+            Text("长期记忆（不限条数）").font(.custom("SourceHanSansCN-Regular", size: 18)).foregroundStyle(text)
+            Text("跨会话保存在本机；每次对话自动注入全部记忆作为系统上下文，独立于 Fusion 共享上下文。").font(.custom("SourceHanSansCN-Regular", size: 12.5)).foregroundStyle(muted)
+            HStack(spacing: 8) {
+                TextField("例如：我的项目叫 d1x，使用 crDroid 17", text: $memInput).font(.custom("SourceHanSansCN-Regular", size: 13.5)).padding(10).background(fieldBg).clipShape(RoundedRectangle(cornerRadius: 14))
+                Button("添加") { let v = memInput.trimmingCharacters(in: .whitespacesAndNewlines); if !v.isEmpty { store.setMemories(store.memories + [v]); memInput = "" } }.font(.custom("SourceHanSansCN-Regular", size: 13.5)).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 11).background(accent).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            if store.memories.isEmpty { Text("暂无长期记忆").font(.custom("SourceHanSansCN-Regular", size: 13)).foregroundStyle(muted) }
+            ForEach(Array(store.memories.enumerated()), id: \.offset) { i, m in
+                HStack { Text("• " + m).font(.custom("SourceHanSansCN-Regular", size: 13.5)).foregroundStyle(text); Spacer(); Button("删除") { var a = store.memories; a.remove(at: i); store.setMemories(a) }.font(.custom("SourceHanSansCN-Regular", size: 12.5)).foregroundStyle(.red) }.padding(10).background(fieldBg).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+        }
+        DshCard(dark: dark) {
             Text("外观").font(.custom("SourceHanSansCN-Regular", size: 18)).foregroundStyle(text)
             HStack(spacing: 6) { ForEach([("light", "浅色"), ("dark", "深色"), ("system", "跟随系统")], id: \.0) { k, label in Button { store.theme = k } label: { Text(label).font(.custom("SourceHanSansCN-Regular", size: 12.5)).foregroundStyle(store.theme == k ? accent : muted).frame(maxWidth: .infinity).padding(.vertical, 9).background(store.theme == k ? soft : fieldBg).clipShape(Capsule()) } } }
         }
@@ -176,6 +192,7 @@ struct ContentView: View {
         let model = store.custom.trimmingCharacters(in: .whitespaces).isEmpty ? dshModels[min(store.model, dshModels.count - 1)].1 : store.custom
         var msgs: [[String: String]] = Array(list.dropLast().suffix(20)).map { ["role": $0.role, "content": $0.content] }
         if !store.notes.isEmpty { let ctx = store.notes.map { "\($0.k): \($0.v)" }.joined(separator: "\n"); msgs.insert(["role": "system", "content": "【Fusion 共享上下文】\n" + ctx + "\n【调度策略】" + policies[min(store.policy, policies.count - 1)]], at: max(0, msgs.count - 1)) }
+        if !store.memories.isEmpty { msgs.insert(["role": "system", "content": "【长期记忆】\n" + store.memories.map { "- \($0)" }.joined(separator: "\n")], at: 0) }
         guard let url = URL(string: store.base.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/chat/completions") else { status = "API 地址无效"; sending = false; return }
         var req = URLRequest(url: url); req.httpMethod = "POST"; req.timeoutInterval = 95
         req.setValue("application/json", forHTTPHeaderField: "Content-Type"); req.setValue("Bearer \(store.key)", forHTTPHeaderField: "Authorization")
