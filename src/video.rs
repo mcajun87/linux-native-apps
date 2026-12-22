@@ -452,6 +452,17 @@ impl App {
         self.play_episode(eps[new_pos as usize].clone(), season.title.clone(), cover);
     }
 
+    /// 通用远程/本地视频原生播放入口（供抖音真实推荐流、红果/西饭分集播放及已下载文件复用）。
+    pub fn play_remote_video(self: &Rc<Self>, title: &str, subtitle: &str, url: &str, referer: &str, duration: f64, accent_mode: Mode, history_kind: &str, history_sub: &str, vret: VideoReturn) {
+        if url.trim().is_empty() { self.toast("该视频没有可用的播放地址"); return; }
+        self.music.stop();
+        { let mut s = self.state.borrow_mut(); s.now_playing = None; s.current_ep = None; s.video_return = vret; }
+        self.push_history(history_kind, title, history_sub);
+        let (loading, _) = self.build_video_page(title, subtitle, accent_mode);
+        loading.set_markup("<span foreground='#ffffff' alpha='85%' size='x-large'>正在缓冲视频…</span>");
+        self.video.load(url, referer, duration.max(0.0), true);
+    }
+
     pub fn play_local_video(self: &Rc<Self>, index: usize) {
         let v = match self.state.borrow().local_videos.get(index).cloned() { Some(v) => v, None => { self.toast("视频不存在"); return; } };
         if !std::path::Path::new(&v.path).exists() { self.toast("本地视频文件不存在，可能已被移动"); return; }

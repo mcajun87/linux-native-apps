@@ -72,6 +72,8 @@ pub enum CardAction {
     Song { index: usize },
     Book { index: usize },
     LocalVideo { index: usize },
+    DyVideo { index: usize },
+    HgSeries { index: usize },
 }
 #[derive(Clone, Debug)]
 pub struct CardItem {
@@ -574,5 +576,7 @@ pub fn request_image(url: &str, referer: &str) {
 pub fn image_referer(url: &str) -> &'static str {
     if url.contains("hdslb.com") || url.contains("bili") { BILI_REF }
     else if url.contains("music.126.net") { "https://music.163.com/" }
+    else if url.contains("douyinpic.com") || url.contains("douyin.com") || url.contains("byteimg.com") || url.contains("bytedance.com") || url.contains("ixigua") { "https://www.douyin.com/" }
+    else if url.contains("hongguoduanju.com") || url.contains("youlishipin.com") || url.contains("xifan") { "https://hongguoduanju.com/" }
     else { "https://www.bilibili.com/" }
 }

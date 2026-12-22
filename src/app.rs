@@ -14,7 +14,7 @@ use crate::theme::{self, pal, Mode};
 use crate::widgets;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Page { Home, Season, Video, MusicHome, Music, Reader }
+pub enum Page { Home, Season, Video, MusicHome, Music, Reader, HgDetail }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum BiliView { Pgc(usize), Hot, Rank, Search }
@@ -34,7 +34,7 @@ pub struct ReaderState {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum VideoReturn { Home, Season(u64) }
+pub enum VideoReturn { Home, Season(u64), HgDetail }
 
 pub struct State {
     pub mode: Mode, pub dark: bool, pub gen: u64, pub page: Page,
@@ -61,6 +61,12 @@ pub struct State {
     pub lyric_placeholder: Option<Label>,
     pub pinned: bool,
     pub reader_ui: Option<Rc<crate::reader::ReaderUi>>,
+    // 抖音真实匿名推荐流 / 搜索（mydouyin-native 合并）
+    pub dy_videos: Vec<crate::douyin::DyVideo>, pub dy_loaded_key: String, pub dy_error: Option<String>, pub dy_refresh_idx: u32,
+    // 红果 / 西饭真实目录、搜索、分屏详情与下载（hongguo-native 合并）
+    pub hg_series: Vec<crate::hg_model::Series>, pub hg_loaded_key: String, pub hg_error: Option<String>,
+    pub hg_detail: Option<crate::hg_model::Detail>, pub hg_detail_error: Option<String>, pub hg_ep_selected: u32,
+    pub hg_downloads: Vec<crate::hg_ui::HgDownloadView>,
 }
 
 pub struct App {
@@ -230,6 +236,8 @@ impl App {
                 now_playing: None, current_idx: 0, playing_wait: false, liked: false, repeat: 0, show_trans: true, show_lyrics: true,
                 history: vec![], dock_active: 1, alive_video: None, alive_music: None, alive_reader: None,
                 lyrics_data: None, lyric_labels: None, lyrics_box: None, lyrics_scroll: None, trans_labels: None, music_status: None, lyric_placeholder: None, pinned: false, reader_ui: None,
+                dy_videos: vec![], dy_loaded_key: String::new(), dy_error: None, dy_refresh_idx: 0,
+                hg_series: vec![], hg_loaded_key: String::new(), hg_error: None, hg_detail: None, hg_detail_error: None, hg_ep_selected: 1, hg_downloads: vec![],
             }),
             css_provider: RefCell::new(None), video: Rc::new(VideoEngine::new()), music: Rc::new(MusicEngine::new()), toast_gen: Cell::new(0), assets,
         });
@@ -291,6 +299,22 @@ impl App {
                 });
                 self.right_box.pack_start(&pin.area, false, false, 0);
                 if mode == Mode::Douyin || mode == Mode::Hongguo {
+                    // 刷新：清空当前缓存，抖音重新拉取匿名推荐流，红果重新拉取当前榜单/栏目或搜索结果
+                    let a_ref = self.clone();
+                    let refresh = text_button("刷新", "ghost-btn", move || {
+                        {
+                            let mut s = a_ref.state.borrow_mut();
+                            if mode == Mode::Douyin { s.dy_loaded_key.clear(); s.dy_error = None; s.dy_refresh_idx = s.dy_refresh_idx.wrapping_add(1); }
+                            else { s.hg_loaded_key.clear(); s.hg_error = None; }
+                        }
+                        a_ref.render_home();
+                    });
+                    self.right_box.pack_start(&refresh, false, false, 0);
+                    if mode == Mode::Hongguo {
+                        let a_dl = self.clone();
+                        let dl = text_button("下载", "ghost-btn", move || a_dl.show_hg_downloads_dialog());
+                        self.right_box.pack_start(&dl, false, false, 0);
+                    }
                     let a_imp = self.clone();
                     let imp = text_button("导入", "ghost-btn", move || a_imp.import_local_video());
                     self.right_box.pack_start(&imp, false, false, 0);
@@ -510,6 +534,7 @@ impl App {
             s.search_active = false; s.search_query = String::new(); s.season = None; s.current_ep = None;
             s.video_filter = 0; s.book_filter = 0; s.now_playing = None; s.songs_title.clear(); s.songs_source.clear();
             s.toplists.clear(); s.playlist = None; s.songs.clear(); s.current_toplist = 0;
+            s.hg_detail = None; s.hg_detail_error = None; s.hg_ep_selected = 1;
             s.dock_active = match mode { Mode::Netease => 1, Mode::Fanqie => 1, Mode::Weread => 1, _ => 1 };
         }
         self.search_entry.set_text("");
@@ -528,6 +553,7 @@ impl App {
                 let ret = self.state.borrow().video_return;
                 match ret {
                     VideoReturn::Season(sid) => { self.open_season(sid, false); }
+                    VideoReturn::HgDetail => { self.render_hg_detail_current(); }
                     VideoReturn::Home => { self.state.borrow_mut().page = Page::Home; self.render_home(); }
                 }
             }
@@ -540,6 +566,7 @@ impl App {
                 self.state.borrow_mut().page = Page::Home;
                 self.render_home();
             }
+            Page::HgDetail => { self.state.borrow_mut().page = Page::Home; self.render_home(); }
         }
     }
 
@@ -567,8 +594,8 @@ impl App {
             Mode::Netease => "当前版本使用网易云公开匿名接口：排行榜、歌单、搜索、双语歌词与免费歌曲试听均可使用。VIP / 无版权歌曲会明确提示无法播放。",
             Mode::Fanqie => "番茄小说云端书城需要官方 App 签名与账号登录，本 Linux 原生版未伪造登录态；当前为本地书库与 TXT 书源，阅读、分页、目录、书签均为原生实现。",
             Mode::Weread => "微信读书云端书架需要微信扫码登录与私有接口，本版本未接入；当前展示本地书架并复用原生双页阅读器。",
-            Mode::Douyin => "抖音网页接口需要 a_bogus / X-Bogus 签名与登录态，本版本未伪造；当前为本地短片库，可导入本地视频并用原生播放器播放。",
-            Mode::Hongguo => "红果短剧接口需要签名设备身份与登录态，本版本未伪造；当前为本地短剧场，可导入本地视频并用原生播放器播放。",
+            Mode::Douyin => "抖音匿名推荐流已接入：ttwid 匿名设备注册 + a_bogus 签名获取真实推荐视频，支持匿名搜索、封面与大图预览，点击即可用原生 ffmpeg 播放器播放；另保留本地片库与导入。需要账号登录的互动功能未伪造登录态。",
+            Mode::Hongguo => "红果 / 西饭公开接口已接入：官网热播榜、真人剧/漫剧/AI剧目录、西饭官方 App 聚合目录、双源搜索、分集详情、原生播放与分集下载均可用，无需登录；锁定分集受来源权限限制。",
         }));
         desc.set_line_wrap(true); desc.set_max_width_chars(48); desc.set_halign(Align::Start); desc.style_context().add_class("detail-desc");
         boxv.pack_start(&title, false, false, 0); boxv.pack_start(&desc, false, false, 0);
@@ -593,7 +620,7 @@ impl App {
         let b_light = text_button("浅色", if !dark { "accent-btn" } else { "ghost-btn" }, move || { a2.state.borrow_mut().dark = false; a2.apply_theme(true); a2.render_home(); a2.show_settings_dialog(); });
         row.pack_start(&b_dark, false, false, 0); row.pack_start(&b_light, false, false, 0);
         let info = Label::new(Some(&format!(
-            "Jvideo Linux 原生版 0.12.0\n纯 Rust + GTK3 / Cairo 原生绘制，不含 WebView / Electron / Python\n按 deepfry666/jvideo（Apache-2.0）源码与界面重制\n\n接口状态：B 站匿名接口与网易云匿名接口实时可用；抖音 / 红果 / 番茄 / 微信读书为本地模式\n媒体后端：系统 ffmpeg 解码视频帧 → Cairo 绘制；ffplay 输出声音\n主题：{} · 当前模式：{}",
+            "Jvideo Linux 原生版 0.13.0\n纯 Rust + GTK3 / Cairo 原生绘制，不含 WebView / Electron / Python\n按 deepfry666/jvideo（Apache-2.0）源码与界面，合并 mydouyin-native 与 hongguo-native\n\n接口状态：B 站 / 网易云 / 抖音匿名推荐流与搜索 / 红果官网与西饭 App 目录实时可用；番茄 / 微信读书为本地模式\n媒体后端：系统 ffmpeg 解码视频帧 → Cairo 绘制；ffplay 输出声音\n主题：{} · 当前模式：{}",
             if dark { "深色" } else { "浅色" }, self.state.borrow().mode.brand()
         )));
         info.set_halign(Align::Start); info.set_line_wrap(true); info.set_max_width_chars(48); info.style_context().add_class("detail-desc");
@@ -754,10 +781,10 @@ impl App {
                 self.load_bili_grid(holder);
             }
             Mode::Douyin => {
-                let names = ["全部", "公开课", "游戏", "二次元", "音乐", "影视", "美食", "知识", "小剧场", "生活vlog", "体育", "旅行", "亲子", "动物", "三农", "汽车", "美妆穿搭"];
+                let names = ["推荐", "本地片库"];
                 let tabs_wrap = GtkBox::new(gtk::Orientation::Horizontal, 0);
                 tabs_wrap.set_margin_start(4); tabs_wrap.set_margin_top(6); tabs_wrap.set_margin_bottom(8);
-                let active_idx = self.state.borrow().video_filter;
+                let active_idx = self.state.borrow().video_filter.min(names.len() - 1);
                 for (i, name) in names.iter().enumerate() {
                     let label = Label::new(Some(name));
                     let btn = Button::new(); btn.add(&label);
@@ -768,6 +795,9 @@ impl App {
                     btn.connect_clicked(move |_| { a.state.borrow_mut().video_filter = i; a.state.borrow_mut().dock_active = 1; a.render_home(); });
                     tabs_wrap.pack_start(&btn, false, false, 0);
                 }
+                let hint = if self.state.borrow().search_active { format!("抖音搜索 “{}”", self.state.borrow().search_query) } else { "匿名推荐流 · ttwid + a_bogus 签名 · 点击卡片原生播放".to_string() };
+                let hint_l = Label::new(Some(&hint)); hint_l.style_context().add_class("faint"); hint_l.set_valign(Align::Center); hint_l.set_margin_start(10);
+                tabs_wrap.pack_start(&hint_l, false, false, 0);
                 let hscroll = ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
                 hscroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
                 hscroll.set_propagate_natural_height(true);
@@ -783,8 +813,8 @@ impl App {
             Mode::Hongguo => {
                 let tabs_wrap = GtkBox::new(gtk::Orientation::Horizontal, 0);
                 tabs_wrap.set_margin_start(4); tabs_wrap.set_margin_top(6); tabs_wrap.set_margin_bottom(8);
-                let names = ["推荐", "真人剧", "漫剧"];
-                let active_idx = self.state.borrow().video_filter;
+                let names = ["热播榜", "真人剧", "漫剧", "AI剧", "西饭目录", "本地片库"];
+                let active_idx = self.state.borrow().video_filter.min(names.len() - 1);
                 for (i, name) in names.iter().enumerate() {
                     let label = Label::new(Some(name));
                     let btn = Button::new(); btn.add(&label);
@@ -795,10 +825,16 @@ impl App {
                     btn.connect_clicked(move |_| { a.state.borrow_mut().video_filter = i; a.state.borrow_mut().dock_active = 1; a.render_home(); });
                     tabs_wrap.pack_start(&btn, false, false, 0);
                 }
-                let hint = Label::new(Some("离线本地短剧场 · 导入本地视频即可播放"));
-                hint.style_context().add_class("faint"); hint.set_valign(Align::Center); hint.set_margin_start(6);
-                tabs_wrap.pack_start(&hint, false, false, 0);
-                page_shell.pack_start(&tabs_wrap, false, false, 0);
+                let hint = if self.state.borrow().search_active { format!("红果 + 西饭双源搜索 “{}”", self.state.borrow().search_query) } else { "红果官网公开目录 + 西饭官方 App 聚合目录".to_string() };
+                let hint_l = Label::new(Some(&hint));
+                hint_l.style_context().add_class("faint"); hint_l.set_valign(Align::Center); hint_l.set_margin_start(10);
+                tabs_wrap.pack_start(&hint_l, false, false, 0);
+                let hscroll = ScrolledWindow::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+                hscroll.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Never);
+                hscroll.set_propagate_natural_height(true);
+                hscroll.set_size_request(-1, 48);
+                hscroll.add(&tabs_wrap);
+                page_shell.pack_start(&hscroll, false, false, 0);
                 page_shell.pack_start(&scroll, true, true, 0);
                 page_root.pack_start(&page_shell, true, true, 0);
                 self.content.pack_start(&page_root, true, true, 0);
@@ -945,11 +981,8 @@ impl App {
         let s = self.state.borrow();
         let mode = s.mode;
         let q = if s.search_active { s.search_query.to_lowercase() } else { String::new() };
-        let filter_name: Option<String> = match mode {
-            Mode::Douyin => { let names = ["全部", "公开课", "游戏", "二次元", "音乐", "影视", "美食", "知识", "小剧场", "生活vlog", "体育", "旅行", "亲子", "动物", "三农", "汽车", "美妆穿搭"]; let n = names.get(s.video_filter).copied().unwrap_or("全部"); if n == "全部" { None } else { Some(n.to_string()) } }
-            Mode::Hongguo => match s.video_filter { 0 => None, 1 => Some("真人剧".into()), 2 => Some("漫剧".into()), _ => None },
-            _ => None,
-        };
+        let filter_name: Option<String> = None;
+        let _ = mode;
         let mut idxs: Vec<usize> = s.local_videos.iter().enumerate().filter(|(i, v)| {
             let ok_cat = match &filter_name {
                 None => true,
@@ -958,7 +991,6 @@ impl App {
             let ok_q = q.is_empty() || v.title.to_lowercase().contains(&q) || v.desc.to_lowercase().contains(&q) || v.subtitle.to_lowercase().contains(&q);
             ok_cat && ok_q
         }).map(|(i, _)| i).collect();
-        if mode == Mode::Hongguo && s.video_filter == 0 { idxs.sort_by_key(|i| (if *i >= 3 { 0 } else { 1 }, *i)); }
         idxs
     }
 
@@ -973,7 +1005,7 @@ impl App {
         c
     }
 
-    fn fill_douyin_grid(self: &Rc<Self>, holder: &GtkBox) {
+    pub fn fill_douyin_local_grid(self: &Rc<Self>, holder: &GtkBox) {
         for c in holder.children() { holder.remove(&c); }
         let idxs = self.filtered_local_videos();
         let boxv = GtkBox::new(gtk::Orientation::Vertical, 8);
@@ -1030,7 +1062,7 @@ impl App {
         holder.pack_start(&boxv, false, false, 0); holder.show_all();
     }
 
-    fn fill_hongguo_grid(self: &Rc<Self>, holder: &GtkBox) {
+    pub fn fill_hongguo_local_grid(self: &Rc<Self>, holder: &GtkBox) {
         for c in holder.children() { holder.remove(&c); }
         let idxs = self.filtered_local_videos();
         if idxs.is_empty() {
@@ -1133,7 +1165,7 @@ impl App {
                 return;
             }
         }
-        { let mut s = self.state.borrow_mut(); s.search_active = true; s.search_query = keyword; s.search_active = true; }
+        { let mut s = self.state.borrow_mut(); s.search_active = true; s.search_query = keyword; if mode == Mode::Douyin || mode == Mode::Hongguo { s.video_filter = 0; } }
         match mode {
             Mode::Bili => { self.state.borrow_mut().bili_view = BiliView::Search; self.render_home(); }
             Mode::Netease => { self.render_music_home(true); }
@@ -1158,6 +1190,8 @@ impl App {
             CardAction::Song { index } => self.play_song(index),
             CardAction::Book { index } => self.open_reader(index),
             CardAction::LocalVideo { index } => self.play_local_video(index),
+            CardAction::DyVideo { index } => self.play_dy_video(index),
+            CardAction::HgSeries { index } => self.open_hg_detail_by_index(index),
         }
     }
 }

@@ -336,11 +336,14 @@ pub fn cover_card(app: &Rc<App>, item: CardItem, opts: CardOpts) -> DrawingArea 
         let p = pal(dark, mode);
         let is_pgc = matches!(item_d.action, CardAction::Pgc { .. });
         let is_local = matches!(item_d.action, CardAction::LocalVideo { .. });
+        let is_dy = matches!(item_d.action, CardAction::DyVideo { .. });
+        let is_hg = matches!(item_d.action, CardAction::HgSeries { .. });
+        let is_video = is_local || is_dy || is_hg;
         let is_book = matches!(item_d.action, CardAction::Book { .. });
         let is_song = matches!(item_d.action, CardAction::Song { .. });
         let landscape = item_d.style == CardStyle::Landscape;
         let title_h = if opts.show_title { 44.0 } else { 0.0 };
-        let cover_h = if landscape { h - title_h } else if is_pgc && !opts.show_title { h } else if is_local && matches!(item_d.style, CardStyle::Landscape) { h - title_h } else if is_book || opts.show_title || is_local { h - title_h - (if opts.category { 0.0 } else { 0.0 }) } else { h };
+        let cover_h = if landscape { h - title_h } else if is_pgc && !opts.show_title { h } else if is_video && matches!(item_d.style, CardStyle::Landscape) { h - title_h } else if is_book || opts.show_title || is_video { h - title_h } else { h };
         let cover_h = cover_h.max(60.0);
         let r = 10.0;
         // ---- 封面 ----
@@ -367,7 +370,7 @@ pub fn cover_card(app: &Rc<App>, item: CardItem, opts: CardOpts) -> DrawingArea 
         }
         if !drew_img {
             let tint = if item_d.tint != 0 { item_d.tint } else { if mode == Mode::Weread { 0x2f7fd6 } else { tint_for(&item_d.title, mode.index() as u32 + if opts.wechat { 3 } else { 0 }) } };
-            let label = if is_book { if opts.wechat { "微信读书 · 本地书架" } else { "Jvideo 本地书库" } } else if is_local { "Jvideo 本地短片" } else { "" };
+            let label = if is_book { if opts.wechat { "微信读书 · 本地书架" } else { "Jvideo 本地书库" } } else if is_local { "Jvideo 本地短片" } else if is_dy { "抖音 · 原生播放" } else if is_hg { "红果短剧 · 原生播放" } else { "" };
             draw_gradient_cover(cr, 0.0, 0.0, w, cover_h, &item_d.title, tint, dark, label);
             if is_book {
                 // 书名下方作者小字
@@ -375,7 +378,7 @@ pub fn cover_card(app: &Rc<App>, item: CardItem, opts: CardOpts) -> DrawingArea 
             }
         }
         // 底部/顶部渐变增强可读性
-        if landscape || is_pgc || (is_local && !landscape) || opts.feature {
+        if landscape || is_pgc || (is_video && !landscape) || opts.feature {
             let g = cairo::LinearGradient::new(0.0, cover_h * 0.55, 0.0, cover_h);
             g.add_color_stop_rgba(0.0, 0.0, 0.0, 0.0, 0.0);
             g.add_color_stop_rgba(1.0, 0.0, 0.0, 0.0, 0.78);
@@ -403,9 +406,17 @@ pub fn cover_card(app: &Rc<App>, item: CardItem, opts: CardOpts) -> DrawingArea 
                 text(cr, &label, w - 15.0 - tw, cover_h - 12.5, 12.5, true, (1.0, 0.88, 0.6, 0.98), false);
             }
         } else if landscape {
-            // 左下角播放量 / 本地标识，右下角时长
-            let left_txt = if is_local { "▶ 本地 · 离线".to_string() } else { format!("▶ {}", item_d.extra.split(" · ").next().unwrap_or("").trim_start_matches('▶').trim()) };
-            text(cr, &left_txt, 12.0, cover_h - 11.0, 12.0, true, (1.0, 1.0, 1.0, 0.94), false);
+            // 左下角播放量 / 本地标识，右下角时长；抖音大卡（feature）改为作者 + 文案叠层
+            let dy_feature = opts.feature && is_dy;
+            if !dy_feature {
+                let left_txt = if is_local { "▶ 本地 · 离线".to_string() } else { format!("▶ {}", item_d.extra.split(" · ").next().unwrap_or("").trim_start_matches('▶').trim()) };
+                text(cr, &left_txt, 12.0, cover_h - 11.0, 12.0, true, (1.0, 1.0, 1.0, 0.94), false);
+            }
+            if dy_feature {
+                let author = if item_d.subtitle.starts_with('@') { item_d.subtitle.clone() } else { format!("@{}", item_d.subtitle) };
+                text(cr, &ellipsize(&author, (w / 14.0) as usize), 16.0, cover_h - 44.0, 14.0, true, (1.0, 1.0, 1.0, 0.92), false);
+                text_wrapped(cr, &item_d.desc, 16.0, cover_h - 24.0, (w - 96.0).max(120.0), 14.0, false, (1.0, 1.0, 1.0, 0.96), 18.0, 1, false);
+            }
             if !item_d.score.is_empty() && item_d.extra.contains('·') {
                 // noop
             }
@@ -426,12 +437,13 @@ pub fn cover_card(app: &Rc<App>, item: CardItem, opts: CardOpts) -> DrawingArea 
                 let tw = cr.text_extents(&item_d.score).map(|e| e.width()).unwrap_or(0.0);
                 text(cr, &item_d.score, w - tw - 11.0, cover_h - 11.0, 15.0, true, if dark { (1.0, 0.64, 0.28, 1.0) } else { (0.88, 0.54, 0.20, 1.0) }, false);
             }
-        } else if is_local {
-            let ep = if item_d.extra.is_empty() { "全1集".to_string() } else { item_d.extra.clone() };
-            text(cr, &ep, 11.0, cover_h - 12.0, 13.5, true, (1.0, 1.0, 1.0, 0.98), false);
+        } else if is_video {
+            let ep = if item_d.extra.is_empty() { if is_local { "全1集".to_string() } else { String::new() } } else { item_d.extra.clone() };
+            if !ep.is_empty() { text(cr, &ep, 11.0, cover_h - 12.0, 13.5, true, (1.0, 1.0, 1.0, 0.98), false); }
             if opts.feature {
                 // 大卡底部叠层：作者 + 文案
-                text(cr, &format!("@{}", item_d.subtitle), 16.0, cover_h - 42.0, 13.0, true, (1.0, 1.0, 1.0, 0.86), false);
+                let author = if item_d.subtitle.starts_with('@') { item_d.subtitle.clone() } else { format!("@{}", item_d.subtitle) };
+                text(cr, &ellipsize(&author, (w / 14.0) as usize), 16.0, cover_h - 42.0, 13.0, true, (1.0, 1.0, 1.0, 0.86), false);
                 text_wrapped(cr, &item_d.desc, 16.0, cover_h - 22.0, w - 32.0, 14.0, false, (1.0, 1.0, 1.0, 0.95), 18.0, 1, false);
             }
         }
