@@ -1,6 +1,6 @@
 [package]
 name = "doubao-web"
-version = "3.0.0"
+version = "3.0.1"
 edition = "2021"
 description = "豆包网页版独立入口（纯 Rust，用系统默认浏览器打开官网，不内嵌网页）"
 publish = false

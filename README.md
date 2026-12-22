@@ -1,3 +1,10 @@
+# 豆包网页版 3.0.1 审计
+
+- 版本号同步至 3.0.1（Cargo / CLI / deb / AppImage）。
+- 保持纯 Rust 独立系统浏览器入口，不含内嵌网页/WebView，无系统电源动作；`--version`、`--url`、`--no-open` 行为确认正常。
+
+---
+
 # Linux 原生桌面软件
 
 用 Rust + GTK3 编写的低内存 Linux 原生桌面软件集合，按软件分分支维护：

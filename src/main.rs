@@ -3,7 +3,7 @@
 use std::process::{Command, Stdio};
 
 const URL: &str = "https://www.doubao.com/chat/";
-const VERSION: &str = "3.0.0";
+const VERSION: &str = "3.0.1";
 
 fn open_browser() -> Result<(), String> {
     let mut last = String::new();

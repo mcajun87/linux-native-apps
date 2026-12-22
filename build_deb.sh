@@ -3,7 +3,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$ROOT/dist}"
-VER="3.0.0"
+VER="3.0.1"
 BIN="$ROOT/target/release/doubao-web"
 [ -x "$BIN" ] || { echo "找不到 target/release/doubao-web，请先 cargo build --release --offline"; exit 1; }
 STAGE="$(mktemp -d /tmp/doubao-web-deb.XXXXXX)"
@@ -27,7 +27,7 @@ Keywords=Doubao;豆包;网页版;Web;
 StartupNotify=true
 DESK
 cat > "$STAGE/usr/share/doc/doubao-web/README.md" <<'DOC'
-# 豆包网页版 v3.0.0 — 独立入口（纯 Rust）
+# 豆包网页版 v3.0.1 — 独立入口（纯 Rust）
 
 网页是网页：本入口不内嵌网页、不含 WebView、不包含任何账号同步或本地任务代码。
 它只是一个用 Rust 写的系统启动器，运行 `xdg-open https://www.doubao.com/chat/`，在你的默认浏览器里打开豆包官网。
