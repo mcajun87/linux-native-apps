@@ -1,0 +1,11 @@
+[package]
+name = "thinkpad-native-windows"
+version = "2.0.1"
+edition = "2021"
+[dependencies]
+eframe = { version = "0.29", default-features = false, features = ["glow", "default_fonts"] }
+[profile.release]
+opt-level = 2
+lto = "thin"
+strip = true
+codegen-units = 1
