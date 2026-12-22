@@ -20,7 +20,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use ui::Ui;
 
-const APP_VERSION: &str = "3.6.0";
+const APP_VERSION: &str = "3.6.1";
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

@@ -157,7 +157,7 @@ fn refresh_status(ui: &Ui) {
 fn run(parent: Option<&Window>) -> Window {
     ensure_css();
     let window = Window::new(gtk::WindowType::Toplevel);
-    window.set_title("豆包连接 · 豆包电脑版 v3.6.0");
+    window.set_title("豆包连接 · 豆包电脑版 v3.6.1");
     window.set_default_size(1160, 820);
     window.set_position(WindowPosition::Center);
     if let Some(p) = parent { window.set_transient_for(Some(p)); }
@@ -302,7 +302,7 @@ fn run(parent: Option<&Window>) -> Window {
 
     root.pack_start(&body, true, true, 0);
 
-    let footer = lab("就绪 · 豆包连接原生模块 v3.6.0（本地 OpenAI 兼容桥，默认端口 18764）", "");
+    let footer = lab("就绪 · 豆包连接原生模块 v3.6.1（本地 OpenAI 兼容桥，默认端口 18764）", "");
     footer.style_context().add_class("cn-footer");
     root.pack_start(&footer, false, false, 0);
 
@@ -416,7 +416,7 @@ fn run(parent: Option<&Window>) -> Window {
     }
 
     refresh_status(&ui);
-    ui.footer.set_text("就绪 · 豆包连接原生模块 v3.6.0（本地 OpenAI 兼容桥，默认端口 18764）");
+    ui.footer.set_text("就绪 · 豆包连接原生模块 v3.6.1（本地 OpenAI 兼容桥，默认端口 18764）");
     window.show_all();
     window.clone()
 }

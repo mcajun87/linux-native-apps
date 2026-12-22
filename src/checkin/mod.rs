@@ -116,6 +116,12 @@ pub fn save(data: &CheckinData) -> Result<(), String> {
     let text = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
     let mut f = fs::OpenOptions::new().create(true).truncate(true).write(true).mode(0o600).open(store_path()).map_err(|e| format!("写入失败：{}", e))?;
     f.write_all(text.as_bytes()).map_err(|e| e.to_string())?;
+    // 已存在的旧文件 mode(0o600) 不会生效：统一收紧为仅当前用户可读写，避免 Cookie/Token 泄露
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(store_path(), fs::Permissions::from_mode(0o600)).map_err(|e| format!("设置权限失败：{}", e))?;
+    }
     Ok(())
 }
 
@@ -661,7 +667,7 @@ fn codearts_request(ak: &str, sk: &str, st: &str, method: &str, url: &str, body:
     let sig = hmac_sha256(sk.as_bytes(), string_to_sign.as_bytes()).iter().map(|b| format!("{:02x}", b)).collect::<String>();
     let auth = format!("SDK-HMAC-SHA256 Access={},SignedHeaders={},Signature={}", ak, signed_headers, sig);
     let mut headers: Vec<(&str, String)> = vec![("Authorization", auth), ("Agent-Type", "PromptCenter".into()), ("X-Language", "zh-cn".into()), ("content-type", "application/json".into())];
-    for (k, v) in &signed { if k == "x-sdk-date" || k == "x-sdk-content-sha256" || k == "x-security-token" { headers.push((Box::leak(k.clone().into_boxed_str()), v.clone())); } }
+    for (k, v) in &signed { if k == "x-sdk-date" || k == "x-sdk-content-sha256" || k == "x-security-token" { headers.push((k.as_str(), v.clone())); } }
     http(method, url, &headers, body)
 }
 fn codearts_unwrap(v: &Value) -> Result<Value, String> {

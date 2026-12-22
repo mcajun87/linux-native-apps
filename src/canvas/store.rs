@@ -366,6 +366,11 @@ impl CanvasShared {
         if let Ok(s) = serde_json::to_string_pretty(&p) {
             let tmp = path.with_extension("json.tmp");
             if fs::write(&tmp, &s).is_ok() {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+                }
                 let _ = fs::rename(&tmp, &path);
             }
         }

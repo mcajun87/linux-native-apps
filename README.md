@@ -1,4 +1,4 @@
-# 豆包电脑版 · Linux 原生桌面客户端 v3.6.0（纯 Rust + GTK3，不内嵌网页）
+# 豆包电脑版 · Linux 原生桌面客户端 v3.6.1（纯 Rust + GTK3，不内嵌网页）
 
 用 Rust + GTK3 编写的独立 Linux 桌面软件，不是网页壳（不使用 Electron / Tauri / WebView / Python），
 界面照 Windows 端豆包桌面客户端（工作模式）布局还原。**网页是网页、电脑版是电脑版、官方 Windows 版（Wine）是另一个独立软件，三者分开。**
@@ -47,15 +47,15 @@
 - 画布助手：侧栏「▷ 画布助手」入口 + 独立窗口 `--canvas-gui`，账号池 / 任务队列 / 豆包·画布·弹窗·即梦四模式 / 本地插件 HTTP API（v3.3.0 新增）。
 - 豆包驿站：侧栏「❖ 豆包驿站」入口 + 独立窗口 `--dock-gui`，多账号池 / 在线工作模型目录与偏好 / 额度与每日签到 / 工作模式流式对话（可见思考）/ 签名桥（官方客户端 CDP）与直连兼容 / 活动记录 / 备份导入导出（v3.4.0 新增）。
 - 豆包连接：侧栏「⇄ 豆包连接」入口 + 独立窗口 `--connect-gui`，本地 OpenAI 兼容桥 `http://127.0.0.1:18764/v1`，复用豆包驿站登录态调用豆包模型，支持流式 SSE / 工具调用 / 会话复用 / 标题本地回答 / 单飞队列 / 在线测试（v3.5.0 新增）。
-- 签到中心：侧栏「✓ 签到中心」入口 + 独立窗口 `--checkin-gui`，按 dsh-checkin-all 1.5.12 语义纯 Rust 原生实现：豆包 / WPS 灵犀 / 百度 DuMate / AStudio / Qoder 国内+国际 / Trae / WorkBuddy 国内+国际 / 小浣熊 / 天翼 AI / LobsterAI / 华为 CodeArts / DIY 自定义服务，多账号独立记账 + Epic 免费游戏清单（v3.6.0 新增）。
-- 小豆邀请码：侧栏「🎟 小豆邀请码」入口 + 独立窗口 `--invite-gui`，只读聚合接力豆实时看板（有效码/剩余名额/项目码池/动态）与小豆指南公开码池（复制/打开领码页）（v3.6.0 新增）。
-- 界面规范：新窗口按「澎湃大标题骨架 + Material You 3 动态紫调色板 + M3 Expressive 大圆角/胶囊按钮/状态胶囊」实现，全窗口统一使用随包开源源思黑体（Source Han Sans CN）；豆包连接、豆包驿站、画布助手与主界面 CSS 也已补思源黑体字体声明（v3.6.0 起）。
+- 签到中心：侧栏「✓ 签到中心」入口 + 独立窗口 `--checkin-gui`，按 dsh-checkin-all 1.5.12 语义纯 Rust 原生实现：豆包 / WPS 灵犀 / 百度 DuMate / AStudio / Qoder 国内+国际 / Trae / WorkBuddy 国内+国际 / 小浣熊 / 天翼 AI / LobsterAI / 华为 CodeArts / DIY 自定义服务，多账号独立记账 + Epic 免费游戏清单（v3.6.1 新增）。
+- 小豆邀请码：侧栏「🎟 小豆邀请码」入口 + 独立窗口 `--invite-gui`，只读聚合接力豆实时看板（有效码/剩余名额/项目码池/动态）与小豆指南公开码池（复制/打开领码页）（v3.6.1 新增）。
+- 界面规范：新窗口按「澎湃大标题骨架 + Material You 3 动态紫调色板 + M3 Expressive 大圆角/胶囊按钮/状态胶囊」实现，全窗口统一使用随包开源源思黑体（Source Han Sans CN）；豆包连接、豆包驿站、画布助手与主界面 CSS 也已补思源黑体字体声明（v3.6.1 起）。
 - 桌面壁纸：右下角「壁纸」按钮 + 原版风格壁纸面板、Steam 创意工坊 431960 / 本地图片 / GIF / 视频 / theme.json、磨砂侧栏、轮播与恢复（v3.2.0 新增）。
 - 本地电脑任务（真实执行，无需登录）：由随包安装的 Rust 二进制 `doubao-worker`（`/usr/lib/doubao-desktop/bin/doubao-worker`）执行——Word / PPT / Excel / Markdown 生成、文件夹整理（移动前必须确认）、Makefile/CMake/Cargo/Go/npm 项目识别与编译、终端命令（先确认后执行）。
 - 原生 API 对话：通过原生 HTTPS 调用火山方舟或任意 OpenAI 兼容 `/chat/completions` 接口；API Key 只保存在本机 `~/.config/doubao-desktop/state.json`。
 - 架构：Rust 主程序 + Rust 本地任务引擎，无 WebKit2GTK、无 Python、无 Electron、无内嵌网页。
 
-## v3.6.0 新增：签到中心 + 小豆邀请码中心（纯 Rust 原生）
+## v3.6.1 新增：签到中心 + 小豆邀请码中心（纯 Rust 原生）
 
 ### 签到中心（按 AIcivilization/dsh-checkin-all 1.5.12 语义）
 - 侧栏「✓ 签到中心」或 `--checkin-open` 在主程序打开；`--checkin-gui` 独立启动；数据保存在 `~/.config/doubao-desktop/checkin.json`（0600，可用 `DOUBAO_CHECKIN_DIR` 指定目录）。

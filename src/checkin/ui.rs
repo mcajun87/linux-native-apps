@@ -295,7 +295,7 @@ fn add_dialog(parent: &Window, body: GBox, list: GBox, status: Label, epic: GBox
 fn build(parent: Option<&Window>) -> Window {
     ensure_css();
     let window = Window::new(gtk::WindowType::Toplevel);
-    window.set_title("签到中心 · 豆包电脑版 v3.6.0");
+    window.set_title("签到中心 · 豆包电脑版 v3.6.1");
     window.set_default_size(1160, 840);
     window.set_position(WindowPosition::Center);
     if let Some(p) = parent { window.set_transient_for(Some(p)); }

@@ -271,7 +271,13 @@ pub fn save_data(data: &AppData) {
         let _ = fs::create_dir_all(parent);
     }
     if let Ok(s) = serde_json::to_string_pretty(data) {
-        let _ = fs::write(p, s);
+        let _ = fs::write(&p, s);
+        // state.json 含 API Key 等敏感配置，必须仅当前用户可读写
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&p, fs::Permissions::from_mode(0o600));
+        }
     }
 }
 
