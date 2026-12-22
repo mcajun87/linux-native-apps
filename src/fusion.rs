@@ -9,6 +9,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
+use std::os::unix::fs::PermissionsExt;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
 use std::thread;
@@ -214,8 +215,11 @@ pub fn load_fusion() -> FusionSettings {
 }
 
 pub fn save_fusion(s: &FusionSettings) {
-    if let Some(d) = fusion_path().parent() { let _ = fs::create_dir_all(d); }
-    let _ = fs::write(fusion_path(), serde_json::to_string_pretty(s).unwrap_or_default());
+    let p = fusion_path();
+    if let Some(d) = p.parent() { let _ = fs::create_dir_all(d); let _ = fs::set_permissions(d, fs::Permissions::from_mode(0o700)); }
+    if fs::write(&p, serde_json::to_string_pretty(s).unwrap_or_default()).is_ok() {
+        let _ = fs::set_permissions(&p, fs::Permissions::from_mode(0o600));
+    }
 }
 
 fn env_override(backend: &str) -> Option<String> {

@@ -1,3 +1,12 @@
+# DeepSeek Harness 原生版 6.1.1 审计（仅 Ubuntu 端，未完成四端）
+
+- 修复配置文件权限：`config.json`（含 API Key）、`sessions.json`、`fusion.json`、`tasks.json`、`memory.json`、`skills.json`、诊断/预设导出统一 0600，配置/数据目录 0700。
+- 诊断与预设导出不再静默忽略写入错误。
+- 版本同步至 6.1.1，新增 AppImage 打包脚本，产出 Ubuntu deb + AppImage。
+- **平台缺口：当前分支仍只有 Ubuntu 端，缺 Windows 10/11 原生端、Android 16/17/18 APK（澎湃4/ColorOS17/OneUI9.5 风格）、iPhone iOS Swift 工程；按多端标准本项标记为未完成。**
+
+---
+
 # DeepSeek Harness Desktop · Linux 原生版 v6.1.0
 
 纯 **Rust + GTK3** 原生桌面客户端（`deepseek-harness-native`）。不是 Electron/Tauri 壳，不内嵌 WebView/WebKit，不含 Python；内置浏览器为纯 Rust 原生文字视图，仅在用户主动打开时使用，需要完整网页交互时可调用系统浏览器外部打开。

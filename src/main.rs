@@ -17,12 +17,13 @@ use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
+use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-const VERSION: &str = "6.1.0";
+const VERSION: &str = "6.1.1";
 
 fn home_dir() -> PathBuf { PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/home/user".into())) }
 fn cfg_dir() -> PathBuf { home_dir().join(".config/deepseek-harness-native") }
@@ -40,9 +41,18 @@ fn run_cmd(prog: &str, args: &[&str]) -> String {
 fn load_json<T: for<'a> Deserialize<'a> + Default>(path: &PathBuf) -> T {
     fs::read_to_string(path).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
 }
+fn ensure_private_dir(d: &std::path::Path) {
+    let _ = fs::create_dir_all(d);
+    let _ = fs::set_permissions(d, fs::Permissions::from_mode(0o700));
+}
+fn write_private(path: &std::path::Path, data: &str) {
+    if let Some(d) = path.parent() { ensure_private_dir(d); }
+    if fs::write(path, data).is_ok() {
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o600));
+    }
+}
 fn save_json<T: Serialize>(path: &PathBuf, v: &T) {
-    if let Some(d) = path.parent() { let _ = fs::create_dir_all(d); }
-    let _ = fs::write(path, serde_json::to_string_pretty(v).unwrap_or_default());
+    write_private(path, &serde_json::to_string_pretty(v).unwrap_or_default());
 }
 
 fn d_base() -> String { "https://api.deepseek.com".into() }
@@ -1390,8 +1400,9 @@ impl App {
                     "configFile": cfg_path().display().to_string(), "dshProfileWebDir": format!("{}/.dsh/profiles/web", home_dir().display()),
                 });
                 let p = cfg_dir().join(format!("diagnostics-{}.json", chrono::Local::now().format("%Y%m%d-%H%M%S")));
-                let _ = fs::create_dir_all(cfg_dir());
-                match fs::write(&p, serde_json::to_string_pretty(&diag).unwrap_or_default()) { Ok(_) => st.set_text(&format!("诊断信息已导出：{}", p.display())), Err(e) => st.set_text(&format!("导出失败：{}", e)) }
+                ensure_private_dir(&cfg_dir());
+                write_private(&p, &serde_json::to_string_pretty(&diag).unwrap_or_default());
+                st.set_text(&format!("诊断信息已导出：{}", p.display()));
                 let _ = &st;
             });
         }
@@ -1406,8 +1417,9 @@ impl App {
                     "note": "不包含 API Key；可在 web-casa/DeepSeek-Harness-Desktop 中作为预设参考导入"
                 });
                 let p = cfg_dir().join(format!("export-{}.dshpreset", chrono::Local::now().format("%Y%m%d-%H%M%S")));
-                let _ = fs::create_dir_all(cfg_dir());
-                match fs::write(&p, serde_json::to_string_pretty(&preset).unwrap_or_default()) { Ok(_) => st.set_text(&format!("预设已导出：{}", p.display())), Err(e) => st.set_text(&format!("导出失败：{}", e)) }
+                ensure_private_dir(&cfg_dir());
+                write_private(&p, &serde_json::to_string_pretty(&preset).unwrap_or_default());
+                st.set_text(&format!("预设已导出：{}", p.display()));
             });
         }
         rt.pack_start(&rtin, true, true, 0); self.plugins_box.pack_start(&rt, false, false, 0);
