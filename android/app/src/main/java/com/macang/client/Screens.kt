@@ -67,12 +67,16 @@ fun MainActivity.chip(text: String, active: Boolean, onClick: () -> Unit): TextV
 }
 
 fun MainActivity.hscrollChips(): LinearLayout {
-    val hs = HorizontalScrollView(this)
-    hs.isHorizontalScrollBarEnabled = false
     val row = Ui.hbox(this)
     row.setPadding(0, 0, 0, 0)
-    hs.addView(row)
     return row
+}
+
+fun MainActivity.chipsScroll(row: LinearLayout): HorizontalScrollView {
+    val hs = HorizontalScrollView(this)
+    hs.isHorizontalScrollBarEnabled = false
+    hs.addView(row)
+    return hs
 }
 
 fun MainActivity.pillText(text: String, fg: Int, bg: Int): TextView {
@@ -150,14 +154,14 @@ fun MainActivity.buildReposTab(col: LinearLayout, g: Int) {
         val filters = listOf("all" to "全部", "public" to "公开", "private" to "私有", "archived" to "已归档")
         val frow = hscrollChips()
         for ((k, label) in filters) frow.addView(chip(label, repoFilter == k) { repoFilter = k; render() })
-        col.addView(frow)
+        col.addView(chipsScroll(frow))
         col.addView(Ui.spacer(this, 8))
         // 排序 chips
         val sorts = listOf("updated" to "最近更新", "stars" to "星标数", "name" to "名称")
         val srow = hscrollChips()
         srow.addView(Ui.label(this, "排序：", 12.5f, pal.fgMuted(), false).also { it.setPadding(0, dp(6), dp(6), 0) })
         for ((k, label) in sorts) srow.addView(chip(label, repoSort == k) { repoSort = k; render() })
-        col.addView(srow)
+        col.addView(chipsScroll(srow))
         col.addView(Ui.spacer(this, 12))
         // 过滤+排序
         var list = all.filter {
@@ -408,7 +412,7 @@ fun MainActivity.buildHotTab(col: LinearLayout, g: Int) {
     val tabs = listOf(0 to "全站热门", 1 to "我的星标", 2 to "我的仓库")
     val crow = hscrollChips()
     for ((k, label) in tabs) crow.addView(chip(label, hotTab == k) { hotTab = k; render() })
-    col.addView(crow)
+    col.addView(chipsScroll(crow))
     col.addView(Ui.spacer(this, 10))
     if (hotTab == 1 && store.token().isBlank()) { loginPrompt(col, "登录后查看你 Star 的仓库"); return }
     if (hotTab == 2 && store.token().isBlank()) { loginPrompt(col, "登录后查看我的仓库"); return }
@@ -568,7 +572,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     // 关于
     col.addView(sectionTitle("关于"))
     val about = card(14, 12)
-    about.addView(Ui.label(this, "码仓 v5.28.0 · 原生安卓版", 14f, pal.text, true))
+    about.addView(Ui.label(this, "码仓 v5.28.1 · 原生安卓版", 14f, pal.text, true))
     about.addView(Ui.spacer(this, 3))
     about.addView(Ui.label(this, "Kotlin + Android Framework 视图自绘，不内嵌 WebView / 不使用 AndroidX / Compose。数据来自 GitHub REST API。界面与功能对标上游码仓（A-9420/zh-github，MIT 许可）；采用澎湃 4 骨架 + Material You 3 / M3 Expressive 圆角与色调，随包分发开源思源黑体 CN，并支持 Android 12+ 动态取色。", 12.3f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f); Ui.fills(it) })
     about.addView(Ui.spacer(this, 8))
@@ -582,7 +586,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     about.addView(brow)
     col.addView(about)
     col.addView(Ui.spacer(this, 8))
-    val foot = Ui.label(this, "码仓 v5.28.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
+    val foot = Ui.label(this, "码仓 v5.28.1 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
     foot.gravity = Gravity.CENTER_HORIZONTAL
     col.addView(foot)
 }
@@ -686,7 +690,7 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
         val tabs = listOf("code" to "代码", "commits" to "提交", "issues" to "问题", "pulls" to "合并", "releases" to "发布", "actions" to "流水线")
         val trow = hscrollChips()
         for ((k, label) in tabs) trow.addView(chip(label, s.tab == k) { s.tab = k; s.dir = ""; render() })
-        col.addView(trow)
+        col.addView(chipsScroll(trow))
         col.addView(Ui.spacer(this, 10))
         // 星标状态后台获取
         if (store.token().isNotBlank() && s.starred == null) {
@@ -924,7 +928,7 @@ fun MainActivity.issuesTab(col: LinearLayout, s: Scr.Repo) {
     col.addView(Ui.spacer(this, 8))
     val crow = hscrollChips()
     issueStateChips(s, false, crow)
-    col.addView(crow)
+    col.addView(chipsScroll(crow))
     col.addView(Ui.spacer(this, 10))
     val body = Ui.vbox(this, 0, 0); col.addView(body)
     body.addView(loadingView("正在加载问题列表…"))
@@ -1008,7 +1012,7 @@ fun MainActivity.pullsTab(col: LinearLayout, s: Scr.Repo) {
     col.addView(Ui.spacer(this, 8))
     val crow = hscrollChips()
     issueStateChips(s, true, crow)
-    col.addView(crow)
+    col.addView(chipsScroll(crow))
     col.addView(Ui.spacer(this, 10))
     val body = Ui.vbox(this, 0, 0); col.addView(body)
     body.addView(loadingView("正在加载合并请求…"))

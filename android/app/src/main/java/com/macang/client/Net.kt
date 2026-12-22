@@ -7,7 +7,7 @@ import java.net.URL
 
 /** 原生 HTTP 客户端：只用 HttpURLConnection，不依赖任何第三方网络库。 */
 object Net {
-    const val UA = "MacangAndroid/5.27.0 (Linux; Android native)"
+    const val UA = "MacangAndroid/5.28.1 (Linux; Android native)"
 
     class HttpError(val code: Int, val body: String) : RuntimeException("HTTP $code ${body.take(120)}")
 
