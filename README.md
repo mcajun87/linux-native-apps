@@ -43,5 +43,6 @@
 
 | `ptmate-native` | PT Mate（PT伴侣）Linux 原生版 3.0.0 | Rust + GTK3 | 按 JustLookAtNow/pt_mate 3.0.0+199 Flutter 源码语义重做的私有 PT 站点客户端：内置 41 个站点预设与 M-Team/NexusPHP/NexusPHPWeb(infoFinder)/RousiPro/Unit3D/Gazelle/PigGo 适配、首页搜索/分类/标签筛选/排序分页与资料卡、多线程聚合搜索、种子详情/收藏/下载、qBittorrent v2 / Transmission RPC / ruTorrent httprpc 任务管理与 .torrent/magnet 提交、Cookie Cloud 本地 AES 解密与站点匹配同步、WebDAV 备份恢复（兼容上游 1.4.0 格式）、晴空/蓝天/月夜三主题，纯 Rust 原生无 WebView |
 | `fluxdown-native` | FluxDown 下载管理器原生版 1.0.0 | Rust + GTK3 | 按 zerx-lab/FluxDown 源码语义重做的多协议桌面下载管理器：HTTP/HTTPS 多连接动态分段与慢段接管、断点续传与暂停恢复、FTP（PASV+REST）、HLS/m3u8（master 选流 + AES-128 解密 + fMP4）、队列并发/限速/跨夜定时窗口、三级 token bucket 限速、校验值、RSS/Atom 订阅首抓仅收录历史与新条目自动入队、Webhook JSON 事件与 HMAC-SHA256 签名、任务搜索排序筛选/按剧集分组/TSV 复制/TXT 导出/重命名/删除确认、7 套主题+4 强调色与明暗切换、CLI；纯 Rust GTK3 原生无 WebView（本版未内置 BT/eD2K P2P 引擎） |
+| `bilisync-native` | Bili Sync 原生版 1.0.0 | Rust + GTK3 | 按 icezxf/bili-sync-cf 源码语义重做的 B 站视频同步到移动云盘 139 桌面客户端：UP 主投稿/收藏夹/稍后再看/合集/番剧五类源、关键词/时长/日期过滤与命名模板、B站渐进 MP4 与 DASH 音频下载、NFO/封面/弹幕 ASS、139 分片上传与删除、B站与139扫码登录、Webhook/企业微信通知、19 组 185 项设置动态表单、仪表盘/视频管理/视频详情/视频源/任务队列/日志/设置页面、深浅主题与 CLI；纯 Rust GTK3 原生无 WebView |
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
