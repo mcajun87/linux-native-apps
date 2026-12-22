@@ -194,13 +194,6 @@ class MainActivity : Activity() {
         val theme = Ui.button(this, if (store.isDark()) "浅色" else "深色", 12f, pal.text, pal.card, 18f, 13, 7, false, pal.border)
         theme.setOnClickListener { toggleTheme() }
         topbar.addView(theme)
-        topbar.addView(Ui.hspace(this, 8))
-        val plus = IconView(this, "plus", Color.WHITE, 20f)
-        plus.background = Ui.rounded(this, pal.accent, 18f)
-        plus.layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
-        plus.setPadding(dp(5), dp(5), dp(5), dp(5))
-        plus.setOnClickListener { showCreateDialog() }
-        topbar.addView(plus)
     }
 
     fun buildBottomnav() {
