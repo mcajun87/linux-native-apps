@@ -1,0 +1,20 @@
+[package]
+name = "rmmz-npc-native"
+version = "1.0.0"
+edition = "2021"
+license = "MITNC-1.0"
+description = "RMMZ_GPT_movement Linux 原生版：RPG Maker MZ NPC AI 对话/动作工坊与本地兼容服务（纯 Rust + GTK3）"
+
+[dependencies]
+gtk = "0.18"
+glib = "0.18"
+gdk = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = "thin"
+codegen-units = 1
