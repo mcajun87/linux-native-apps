@@ -1,2 +1,7 @@
 /target/
 /dist/
+/windows/target/
+/windows/Cargo.lock
+/android/.gradle/
+/android/app/build/
+/android/build/
