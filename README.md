@@ -1,4 +1,4 @@
-# DeepSeek Harness 原生版 6.1.1 审计（仅 Ubuntu 端，未完成四端）
+# DeepSeek Harness 原生版 6.1.1（Windows / Android / Ubuntu / iOS 四端源码）
 
 - 修复配置文件权限：`config.json`（含 API Key）、`sessions.json`、`fusion.json`、`tasks.json`、`memory.json`、`skills.json`、诊断/预设导出统一 0600，配置/数据目录 0700。
 - 诊断与预设导出不再静默忽略写入错误。

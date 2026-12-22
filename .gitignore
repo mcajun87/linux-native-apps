@@ -1,2 +1,6 @@
 /target/
 /dist/
+windows/target/
+android/.gradle/
+android/app/build/
+android/build/
