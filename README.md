@@ -45,4 +45,6 @@
 | `fluxdown-native` | FluxDown 下载管理器原生版 1.0.0 | Rust + GTK3 | 按 zerx-lab/FluxDown 源码语义重做的多协议桌面下载管理器：HTTP/HTTPS 多连接动态分段与慢段接管、断点续传与暂停恢复、FTP（PASV+REST）、HLS/m3u8（master 选流 + AES-128 解密 + fMP4）、队列并发/限速/跨夜定时窗口、三级 token bucket 限速、校验值、RSS/Atom 订阅首抓仅收录历史与新条目自动入队、Webhook JSON 事件与 HMAC-SHA256 签名、任务搜索排序筛选/按剧集分组/TSV 复制/TXT 导出/重命名/删除确认、7 套主题+4 强调色与明暗切换、CLI；纯 Rust GTK3 原生无 WebView（本版未内置 BT/eD2K P2P 引擎） |
 | `bilisync-native` | Bili Sync 原生版 1.0.0 | Rust + GTK3 | 按 icezxf/bili-sync-cf 源码语义重做的 B 站视频同步到移动云盘 139 桌面客户端：UP 主投稿/收藏夹/稍后再看/合集/番剧五类源、关键词/时长/日期过滤与命名模板、B站渐进 MP4 与 DASH 音频下载、NFO/封面/弹幕 ASS、139 分片上传与删除、B站与139扫码登录、Webhook/企业微信通知、19 组 185 项设置动态表单、仪表盘/视频管理/视频详情/视频源/任务队列/日志/设置页面、深浅主题与 CLI；纯 Rust GTK3 原生无 WebView |
 
+| `lensing-native` | Lensing 下载管理器原生版 1.8.4 | Rust + GTK3 | 按 Northern001/Lensing 1.8.4 源码语义重做的 Linux 原生下载管理器：HTTP/HTTPS 多连接动态分段与断点续传、镜像轮转与 503 自动降连接、限速、HLS/DASH 与 ffmpeg 无损转 MP4、音视频配对、FTP/FTPS、网盘解析器与 Cookie 网盘文件窗、yt-dlp 外部提取器、站点抓取/通配批量/HuggingFace+ModelScope 仓库与 SHA-256、SQLite 任务持久化与计划/重复调度、自动分类/后处理/on-complete、本地 HTTP API 与浏览器扩展、HTTP/SOCKS5 代理、19 种语言、诊断包与系统通知，纯 Rust GTK3 原生无 WebView |
+
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
