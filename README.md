@@ -22,15 +22,13 @@
 | `huorong-native` | 火绒安全软件 1.0.0 | Rust + GTK3 | 病毒查杀、隔离区、文件粉碎、启动项管理、系统基线检查 |
 | `ttplayer-native` | 千千静听 7.1 | Rust + GTK3 | 原版经典皮肤、真实播放、LRC 歌词、M3U 播放列表、10 段均衡器 |
 | `daily-checkin-native` | 每日签到 Linux 原生版 1.0.0 | Rust + GTK3 | 按 kgwl886/daily-checkin 源码语义重做：多站点自动签到、自定义规则编辑、运行日志与定时执行 |
-| `jvideo-native` | Jvideo 原生版 0.12.0 | Rust + GTK3 + Cairo | 按 deepfry666/jvideo 源码重做：B站/抖音/网易云/番茄书城/红果短剧六模式，原生播放与双页阅读器 |
+| `jvideo-native` | Jvideo 影音中心 0.13.0 | Rust + GTK3 + Cairo | 以 deepfry666/jvideo 六模式为底座，合并 margbug01/MyDouyin 与 yuchen0x1/HongGuo-PC：B站/网易云/番茄/微信读书 + 抖音匿名推荐流(a_bogus+SM3)与原生播放 + 红果六标签真实目录/双源搜索/详情选集/分集解析播放与后台下载管理；原 `mydouyin-native`、`hongguo-native` 已合并并删除 |
 | `lx-music-native` | 洛雪音乐原生版 1.0.0 | Rust + GTK3 | 移植 lx-music-desktop 酷我音源协议：搜索、试听、下载与进度控制，纯 Rust 原生界面 |
-| `mydouyin-native` | MyDouyin 原生版 0.3.28 | Rust + GTK3 + Cairo | 按 margbug01/MyDouyin 十模式影音客户端重做：抖音/红果/哔哩哔哩/番茄书城与原生播放器 |
 | `openhands-native` | OpenHands Agent Canvas 原生版 1.0.0 | Rust + GTK3 | 按 OpenHands Agent Canvas 重做的开发控制中心：仓库/会话/自动化任务管理，无 WebView |
 | `workbox-linux` | WorkBox for Linux 1.1.0 | Python + tkinter | 早期 Linux 原生工具集：流量监控、看图、下载、搞机助手、Odin 刷机、图吧工具箱、网盘与输入法设置 |
 | `aivideo-forge-native` | AIVideoForge 原生版 1.3.1 | Rust + GTK3 + Cairo | 按 LuluDeer/AIVideoForge 重做的多平台 AI 视频生成工作台：Seedance/火山方舟、极客智坊、APIZZZ、可灵、自定义平台，视频生成/任务管理/配置与模型三页 |
 | `htdlp-native` | HT-DLP UI 原生版 0.1.0 | Rust + GTK3 + Cairo | 按 hbrens/m3u8-downloader 源码重做的 yt-dlp 下载管理器：任务队列/进度与分片解析、并发/筛选、m3u8dl:// 协议注册与单实例转发、托盘与三区块设置页，无 Electron/WebView |
 | `aniplay-native` | AniPlay 原生版 0.1.0 | Rust + GTK3 | 按 Willleen/AniPlay 源码语义重做的追番与下载管理：Bangumi 新番日历/搜索/详情、Mikan 资源解析、选集偏好推荐与补齐、追番规则与后台自动轮询、qBittorrent 下载管理、自动整理进 Jellyfin 媒体库、活动记录与深浅主题，纯 Rust 原生无 WebView |
-| `hongguo-native` | 红果短剧原生版 1.0.0 | Rust + GTK3 | 按 yuchen0x1/HongGuo-PC 源码语义重做的红果短剧客户端：官网四类目录/热播榜/分页/题材筛选、详情与公开播放页、西饭官方 App 全分集接口、双来源搜索合并、剧库/观看记录/收藏、下载队列与外部播放器、命令面板与深浅主题，纯 Rust 原生无 WebView |
 | `minihips-native` | MiniHIPS 原生版 1.0.0 | Rust + GTK3 | 按 lyc8503/MiniHIPS 的进程级文件权限语义重做的 Linux 原生 HIPS：进程/路径通配规则（拒绝/审计）、ptrace 追踪 fork/clone/exec 并拦截 open/openat/openat2、命中拒绝返回 EACCES、实时事件流与 events.jsonl、规则持久化与 CLI 受控执行，纯 Rust 原生无 WebView |
 | `ssz-native` | SSZ 原生版 1.0.0 | Rust + GTK3 | 按 junyaoWu133/ssz 源码语义重做的 Linux 原生 EDR 控制台：37 条 JSON 规则 + 4 条 Sigma + IOC 情报、/proc 与目录快照采集、攻击链与 beacon 关联、Unix Socket 引擎 IPC、告警终止进程树、历史/清空、自身完整性监控与开机自启，纯 Rust 原生无 WebView |
 | `hrsword-native` | HRSword 火绒安全分析工具原生版 1.0.0 | Rust + GTK3 | 上游为闭源 Windows 二进制与 secanalysisui 界面资源，按其 7 大模块布局/文案/黑白双皮肤与功能语义在 Linux 重做：系统实时监控、进程树与详情/结束进程、启动项、systemd 服务、内核模块与存储挂载、TCP/UDP 连接与进程归属、一键诊断 11 项、系统摘要/硬件/网络配置/环境变量/已安装应用/Hosts，纯 Rust 原生无 WebView |
