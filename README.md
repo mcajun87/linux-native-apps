@@ -1,5 +1,8 @@
 # 豆包电脑版 · Linux 原生桌面客户端 v3.6.1（纯 Rust + GTK3，不内嵌网页）
 
+
+> **v3.6.1 四端补齐**：新增 Windows 10/11（Rust eframe，`windows/`）、Android 16/17/18（原生 Kotlin，`android/`，澎湃4/胶囊风格+动态取色+思源黑体）、iPhone iOS（SwiftUI，`ios/`，工程源码需 macOS/Xcode 编译）三端原生源码与产物；iOS 未在 Linux 本地编译验证。
+
 用 Rust + GTK3 编写的独立 Linux 桌面软件，不是网页壳（不使用 Electron / Tauri / WebView / Python），
 界面照 Windows 端豆包桌面客户端（工作模式）布局还原。**网页是网页、电脑版是电脑版、官方 Windows 版（Wine）是另一个独立软件，三者分开。**
 
