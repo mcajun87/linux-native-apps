@@ -1,0 +1,72 @@
+name: windows
+
+on:
+  push:
+    branches: [main, macang-native]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      # 码仓 Windows 原生桌面版：Rust + egui/eframe（OpenGL），纯原生界面，不是网页壳/WebView/Electron
+      - name: Build native desktop app
+        run: cargo build --release
+
+      - name: Package Windows portable zip
+        id: package
+        shell: pwsh
+        run: |
+          $line = Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1
+          if (-not $line) { throw "version not found in Cargo.toml" }
+          $version = $line.Matches[0].Groups[1].Value
+          $dir = "dist/Macang_${version}_windows_x64"
+          New-Item -ItemType Directory -Force -Path $dir | Out-Null
+          Copy-Item -LiteralPath "target/release/macang-desktop.exe" -Destination "$dir/Macang.exe" -Force
+          Copy-Item -LiteralPath "LICENSE" -Destination "$dir/LICENSE.txt" -Force
+          $readme = @(
+            "码仓 Macang $version - Windows 原生桌面版 (x64)",
+            "Rust + egui/eframe (OpenGL) 纯原生软件，不是网页、不是 WebView 壳、不是 Electron/Tauri。",
+            "",
+            "运行方法：",
+            "  1. 解压整个文件夹，例如 D:\Linux系统软件\码仓\",
+            "  2. 双击 Macang.exe 即可运行",
+            "",
+            "登录：在应用内点击右上角头像/登录，粘贴 GitHub 个人访问令牌 (classic token，勾选 repo 与 read:user)。",
+            "配置文件保存在 %APPDATA%\macang-native\store.json（令牌仅保存在本机）。",
+            "",
+            "功能：仓库列表与筛选排序、云端首页(统计/活跃柱/未读通知)、全站热门排行、仓库详情(代码/提交/问题/合并/发布/流水线)、",
+            "README 渲染、文件查看与编辑提交、提交 diff、Issue/PR 详情评论与合并关闭、通知、Gist、搜索(仓库/用户/问题/代码)、",
+            "用户主页、命令面板 Ctrl+K、深浅色主题、多账号切换、上传/接口与网络设置。"
+          )
+          Set-Content -LiteralPath "$dir/README.txt" -Value $readme -Encoding UTF8
+          $zip = "dist/Macang_${version}_windows_x64.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path "$dir/*" -DestinationPath $zip
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "zip=$zip" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Macang_${{ steps.package.outputs.version }}_windows_x64
+          path: ${{ steps.package.outputs.zip }}
+          if-no-files-found: error

@@ -1,12 +1,13 @@
 # Linux 原生桌面软件
 
-用 Rust + GTK3 编写的低内存 Linux 原生桌面软件集合，按软件分分支维护：
+用 Rust + GTK3 编写的低内存 Linux 原生桌面软件集合，按软件分分支维护；**`main` 根目录同时存放「码仓 Macang 5.28.0」完整三端源码（Rust + egui 桌面端 / Kotlin 原生安卓端）与 `docs/macang-README.md` 详细说明**。
 
 | 分支 | 软件 | 技术栈 | 说明 |
 | --- | --- | --- | --- |
 | `doubao-native` | 豆包电脑版 3.6.0 | Rust + GTK3 | 纯 Rust 原生工作界面 + 纯 Rust 本地任务引擎（doubao-worker）+ 桌面壁纸 + 豆包画布助手（账号池/任务队列/豆包·画布·弹窗·即梦四模式/设置/本地插件 HTTP API/字字动画接口，纯 Rust 原生 CDP 驱动本机 Chromium）+ 豆包驿站（dsh-doubao-dock 语义：多账号池/独立 Chromium 登录采集/在线工作模型目录与偏好/额度与每日签到/工作模式流式思考对话/CDP 签名桥与直连兼容/活动记录/备份导入导出）+ 豆包连接（dsh-doubao-connect 语义：本地 OpenAI 兼容桥 127.0.0.1:18764，11 模型，流式 SSE/工具调用/会话复用/标题本地回答/单飞队列/GTK3 控制窗口）+ 签到中心（dsh-checkin-all 1.5.12 语义：豆包/灵犀/DuMate/AStudio/Qoder/Trae/WorkBuddy/小浣熊/TeleAgent/LobsterAI/CodeArts/DIY，多账号独立记账 + Epic 免费游戏清单）+ 小豆邀请码中心（聚合接力豆实时看板与公开码池）；v3.6.0 界面按澎湃骨架 + Material You 3 + M3 Expressive，全窗口统一思源黑体；不内嵌网页、不含 Python/WebKit |
 | `doubao-official-wine` | 豆包官方 Windows 版（Wine）3.0.0 | Rust + GTK3 | 独立软件：Wine 运行官方 Windows 客户端，独立前缀，内置 Rust tar/zstd 离线解包 |
 | `doubao-web` | 豆包网页版 3.0.0 | Rust（纯启动器） | 独立网页入口：系统默认浏览器打开官网，不内嵌网页，与电脑版/Wine 版分开 |
+| `macang-native`（`main` 根目录） | 码仓 Macang 5.28.0 | Rust + egui（桌面）/ Kotlin Framework（Android） | 全中文 GitHub 原生客户端：仓库/云端/热门/我的、Issues/PR/Release/Actions/搜索/通知/Gist；澎湃 4 骨架 + Material You 3 / M3 Expressive（大圆角、M3 色调、药丸导航）、随包思源黑体、Android 12+ 动态取色、Ubuntu deb + AppImage、Windows zip、Android APK（targetSdk 36）；仅「退出软件」，无任何系统电源动作；无 WebView/Electron/AndroidX/Compose |
 | `deepseek-harness-native` | DeepSeek Harness 原生版 6.1.0（并入 Fusion） | Rust + GTK3 | 官方浅色桌面界面 + DeepSeek API/官方 dsh headless、插件市场（cordis.run/侧载/诊断/预设）、自动化任务、上下文洞察、技能、记忆；并入 AustinPerfect/Fusion（Mars 0.8.3）多模型协作：Codex 主控/执行节点、Antigravity(agy)、豆包 DeepSeek CLI 节点检测、共享上下文、并行派发、任务计划、活动日志、智能调度、结果回写当前对话与 Fusion CLI；v6.1.0 补齐真实额度查询/额度路由（Codex app-server account/rateLimits/read、agy usage --json；`--fusion-quota`）与按需内置浏览器（纯 Rust 原生轻量文字视图，`--browser` / 更多→内置浏览器，默认不启用，无 WebView/WebKit） |
 | `traffic-monitor-native` | 流量监控原生版 1.0.0 | Rust + GTK3 | TrafficMonitor 重写：置顶网速悬浮窗 + 网卡/CPU/内存/磁盘/GPU/温度详情，数据来自 /proc 与 /sys |
 | `odin-assistant` | 搞机助手 1.0.0 | Rust + GTK3 | Odin4 线刷界面（BL/AP/CP/CSC、--check-only、确认后刷入）+ ADB 快捷工具 |

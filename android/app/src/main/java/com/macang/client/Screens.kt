@@ -1,0 +1,1703 @@
+package com.macang.client
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.net.Uri
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextUtils
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.Calendar
+
+// ================== JSON 小工具 ==================
+fun JSONObject.s(k: String, d: String = ""): String = if (isNull(k)) d else optString(k, d)
+fun JSONObject.ob(k: String): JSONObject? = if (isNull(k)) null else optJSONObject(k)
+fun JSONObject.ar(k: String): JSONArray? = if (isNull(k)) null else optJSONArray(k)
+fun JSONObject.lg(k: String): Long = optLong(k, 0L)
+fun JSONObject.n(k: String): Int = optInt(k, 0)
+fun JSONArray.objs(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
+
+// ================== 复用小控件 ==================
+fun MainActivity.avatarView(seed: String, letter: String? = null, sizeDp: Int = 34, circle: Boolean = false): TextView {
+    val ch = (letter?.takeIf { it.isNotBlank() } ?: seed.takeIf { it.isNotBlank() }?.first()?.uppercase() ?: "?").take(1)
+    return TextView(this).apply {
+        text = ch
+        setTextColor(Color.WHITE)
+        textSize = sizeDp * 0.42f
+        typeface = AppFonts.get(this@avatarView, true)
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        background = Ui.rounded(this@avatarView, U.avatarColor(seed), if (circle) sizeDp / 2f else sizeDp * 0.24f)
+        layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+    }
+}
+
+fun MainActivity.card(padH: Int = 12, padV: Int = 10): LinearLayout {
+    val l = Ui.vbox(this, padH, padV)
+    l.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+    l.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+    return l
+}
+
+fun MainActivity.chip(text: String, active: Boolean, onClick: () -> Unit): TextView {
+    val t = Ui.label(this, text, 12.5f, if (active) Color.WHITE else pal.text, active)
+    t.setPadding(dp(12), dp(6), dp(12), dp(7))
+    t.background = Ui.rounded(this, if (active) pal.accent else pal.card, 18f, if (active) 0 else pal.border, 1f)
+    t.isClickable = true
+    t.setOnClickListener { onClick() }
+    t.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
+    return t
+}
+
+fun MainActivity.hscrollChips(): LinearLayout {
+    val hs = HorizontalScrollView(this)
+    hs.isHorizontalScrollBarEnabled = false
+    val row = Ui.hbox(this)
+    row.setPadding(0, 0, 0, 0)
+    hs.addView(row)
+    return row
+}
+
+fun MainActivity.pillText(text: String, fg: Int, bg: Int): TextView {
+    val t = Ui.label(this, text, 11f, fg, true)
+    t.setPadding(dp(8), dp(2), dp(8), dp(3))
+    t.background = Ui.rounded(this, bg, 14f)
+    return t
+}
+
+fun openBrowser(ctx: Context, url: String) {
+    try { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
+}
+
+fun MainActivity.loginPrompt(container: LinearLayout, text: String) {
+    container.removeAllViews()
+    container.addView(Ui.spacer(this, 26))
+    val ic = IconView(this, "user", pal.accent, 54f)
+    ic.layoutParams = LinearLayout.LayoutParams(dp(54), dp(54)).apply { gravity = Gravity.CENTER_HORIZONTAL }
+    container.addView(ic)
+    container.addView(Ui.spacer(this, 10))
+    val t = Ui.label(this, text, 15.5f, pal.text, true); t.gravity = Gravity.CENTER_HORIZONTAL; container.addView(t)
+    container.addView(Ui.spacer(this, 6))
+    val sub = Ui.label(this, "码仓是 GitHub 的全中文客户端。登录需要一个 GitHub 个人访问令牌，令牌只保存在本机。", 12.8f, pal.fgMuted(), false)
+    sub.gravity = Gravity.CENTER_HORIZONTAL; sub.setLineSpacing(0f, 1.25f); container.addView(sub)
+    container.addView(Ui.spacer(this, 16))
+    val b = Ui.button(this, "使用 GitHub 令牌登录", 14f, Color.WHITE, pal.accent, 10f, 18, 11, true)
+    b.layoutParams = LinearLayout.LayoutParams(-1, -2)
+    b.setOnClickListener { showLoginDialog { render() } }
+    container.addView(b)
+    container.addView(Ui.spacer(this, 8))
+    val b2 = Ui.button(this, "打开官方令牌页面", 13f, pal.text, pal.card, 10f, 18, 10, false, pal.border)
+    b2.layoutParams = LinearLayout.LayoutParams(-1, -2)
+    b2.setOnClickListener { openBrowser(this, "https://github.com/settings/tokens") }
+    container.addView(b2)
+    container.addView(Ui.spacer(this, 14))
+    val card = card(14, 12)
+    card.addView(Ui.label(this, "步骤", 13f, pal.text, true))
+    card.addView(Ui.spacer(this, 4))
+    card.addView(Ui.label(this, "1. 打开 github.com/settings/tokens，点击 Generate new token (classic)\n2. 勾选 repo 与 read:user，生成后复制令牌\n3. 回到码仓粘贴令牌即可登录", 12.5f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.3f); Ui.fills(it) })
+    container.addView(card)
+}
+
+// ================== 根页面 ==================
+fun MainActivity.rootView(s: Scr.Root, g: Int): View {
+    val col = Ui.vbox(this, 0, 0)
+    when (s.tab) {
+        0 -> buildReposTab(col, g)
+        1 -> buildCloudTab(col, g)
+        2 -> buildHotTab(col, g)
+        3 -> buildMeTab(col)
+    }
+    return scrollPage(col)
+}
+
+// ---------- Tab 0 仓库 ----------
+fun MainActivity.buildReposTab(col: LinearLayout, g: Int) {
+    if (store.token().isBlank()) { loginPrompt(col, "登录 GitHub 后查看你的仓库"); return }
+    col.addView(loadingView("正在加载仓库列表…"))
+    bg({ Api.arr(this, "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member") }) { arr, err ->
+        col.removeAllViews()
+        if (err != null || arr == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val all = arr.objs()
+        val login = store.current()?.login ?: ""
+        // 头部
+        val head = Ui.hbox(this)
+        head.addView(Ui.label(this, "@$login · ${all.size} 个仓库", 15f, pal.text, true).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        head.addView(Ui.label(this, "更新于 ${U.fmtAgo(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date()))}", 11.5f, pal.fgMuted(), false))
+        head.addView(Ui.hspace(this, 8))
+        val rf = Ui.button(this, "刷新", 11.5f, pal.text, pal.card, 8f, 9, 5, false, pal.border)
+        rf.setOnClickListener { refreshAll() }
+        head.addView(rf)
+        col.addView(head)
+        col.addView(Ui.spacer(this, 10))
+        // 过滤 chips
+        val filters = listOf("all" to "全部", "public" to "公开", "private" to "私有", "archived" to "已归档")
+        val frow = hscrollChips()
+        for ((k, label) in filters) frow.addView(chip(label, repoFilter == k) { repoFilter = k; render() })
+        col.addView(frow)
+        col.addView(Ui.spacer(this, 8))
+        // 排序 chips
+        val sorts = listOf("updated" to "最近更新", "stars" to "星标数", "name" to "名称")
+        val srow = hscrollChips()
+        srow.addView(Ui.label(this, "排序：", 12.5f, pal.fgMuted(), false).also { it.setPadding(0, dp(6), dp(6), 0) })
+        for ((k, label) in sorts) srow.addView(chip(label, repoSort == k) { repoSort = k; render() })
+        col.addView(srow)
+        col.addView(Ui.spacer(this, 12))
+        // 过滤+排序
+        var list = all.filter {
+            when (repoFilter) {
+                "public" -> !it.optBoolean("private", false) && !it.optBoolean("archived", false)
+                "private" -> it.optBoolean("private", false)
+                "archived" -> it.optBoolean("archived", false)
+                else -> !it.optBoolean("archived", false) || true
+            }
+        }
+        list = when (repoSort) {
+            "stars" -> list.sortedByDescending { it.lg("stargazers_count") }
+            "name" -> list.sortedBy { it.s("name").lowercase() }
+            else -> list
+        }
+        if (repoFilter == "all") {
+            // 全部：公开、私有、已归档全部展示
+        }
+        col.addView(Ui.label(this, "仓库列表（${list.size}）", 12.5f, pal.fgMuted(), true))
+        col.addView(Ui.spacer(this, 6))
+        if (list.isEmpty()) col.addView(emptyView("没有符合条件的仓库", "换个筛选条件试试"))
+        for (r in list) col.addView(repoRow(r) { openRepo(r.s("full_name")) })
+    }
+}
+
+fun MainActivity.openRepo(full: String) {
+    if (full.isBlank()) return
+    store.addRecent(full)
+    push(Scr.Repo(full))
+}
+
+fun MainActivity.repoRow(r: JSONObject, onClick: () -> Unit): View {
+    val full = r.s("full_name")
+    val owner = r.ob("owner")?.s("avatar_url").orEmpty()
+    val v = Ui.hbox(this)
+    v.setPadding(dp(12), dp(10), dp(12), dp(10))
+    v.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+    v.addView(avatarView(full, r.s("name").take(1), 34))
+    v.addView(Ui.hspace(this, 10))
+    val c = Ui.vbox(this)
+    c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    val titleRow = Ui.hbox(this)
+    val nm = Ui.label(this, r.s("name"), 15f, pal.text, true); nm.maxLines = 1; nm.ellipsize = TextUtils.TruncateAt.END
+    titleRow.addView(nm, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+    if (r.optBoolean("private", false)) titleRow.addView(pillText("私有", pal.fgMuted(), if (pal.dark) 0xFF21262D.toInt() else 0xFFEFF1F3.toInt()))
+    if (r.optBoolean("archived", false)) titleRow.addView(pillText("已归档", pal.warn, if (pal.dark) 0xFF221D05.toInt() else 0xFFFFF8C5.toInt()))
+    c.addView(titleRow)
+    val lang = r.s("language")
+    val desc = r.s("description")
+    val parts = ArrayList<String>()
+    parts.add(full)
+    val lz = U.langZh(lang)
+    if (lz.isNotBlank()) parts.add(lz)
+    if (desc.isNotBlank()) parts.add(desc)
+    val sub = Ui.label(this, parts.joinToString(" · "), 12f, pal.fgMuted(), false)
+    sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END
+    c.addView(sub)
+    if (r.has("updated_at") || r.has("pushed_at")) {
+        c.addView(Ui.label(this, "更新于 ${U.fmtAgo(r.s("pushed_at").ifBlank { r.s("updated_at") })}", 11.5f, pal.fgMuted(), false))
+    }
+    v.addView(c)
+    v.addView(Ui.hspace(this, 8))
+    v.addView(Ui.label(this, "★ ${U.knum(r.lg("stargazers_count"))}", 12f, pal.fgMuted(), false))
+    v.setOnClickListener { onClick() }
+    return v
+}
+
+// ---------- Tab 1 云端 ----------
+fun MainActivity.buildCloudTab(col: LinearLayout, g: Int) {
+    if (store.token().isBlank()) { loginPrompt(col, "登录后查看云端首页"); return }
+    col.addView(loadingView("正在加载云端首页…"))
+    bg({
+        val user = Api.obj(this, "/user")
+        val rate = Api.obj(this, "/rate_limit").ob("resources")?.ob("core")
+        var unread = 0
+        try {
+            val ns = Api.arr(this, "/notifications?per_page=50")
+            unread = ns.objs().count { it.optBoolean("unread", true) }
+        } catch (_: Exception) {}
+        var events = JSONArray()
+        try { events = Api.arr(this, "/users/${user.s("login")}/events/public?per_page=100") } catch (_: Exception) {}
+        Triple(user, rate, Pair(unread, events))
+    }) { res, err ->
+        col.removeAllViews()
+        if (err != null || res == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val r0 = res!!
+        val (user, rate, pair) = r0
+        val unread = pair.first
+        val events = pair.second
+        val login = user.s("login")
+        // 标题
+        val head = Ui.hbox(this)
+        head.addView(Ui.label(this, "@$login", 17f, pal.text, true).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        val rf = Ui.button(this, "刷新", 11.5f, pal.text, pal.card, 8f, 9, 5, false, pal.border)
+        rf.setOnClickListener { refreshAll() }
+        head.addView(rf)
+        col.addView(head)
+        col.addView(Ui.label(this, "云端首页 · 账号统计与近 30 天活跃", 12f, pal.fgMuted(), false))
+        col.addView(Ui.spacer(this, 10))
+        // 5 格统计
+        val stats = card(4, 12)
+        val srow = Ui.hbox(this)
+        val cells = listOf(
+            U.fmtNum(user.lg("public_repos")) to "公开仓库",
+            U.fmtNum(user.lg("total_private_repos")) to "私有仓库",
+            U.fmtNum(user.lg("followers")) to "关注者",
+            U.fmtNum(user.lg("following")) to "我的关注",
+            (rate?.lg("remaining")?.let { U.fmtNum(it) } ?: "-") to "剩余额度",
+        )
+        for ((num, lab) in cells) {
+            val c = Ui.vbox(this, 0, 2)
+            c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            c.gravity = Gravity.CENTER
+            c.addView(Ui.label(this, num, 15.5f, pal.text, true))
+            val l = Ui.label(this, lab, 10.5f, pal.fgMuted(), false); l.gravity = Gravity.CENTER; c.addView(l)
+            srow.addView(c)
+        }
+        stats.addView(srow)
+        col.addView(stats)
+        // 未读通知
+        val ncard = card(14, 12)
+        val nrow = Ui.hbox(this)
+        nrow.addView(avatarView("N", "知", 36))
+        nrow.addView(Ui.hspace(this, 10))
+        val nc = Ui.vbox(this)
+        nc.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        nc.addView(Ui.label(this, if (unread > 0) "$unread 条未读通知" else "通知", 14.5f, pal.text, true))
+        nc.addView(Ui.label(this, "未读的 Issue、PR 与讨论", 12f, pal.fgMuted(), false))
+        nrow.addView(nc)
+        nrow.addView(IconView(this, "next", pal.fgMuted(), 18f))
+        ncard.addView(nrow)
+        ncard.setOnClickListener { push(Scr.Notifs) }
+        col.addView(ncard)
+        // 最近访问
+        val rcard = card(14, 12)
+        rcard.addView(Ui.label(this, "最近访问", 14.5f, pal.text, true))
+        rcard.addView(Ui.spacer(this, 6))
+        val recent = store.recent()
+        if (recent.isEmpty()) rcard.addView(Ui.label(this, "暂无最近访问的仓库", 12f, pal.fgMuted(), false))
+        for (full in recent.take(4)) {
+            val row = Ui.hbox(this)
+            row.setPadding(0, dp(5), 0, dp(5))
+            row.addView(avatarView(full, full.substringAfter('/').take(1), 26))
+            row.addView(Ui.hspace(this, 8))
+            row.addView(Ui.label(this, full, 13.5f, pal.accent, true).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f); it.maxLines = 1; it.ellipsize = TextUtils.TruncateAt.END })
+            row.addView(IconView(this, "next", pal.fgMuted(), 16f))
+            row.setOnClickListener { openRepo(full) }
+            rcard.addView(row)
+        }
+        col.addView(rcard)
+        // 近 30 天活跃
+        val acard = card(14, 12)
+        acard.addView(Ui.label(this, "近 30 天活跃", 14.5f, pal.text, true))
+        acard.addView(Ui.spacer(this, 8))
+        val days = ArrayList<String>()
+        val counts = IntArray(30)
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val today = Calendar.getInstance()
+        for (i in 29 downTo 0) {
+            val c2 = Calendar.getInstance()
+            c2.time = today.time
+            c2.add(Calendar.DAY_OF_YEAR, -i)
+            days.add(f.format(c2.time))
+        }
+        var pushCommits = 0; var evCount = 0
+        for (ev in events.objs()) {
+            val d = ev.s("created_at").take(10)
+            val idx = days.indexOf(d)
+            if (idx < 0) continue
+            evCount++
+            var cnt = 0
+            if (ev.s("type") == "PushEvent") {
+                val payload = ev.ob("payload")
+                val cs = payload?.ar("commits")?.length() ?: 0
+                cnt = if (cs > 0) cs else payload?.n("size") ?: 0
+                if (cnt == 0) cnt = 1
+                pushCommits += cnt
+            }
+            counts[idx] += if (cnt > 0) cnt else 1
+        }
+        val chart = BarChartView(this, pal, counts)
+        chart.layoutParams = LinearLayout.LayoutParams(-1, dp(84))
+        acard.addView(chart)
+        acard.addView(Ui.spacer(this, 6))
+        acard.addView(Ui.label(this, "30 天共推送 $pushCommits 次提交 · $evCount 条公开事件", 12f, pal.fgMuted(), false))
+        col.addView(acard)
+        // 分组行
+        col.addView(sectionTitle("我的仓库"))
+        col.addView(groupRow("book", "全部仓库", "共 ${user.lg("public_repos") + user.lg("total_private_repos")} 个仓库") { openRoot(0) })
+        col.addView(groupRow("star", "我 Star 的仓库", "收藏的仓库都在这里") { hotTab = 1; openRoot(2) })
+        col.addView(groupRow("code", "我的代码片段", "Gist 片段列表") { push(Scr.Gists) })
+        col.addView(sectionTitle("发现"))
+        col.addView(groupRow("flame", "全站热门", "GitHub 全站星标排行") { hotTab = 0; openRoot(2) })
+        col.addView(sectionTitle("账号"))
+        col.addView(groupRow("user", "我的 / 设置", "外观、接口与网络、存储、关于") { openRoot(3) })
+    }
+}
+
+fun MainActivity.sectionTitle(t: String): View {
+    val tv = Ui.label(this, t, 12.5f, pal.fgMuted(), true)
+    tv.setPadding(0, dp(6), 0, dp(6))
+    return tv
+}
+
+fun MainActivity.groupRow(icon: String, title: String, sub: String, onClick: () -> Unit): View {
+    val v = Ui.hbox(this)
+    v.setPadding(dp(12), dp(10), dp(12), dp(10))
+    v.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+    val ic = IconView(this, icon, pal.accent, 22f)
+    v.addView(ic)
+    v.addView(Ui.hspace(this, 10))
+    val c = Ui.vbox(this)
+    c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    c.addView(Ui.label(this, title, 14f, pal.text, true))
+    c.addView(Ui.label(this, sub, 11.8f, pal.fgMuted(), false))
+    v.addView(c)
+    v.addView(IconView(this, "next", pal.fgMuted(), 16f))
+    v.setOnClickListener { onClick() }
+    return v
+}
+
+class BarChartView(ctx: Context, private val p: Palette, private val data: IntArray) : View(ctx) {
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat(); val h = height.toFloat()
+        val n = data.size.coerceAtLeast(1)
+        val gap = w * 0.012f
+        val bw = (w - gap * (n - 1)) / n
+        val max = (data.maxOrNull() ?: 0).coerceAtLeast(1)
+        val baseY = h - 2f
+        fill.color = p.border
+        canvas.drawRect(0f, baseY - 1f, w, baseY, fill)
+        for (i in 0 until n) {
+            val v = data[i]
+            val x = i * (bw + gap)
+            val bh = (h - 8f) * v / max.toFloat()
+            fill.color = if (v > 0) p.accent else p.border
+            val top = if (v > 0) baseY - bh.coerceAtLeast(3f) else baseY - 2f
+            canvas.drawRoundRect(RectF(x, top, x + bw, baseY), 2f, 2f, fill)
+        }
+    }
+}
+
+// ---------- Tab 2 热门 ----------
+fun MainActivity.buildHotTab(col: LinearLayout, g: Int) {
+    val tabs = listOf(0 to "全站热门", 1 to "我的星标", 2 to "我的仓库")
+    val crow = hscrollChips()
+    for ((k, label) in tabs) crow.addView(chip(label, hotTab == k) { hotTab = k; render() })
+    col.addView(crow)
+    col.addView(Ui.spacer(this, 10))
+    if (hotTab == 1 && store.token().isBlank()) { loginPrompt(col, "登录后查看你 Star 的仓库"); return }
+    if (hotTab == 2 && store.token().isBlank()) { loginPrompt(col, "登录后查看我的仓库"); return }
+    val body = Ui.vbox(this, 0, 0)
+    col.addView(body, LinearLayout.LayoutParams(-1, -2))
+    body.addView(loadingView(if (hotTab == 0) "正在加载全站热门排行…" else "正在加载…"))
+    val g2 = gen
+    Thread {
+        var list: List<JSONObject>? = null
+        var err: String? = null
+        try {
+            list = when (hotTab) {
+                0 -> Api.obj(this, "/search/repositories?q=stars:%3E10000&sort=stars&order=desc&per_page=30").ar("items")?.objs() ?: emptyList()
+                1 -> Api.arr(this, "/user/starred?per_page=100").objs()
+                else -> Api.arr(this, "/user/repos?per_page=100&sort=updated").objs()
+            }
+        } catch (e: Exception) { err = e.message }
+        runOnUiThread {
+            if (g2 != gen) return@runOnUiThread
+            body.removeAllViews()
+            if (err != null || list == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@runOnUiThread }
+            val items = list!!
+            if (items.isEmpty()) { body.addView(emptyView("这里还没有内容", "换个分类看看")); return@runOnUiThread }
+            items.forEachIndexed { idx, r ->
+                body.addView(hotRow(r, if (hotTab == 0) idx else null) { openRepo(r.s("full_name")) })
+            }
+        }
+    }.start()
+}
+
+fun MainActivity.hotRow(r: JSONObject, rank: Int?, onClick: () -> Unit): View {
+    val full = r.s("full_name")
+    val v = Ui.hbox(this)
+    v.setPadding(dp(10), dp(10), dp(12), dp(10))
+    v.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+    if (rank != null) {
+        val color = when (rank) { 0 -> 0xFFD4A72C.toInt(); 1 -> 0xFF8B949E.toInt(); 2 -> 0xFFB5652A.toInt(); else -> pal.fgMuted() }
+        val num = Ui.label(this, "${rank + 1}", 15f, color, true)
+        num.gravity = Gravity.CENTER
+        num.layoutParams = LinearLayout.LayoutParams(dp(30), -2)
+        v.addView(num)
+    }
+    v.addView(avatarView(full, r.s("name").take(1), 32))
+    v.addView(Ui.hspace(this, 10))
+    val c = Ui.vbox(this)
+    c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    c.addView(Ui.label(this, r.s("name"), 14.5f, pal.text, true).also { it.maxLines = 1; it.ellipsize = TextUtils.TruncateAt.END })
+    val parts = ArrayList<String>()
+    parts.add(full)
+    val lz = U.langZh(r.s("language"))
+    if (lz.isNotBlank()) parts.add(lz)
+    val desc = r.s("description")
+    if (desc.isNotBlank()) parts.add(desc)
+    val sub = Ui.label(this, parts.joinToString(" · "), 12f, pal.fgMuted(), false)
+    sub.maxLines = 1; sub.ellipsize = TextUtils.TruncateAt.END
+    c.addView(sub)
+    c.addView(Ui.label(this, "更新于 ${U.fmtAgo(r.s("pushed_at").ifBlank { r.s("updated_at") })}", 11.2f, pal.fgMuted(), false))
+    v.addView(c)
+    v.addView(Ui.hspace(this, 8))
+    v.addView(Ui.label(this, "★ ${U.knum(r.lg("stargazers_count"))}", 12f, pal.fgMuted(), false))
+    v.setOnClickListener { onClick() }
+    return v
+}
+
+// ---------- Tab 3 我的 ----------
+fun MainActivity.buildMeTab(col: LinearLayout) {
+    // 账号卡
+    val acc = store.current()
+    val acard = card(14, 14)
+    if (acc != null && store.token().isNotBlank()) {
+        val row = Ui.hbox(this)
+        row.addView(avatarView(acc.login, acc.login.take(1), 46, true))
+        row.addView(Ui.hspace(this, 12))
+        val c = Ui.vbox(this)
+        c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        c.addView(Ui.label(this, if (acc.name.isNotBlank()) acc.name else acc.login, 16f, pal.text, true))
+        c.addView(Ui.label(this, "@${acc.login} · 已登录", 12.5f, pal.fgMuted(), false))
+        row.addView(c)
+        row.addView(pillText("已登录", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()))
+        acard.addView(row)
+        acard.addView(Ui.spacer(this, 12))
+        val brow = Ui.hbox(this)
+        val sw = Ui.button(this, "切换 / 添加账号", 12.5f, pal.accent, pal.accentSoft, 9f, 12, 7, true)
+        sw.setOnClickListener { showLoginDialog { render() } }
+        brow.addView(sw)
+        brow.addView(Ui.hspace(this, 8))
+        val out = Ui.button(this, "退出登录", 12.5f, pal.red, pal.card, 9f, 12, 7, true, pal.border)
+        out.setOnClickListener {
+            store.removeAccount(acc.login); Api.clearCache(); render()
+        }
+        brow.addView(out)
+        acard.addView(brow)
+    } else {
+        acard.addView(Ui.label(this, "未登录", 15.5f, pal.text, true))
+        acard.addView(Ui.label(this, "登录 GitHub 后可以查看仓库、云端统计、通知等", 12.5f, pal.fgMuted(), false))
+        acard.addView(Ui.spacer(this, 10))
+        val b = Ui.button(this, "使用 GitHub 令牌登录", 13.5f, Color.WHITE, pal.accent, 9f, 14, 9, true)
+        b.setOnClickListener { showLoginDialog { render() } }
+        acard.addView(b)
+    }
+    col.addView(acard)
+
+    // 外观
+    col.addView(sectionTitle("外观"))
+    val tcard = card(14, 6)
+    val themes = listOf("light" to "浅色", "dark" to "深色", "system" to "跟随系统")
+    for ((k, label) in themes) {
+        val row = Ui.hbox(this)
+        row.setPadding(0, dp(10), 0, dp(10))
+        row.addView(Ui.label(this, label, 14f, pal.text, false).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+        if (store.theme == k) row.addView(IconView(this, "check", pal.accent, 18f))
+        row.setOnClickListener { store.theme = k; recreate() }
+        tcard.addView(row)
+    }
+    val dynrow = Ui.hbox(this)
+    dynrow.setPadding(0, dp(10), 0, dp(10))
+    dynrow.addView(Ui.label(this, "Material You 动态取色（Android 12+）", 13.5f, pal.text, false).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+    dynrow.addView(Ui.label(this, if (store.dynamicColor) "已开启" else "已关闭", 12.5f, if (store.dynamicColor) pal.accent else pal.fgMuted(), true))
+    dynrow.setOnClickListener { store.dynamicColor = !store.dynamicColor; recreate() }
+    tcard.addView(dynrow)
+    col.addView(tcard)
+
+    // 接口与网络
+    col.addView(sectionTitle("接口与网络"))
+    val ncard = card(14, 12)
+    ncard.addView(kv("API 地址", store.apiBase))
+    ncard.addView(kv("上传地址", store.uploadBase))
+    ncard.addView(kv("请求超时", "${store.timeoutSec} 秒"))
+    ncard.addView(Ui.spacer(this, 8))
+    val edit = Ui.button(this, "修改接口设置", 12.5f, pal.text, pal.card, 9f, 12, 7, true, pal.border)
+    edit.setOnClickListener { endpointDialog() }
+    ncard.addView(edit, LinearLayout.LayoutParams(-1, -2))
+    col.addView(ncard)
+
+    // 存储
+    col.addView(sectionTitle("存储"))
+    val scard = card(14, 12)
+    scard.addView(kv("最近访问记录", "${store.recent().size} 条"))
+    scard.addView(kv("账号数量", "${store.accounts().size} 个（令牌仅保存在本机）"))
+    scard.addView(Ui.spacer(this, 8))
+    val clr = Ui.button(this, "清除最近访问记录", 12.5f, pal.red, pal.card, 9f, 12, 7, true, pal.border)
+    clr.setOnClickListener { store.clearRecent(); toast("已清除最近访问记录"); render() }
+    scard.addView(clr, LinearLayout.LayoutParams(-1, -2))
+    col.addView(scard)
+
+    // 退出软件（仅关闭应用，不包含任何系统电源动作）
+    col.addView(sectionTitle("应用"))
+    val exit = Ui.button(this, "退出软件", 13.5f, pal.red, pal.card, 18f, 14, 10, true, pal.border)
+    exit.setOnClickListener {
+        Api.clearCache()
+        finishAffinity()
+    }
+    col.addView(exit)
+    col.addView(Ui.label(this, "仅关闭码仓；不会执行关机、重启、睡眠或锁屏。", 11.8f, pal.fgMuted(), false).also { it.setPadding(0, dp(6), 0, 0) })
+
+    // 关于
+    col.addView(sectionTitle("关于"))
+    val about = card(14, 12)
+    about.addView(Ui.label(this, "码仓 v5.28.0 · 原生安卓版", 14f, pal.text, true))
+    about.addView(Ui.spacer(this, 3))
+    about.addView(Ui.label(this, "Kotlin + Android Framework 视图自绘，不内嵌 WebView / 不使用 AndroidX / Compose。数据来自 GitHub REST API。界面与功能对标上游码仓（A-9420/zh-github，MIT 许可）；采用澎湃 4 骨架 + Material You 3 / M3 Expressive 圆角与色调，随包分发开源思源黑体 CN，并支持 Android 12+ 动态取色。", 12.3f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f); Ui.fills(it) })
+    about.addView(Ui.spacer(this, 8))
+    val brow = Ui.hbox(this)
+    val b1 = Ui.button(this, "上游项目", 12f, pal.accent, pal.accentSoft, 8f, 10, 6, true)
+    b1.setOnClickListener { openBrowser(this, "https://github.com/A-9420/zh-github") }
+    brow.addView(b1); brow.addView(Ui.hspace(this, 8))
+    val b2 = Ui.button(this, "令牌页面", 12f, pal.accent, pal.accentSoft, 8f, 10, 6, true)
+    b2.setOnClickListener { openBrowser(this, "https://github.com/settings/tokens") }
+    brow.addView(b2)
+    about.addView(brow)
+    col.addView(about)
+    col.addView(Ui.spacer(this, 8))
+    val foot = Ui.label(this, "码仓 v5.28.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
+    foot.gravity = Gravity.CENTER_HORIZONTAL
+    col.addView(foot)
+}
+
+fun MainActivity.kv(k: String, v: String): View {
+    val row = Ui.hbox(this)
+    row.setPadding(0, dp(3), 0, dp(3))
+    row.addView(Ui.label(this, k, 13f, pal.fgMuted(), false).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+    val tv = Ui.label(this, v, 12.5f, pal.text, false); tv.gravity = Gravity.END
+    row.addView(tv)
+    return row
+}
+
+fun MainActivity.endpointDialog() {
+    val box = Ui.vbox(this, 20, 10)
+    box.addView(Ui.label(this, "接口与网络设置", 16f, pal.text, true)); box.addView(Ui.spacer(this, 8))
+    val api = field(store.apiBase); box.addView(api); box.addView(Ui.spacer(this, 8))
+    val up = field(store.uploadBase); box.addView(up); box.addView(Ui.spacer(this, 8))
+    val to = field("超时秒数，默认 25"); to.setText(store.timeoutSec.toString()); box.addView(to)
+    val dlg = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("取消", null).setPositiveButton("保存", null).create()
+    dlg.setOnShowListener {
+        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val a = api.text.toString().trim(); if (a.isNotBlank() && a.startsWith("http")) store.apiBase = a
+            val u = up.text.toString().trim(); if (u.isNotBlank() && u.startsWith("http")) store.uploadBase = u
+            val t = to.text.toString().trim().toIntOrNull(); if (t != null && t in 5..120) store.timeoutSec = t
+            Api.clearCache(); dlg.dismiss(); toast("已保存接口设置"); render()
+        }
+    }
+    dlg.show()
+}
+
+// ================== 仓库详情 ==================
+fun encPath(p: String): String = p.split("/").filter { it.isNotEmpty() }.joinToString("/") { Net.urlEnc(it) }
+
+fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
+    val col = Ui.vbox(this, 0, 0)
+    col.addView(loadingView("正在加载仓库…"))
+    val page = scrollPage(col)
+    bg({
+        val repo = Api.obj(this, "/repos/${s.full}", fresh = false)
+        val ref = s.branch ?: repo.s("default_branch", "main")
+        Pair(repo, ref)
+    }) { res, err ->
+        col.removeAllViews()
+        if (err != null || res == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val (repo, ref) = res
+        val name = repo.s("name")
+        // 标题行
+        val row = Ui.hbox(this)
+        row.addView(Ui.label(this, name, 20f, pal.text, true).also { it.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) } })
+        if (repo.optBoolean("private", false)) row.addView(pillText("私有仓库", pal.fgMuted(), if (pal.dark) 0xFF21262D.toInt() else 0xFFEFF1F3.toInt()))
+        else row.addView(pillText("公开仓库", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()))
+        if (repo.optBoolean("archived", false)) row.addView(Ui.hspace(this, 6))
+        if (repo.optBoolean("archived", false)) row.addView(pillText("已归档", pal.warn, if (pal.dark) 0xFF221D05.toInt() else 0xFFFFF8C5.toInt()))
+        row.addView(Ui.hspace(this, 8))
+        row.addView(Ui.label(this, s.full, 12.5f, pal.fgMuted(), false))
+        col.addView(row)
+        col.addView(Ui.spacer(this, 6))
+        val desc = repo.s("description")
+        if (desc.isNotBlank()) {
+            val dt = Ui.label(this, desc, 13.8f, pal.text, false); dt.setLineSpacing(0f, 1.22f); Ui.fills(dt); col.addView(dt)
+            col.addView(Ui.spacer(this, 6))
+        }
+        val lz = U.langZh(repo.s("language"))
+        val stat = "★ ${U.knum(repo.lg("stargazers_count"))} 星标 · ${U.fmtNum(repo.lg("forks_count"))} 复刻 · ${U.knum(repo.lg("subscribers_count"))} 关注 · ${repo.lg("open_issues_count")} 待办" + if (lz.isNotBlank()) " · $lz" else ""
+        col.addView(Ui.label(this, stat, 12f, pal.fgMuted(), false))
+        col.addView(Ui.spacer(this, 10))
+        // 操作按钮
+        val brow = Ui.hbox(this)
+        val starBtn = Ui.button(this, if (s.starred == 1) "★ 已星标" else "☆ 星标", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+        starBtn.setOnClickListener {
+            if (store.token().isBlank()) { showLoginDialog { render() }; return@setOnClickListener }
+            val wantStar = s.starred != 1
+            bg({
+                Api.call(this, if (wantStar) "PUT" else "DELETE", "/user/starred/${s.full}")
+                wantStar
+            }) { ok, e ->
+                if (e != null) toast(e) else {
+                    s.starred = if (ok == true) 1 else 0
+                    starBtn.text = if (s.starred == 1) "★ 已星标" else "☆ 星标"
+                    toast(if (s.starred == 1) "已星标 ${s.full}" else "已取消星标")
+                }
+            }
+        }
+        brow.addView(starBtn); brow.addView(Ui.hspace(this, 6))
+        val forkBtn = Ui.button(this, "复刻", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+        forkBtn.setOnClickListener {
+            if (store.token().isBlank()) { showLoginDialog { render() }; return@setOnClickListener }
+            bg({ Api.send(this, "POST", "/repos/${s.full}/forks"); true }) { _, e -> toast(e ?: "已发起复刻，稍后可在你的仓库中看到") }
+        }
+        brow.addView(forkBtn); brow.addView(Ui.hspace(this, 6))
+        val shareBtn = Ui.button(this, "分享", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+        shareBtn.setOnClickListener { shareDialog(s.full, repo.s("html_url", "https://github.com/${s.full}")) }
+        brow.addView(shareBtn); brow.addView(Ui.hspace(this, 6))
+        val refBtn = Ui.button(this, "刷新", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+        refBtn.setOnClickListener { refreshAll() }
+        brow.addView(refBtn)
+        col.addView(brow)
+        col.addView(Ui.spacer(this, 10))
+        // tabs
+        val tabs = listOf("code" to "代码", "commits" to "提交", "issues" to "问题", "pulls" to "合并", "releases" to "发布", "actions" to "流水线")
+        val trow = hscrollChips()
+        for ((k, label) in tabs) trow.addView(chip(label, s.tab == k) { s.tab = k; s.dir = ""; render() })
+        col.addView(trow)
+        col.addView(Ui.spacer(this, 10))
+        // 星标状态后台获取
+        if (store.token().isNotBlank() && s.starred == null) {
+            val g3 = gen
+            Thread {
+                var stt = 0
+                try {
+                    val h = mapOf("Accept" to "application/vnd.github+json", "Authorization" to "token ${store.token()}")
+                    Net.request(store.apiBase + "/user/starred/${s.full}", "GET", h)
+                    stt = 1
+                } catch (e: Net.HttpError) { if (e.code != 404) stt = -1 } catch (_: Exception) { stt = -1 }
+                runOnUiThread { if (g3 == gen && stt >= 0) { s.starred = stt; starBtn.text = if (stt == 1) "★ 已星标" else "☆ 星标" } }
+            }.start()
+        }
+        // tab 内容
+        val body = Ui.vbox(this, 0, 0)
+        col.addView(body, LinearLayout.LayoutParams(-1, -2))
+        when (s.tab) {
+            "code" -> codeTab(body, s, ref)
+            "commits" -> commitsTab(body, s, ref)
+            "issues" -> issuesTab(body, s)
+            "pulls" -> pullsTab(body, s)
+            "releases" -> releasesTab(body, s)
+            "actions" -> actionsTab(body, s)
+        }
+    }
+    return page
+}
+
+fun MainActivity.shareDialog(full: String, url: String) {
+    val box = Ui.vbox(this, 20, 10)
+    box.addView(Ui.label(this, full, 15f, pal.text, true)); box.addView(Ui.spacer(this, 6))
+    val u = Ui.label(this, url, 13f, pal.accent, false); u.setTextIsSelectable(true); box.addView(u)
+    val dlg = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("关闭", null).setNeutralButton("在浏览器打开", null).create()
+    dlg.setOnShowListener { dlg.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dlg.dismiss(); openBrowser(this, url) } }
+    dlg.show()
+}
+
+// ---------- 代码 tab ----------
+fun MainActivity.codeTab(col: LinearLayout, s: Scr.Repo, ref: String) {
+    col.addView(loadingView("正在加载目录与 README…"))
+    bg({
+        val branches = try { Api.arr(this, "/repos/${s.full}/branches?per_page=100").objs().map { it.s("name") } } catch (_: Exception) { listOf(ref) }
+        var contents: JSONArray = JSONArray()
+        try {
+            val txt = Api.get(this, "/repos/${s.full}/contents/${encPath(s.dir)}?ref=${Net.urlEnc(ref)}")
+            contents = JSONArray(txt)
+        } catch (e: RuntimeException) {
+            if (s.dir.isNotBlank()) throw e
+        }
+        var readmeName = ""; var readme = ""
+        if (s.dir.isEmpty()) {
+            try {
+                val r = Api.obj(this, "/repos/${s.full}/readme?ref=${Net.urlEnc(ref)}")
+                readmeName = r.s("name")
+                readme = U.mdToPlain(Net.b64Decode(r.s("content")))
+            } catch (_: Exception) {}
+        }
+        val commits = try { Api.arr(this, "/repos/${s.full}/commits?sha=${Net.urlEnc(ref)}&per_page=5").objs() } catch (_: Exception) { emptyList<JSONObject>() }
+        arrayOf<Any>(branches, contents, readmeName, readme, commits)
+    }) { res, err ->
+        col.removeAllViews()
+        if (err != null || res == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val branches = @Suppress("UNCHECKED_CAST") (res[0] as List<String>)
+        val contents = res[1] as JSONArray
+        val readmeName = res[2] as String
+        val readme = res[3] as String
+        val commits = @Suppress("UNCHECKED_CAST") (res[4] as List<JSONObject>)
+        // 分支 + 新建文件 + 刷新
+        val brow = Ui.hbox(this)
+        val bsel = Ui.button(this, "⎇ $ref  ▾", 12.5f, pal.text, pal.card, 9f, 10, 7, true, pal.border)
+        bsel.setOnClickListener {
+            val names = branches.toTypedArray()
+            android.app.AlertDialog.Builder(this).setTitle("切换分支 / 标签").setItems(names) { _, i -> s.branch = names[i]; s.dir = ""; render() }.show()
+        }
+        brow.addView(bsel); brow.addView(Ui.hspace(this, 8))
+        val newBtn = Ui.button(this, "新建文件", 12.5f, Color.WHITE, pal.accent, 9f, 11, 7, true)
+        newBtn.setOnClickListener { if (store.token().isBlank()) showLoginDialog { render() } else newFileDialog(s, ref) }
+        brow.addView(newBtn); brow.addView(Ui.hspace(this, 8))
+        val rf = Ui.button(this, "刷新", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+        rf.setOnClickListener { refreshAll() }
+        brow.addView(rf)
+        col.addView(brow)
+        col.addView(Ui.spacer(this, 10))
+        // 面包屑
+        if (s.dir.isNotBlank()) {
+            val bc = Ui.hbox(this)
+            val rootTv = Ui.label(this, "根目录", 13f, pal.accent, true); rootTv.setOnClickListener { s.dir = ""; render() }
+            bc.addView(rootTv)
+            var acc = ""
+            for (part in s.dir.split("/")) {
+                bc.addView(Ui.label(this, " / ", 13f, pal.fgMuted(), false))
+                acc = if (acc.isEmpty()) part else "$acc/$part"
+                val pth = acc
+                val tv = Ui.label(this, part, 13f, pal.accent, true); tv.setOnClickListener { s.dir = pth; render() }
+                bc.addView(tv)
+            }
+            col.addView(bc); col.addView(Ui.spacer(this, 6))
+        }
+        col.addView(Ui.label(this, if (s.dir.isBlank()) "根目录" else s.dir, 12.5f, pal.fgMuted(), true))
+        col.addView(Ui.spacer(this, 6))
+        val items = contents.objs().sortedWith(compareByDescending<JSONObject> { it.s("type") == "dir" }.thenBy { it.s("name").lowercase() })
+        val listCard = card(4, 4)
+        if (items.isEmpty()) listCard.addView(Ui.label(this, "这个目录是空的", 13f, pal.fgMuted(), false).also { it.setPadding(dp(8), dp(8), 0, dp(8)) })
+        for (it in items) {
+            val isDir = it.s("type") == "dir"
+            val row = Ui.hbox(this)
+            row.setPadding(dp(8), dp(9), dp(8), dp(9))
+            row.background = Ui.rounded(this, pal.card, 8f)
+            val glyph = Ui.label(this, if (isDir) "▸" else "▤", 13f, if (isDir) pal.accent else pal.fgMuted(), false)
+            glyph.layoutParams = LinearLayout.LayoutParams(dp(20), -2)
+            row.addView(glyph)
+            row.addView(Ui.hspace(this, 6))
+            row.addView(Ui.label(this, it.s("name"), 13.8f, if (isDir) pal.accent else pal.text, isDir).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f); it.maxLines = 1; it.ellipsize = TextUtils.TruncateAt.END })
+            if (!isDir) row.addView(Ui.label(this, U.fmtBytes(it.lg("size")), 11.5f, pal.fgMuted(), false))
+            val itemPath = it.s("path")
+            row.setOnClickListener {
+                if (isDir) { s.dir = itemPath; render() } else push(Scr.Blob(s.full, itemPath, ref))
+            }
+            listCard.addView(row)
+        }
+        col.addView(listCard)
+        // README
+        if (readme.isNotBlank()) {
+            val rc = card(14, 12)
+            rc.addView(Ui.label(this, "README · $readmeName", 13f, pal.fgMuted(), true))
+            rc.addView(Ui.spacer(this, 4))
+            val tv = Ui.label(this, readme.take(20000), 13.5f, pal.text, false)
+            tv.setLineSpacing(dp(3).toFloat(), 1.15f)
+            tv.setTextIsSelectable(true)
+            Ui.fills(tv)
+            rc.addView(tv)
+            col.addView(rc)
+        }
+        // 最近提交
+        if (commits.isNotEmpty()) {
+            col.addView(sectionTitle("最近提交"))
+            for (c in commits) col.addView(commitRow(c) { push(Scr.Commit(s.full, c.s("sha"))) })
+        }
+    }
+}
+
+fun MainActivity.newFileDialog(s: Scr.Repo, ref: String) {
+    val box = Ui.vbox(this, 20, 10)
+    box.addView(Ui.label(this, "新建文件 · ${s.full}", 15f, pal.text, true)); box.addView(Ui.spacer(this, 8))
+    val path = field("文件路径，可含目录，例如 docs/notes.md"); box.addView(path); box.addView(Ui.spacer(this, 8))
+    val msg = field("提交说明（可选）"); box.addView(msg); box.addView(Ui.spacer(this, 8))
+    val content = field("文件内容", true); box.addView(content)
+    val dlg = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("取消", null).setPositiveButton("提交", null).create()
+    dlg.setOnShowListener {
+        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val p = path.text.toString().trim().trimStart('/')
+            if (p.isBlank()) { toast("请输入文件路径"); return@setOnClickListener }
+            dlg.dismiss()
+            val pd = android.app.ProgressDialog.show(this, "", "正在提交到 $ref…", true, false)
+            bg({
+                val b = JSONObject().put("message", msg.text.toString().ifBlank { "create $p via Macang" })
+                    .put("content", Net.b64Encode(content.text.toString())).put("branch", ref)
+                Api.send(this, "PUT", "/repos/${s.full}/contents/${encPath(p)}", b)
+                true
+            }) { _, e ->
+                try { pd.dismiss() } catch (_: Exception) {}
+                if (e != null) toast(e) else { toast("已提交 $p"); Api.clearCache(); render() }
+            }
+        }
+    }
+    dlg.show()
+}
+
+fun MainActivity.commitRow(c: JSONObject, onClick: () -> Unit): View {
+    val sha = c.s("sha")
+    val commit = c.ob("commit")
+    val msg = commit?.s("message").orEmpty().lines().firstOrNull().orEmpty()
+    val author = commit?.ob("author")?.s("name") ?: c.ob("author")?.s("login").orEmpty()
+    val date = commit?.ob("author")?.s("date") ?: c.s("committed_date")
+    val v = Ui.hbox(this)
+    v.setPadding(dp(10), dp(10), dp(12), dp(10))
+    v.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+    v.addView(avatarView(author.ifBlank { sha }, author.take(1), 30, true))
+    v.addView(Ui.hspace(this, 10))
+    val col = Ui.vbox(this)
+    col.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+    val t = Ui.label(this, msg, 13.5f, pal.text, true); t.maxLines = 2; t.ellipsize = TextUtils.TruncateAt.END
+    col.addView(t)
+    col.addView(Ui.label(this, "$author · ${U.fmtAgo(date)} · ${U.fmtDate(date)}", 11.5f, pal.fgMuted(), false))
+    v.addView(col)
+    v.addView(Ui.hspace(this, 6))
+    v.addView(Ui.label(this, sha.take(7), 12f, pal.fgMuted(), false).also { it.typeface = Typeface.MONOSPACE })
+    v.setOnClickListener { onClick() }
+    return v
+}
+
+fun MainActivity.commitsTab(col: LinearLayout, s: Scr.Repo, ref: String) {
+    col.addView(loadingView("正在加载提交记录…"))
+    bg({ Api.arr(this, "/repos/${s.full}/commits?sha=${Net.urlEnc(ref)}&per_page=30").objs() }) { list, err ->
+        col.removeAllViews()
+        if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        if (list.isEmpty()) { col.addView(emptyView("还没有提交", "这个分支暂时没有提交记录")); return@bg }
+        for (c in list) col.addView(commitRow(c) { push(Scr.Commit(s.full, c.s("sha"))) })
+    }
+}
+
+// ---------- 问题 / 合并 ----------
+fun MainActivity.issueStateChips(s: Scr.Repo, isPull: Boolean, row: LinearLayout) {
+    val cur = if (isPull) s.pullState else s.issueState
+    val states = listOf("open" to "开启中", "closed" to "已关闭", "all" to "全部")
+    for ((k, label) in states) {
+        row.addView(chip(label, cur == k) {
+            if (isPull) s.pullState = k else s.issueState = k
+            render()
+        })
+    }
+}
+
+fun MainActivity.labelPills(row: LinearLayout, labels: JSONArray?) {
+    if (labels == null) return
+    for (lb in labels.objs().take(3)) {
+        val nm = lb.s("name")
+        if (nm.isBlank()) continue
+        val c = try { Color.parseColor("#" + lb.s("color", "888888")) } catch (_: Exception) { 0xFF888888.toInt() }
+        val t = pillText(nm, mix(c, pal.text, 0.35f), mix(c, pal.card, 0.78f))
+        t.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(6) }
+        row.addView(t)
+    }
+}
+
+fun MainActivity.issuesTab(col: LinearLayout, s: Scr.Repo) {
+    val top = Ui.hbox(this)
+    top.addView(Ui.label(this, "问题", 13.5f, pal.text, true).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+    val nb = Ui.button(this, "新建 Issue", 12f, Color.WHITE, pal.accent, 8f, 10, 6, true)
+    nb.setOnClickListener { newIssueForRepo(s.full) }
+    top.addView(nb)
+    col.addView(top)
+    col.addView(Ui.spacer(this, 8))
+    val crow = hscrollChips()
+    issueStateChips(s, false, crow)
+    col.addView(crow)
+    col.addView(Ui.spacer(this, 10))
+    val body = Ui.vbox(this, 0, 0); col.addView(body)
+    body.addView(loadingView("正在加载问题列表…"))
+    val g2 = gen
+    Thread {
+        var list: List<JSONObject>? = null; var err: String? = null
+        try {
+            list = Api.arr(this, "/repos/${s.full}/issues?state=${s.issueState}&per_page=40&sort=updated").objs().filter { !it.has("pull_request") }
+        } catch (e: Exception) { err = e.message }
+        runOnUiThread {
+            if (g2 != gen) return@runOnUiThread
+            body.removeAllViews()
+            if (err != null || list == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@runOnUiThread }
+            if (list!!.isEmpty()) { body.addView(emptyView("没有符合条件的问题", "换个状态筛选，或新建一个 Issue")); return@runOnUiThread }
+            for (it in list!!) body.addView(issueRow(it, false, s.full) { push(Scr.Issue(s.full, it.n("number"), false)) })
+        }
+    }.start()
+}
+
+fun MainActivity.newIssueForRepo(full: String) {
+    if (store.token().isBlank()) { showLoginDialog { render() }; return }
+    val box = Ui.vbox(this, 20, 10)
+    box.addView(Ui.label(this, "新建 Issue · $full", 15f, pal.text, true)); box.addView(Ui.spacer(this, 8))
+    val title = field("标题（必填）"); box.addView(title); box.addView(Ui.spacer(this, 8))
+    val body = field("内容（支持 Markdown）", true); box.addView(body)
+    val dlg = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("取消", null).setPositiveButton("提交", null).create()
+    dlg.setOnShowListener {
+        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val t = title.text.toString().trim()
+            if (t.isBlank()) { toast("请输入标题"); return@setOnClickListener }
+            dlg.dismiss()
+            val pd = android.app.ProgressDialog.show(this, "", "正在提交…", true, false)
+            bg({
+                val o = Api.send(this, "POST", "/repos/$full/issues", JSONObject().put("title", t).put("body", body.text.toString()))
+                o?.n("number") ?: 0
+            }) { num, e ->
+                try { pd.dismiss() } catch (_: Exception) {}
+                if (e != null) toast(e) else { toast("Issue 已创建"); Api.clearCache(); push(Scr.Issue(full, num ?: 0, false)) }
+            }
+        }
+    }
+    dlg.show()
+}
+
+fun MainActivity.issueRow(it: JSONObject, isPull: Boolean, full: String, onClick: () -> Unit): View {
+    val v = Ui.vbox(this, 12, 10)
+    v.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+    val trow = Ui.hbox(this)
+    val state = it.s("state", "open")
+    val dotColor = if (isPull) (if (state == "open") pal.green else pal.red) else (if (state == "open") pal.green else pal.red)
+    val dot = Ui.label(this, "●", 11f, dotColor, false); dot.setPadding(0, 0, dp(6), 0); trow.addView(dot)
+    val title = Ui.label(this, it.s("title"), 14.2f, pal.text, true); title.layoutParams = LinearLayout.LayoutParams(0, -2, 1f); title.maxLines = 2; title.ellipsize = TextUtils.TruncateAt.END
+    trow.addView(title)
+    if (!isPull) labelPills(trow, it.ar("labels"))
+    v.addView(trow)
+    val user = it.ob("user")?.s("login").orEmpty()
+    val sub = when {
+        isPull -> {
+            val head = it.ob("head")?.s("label") ?: it.ob("head")?.s("ref").orEmpty()
+            val base = it.ob("base")?.s("label") ?: it.ob("base")?.s("ref").orEmpty()
+            "#${it.n("number")} · $user · ${U.fmtAgo(it.s("updated_at"))} · $base ← $head"
+        }
+        else -> "#${it.n("number")} · $user · ${U.fmtAgo(it.s("updated_at"))} · 评论 ${it.n("comments")}"
+    }
+    val stv = Ui.label(this, sub, 11.8f, pal.fgMuted(), false); stv.maxLines = 1; stv.ellipsize = TextUtils.TruncateAt.END
+    v.addView(stv)
+    v.setOnClickListener { onClick() }
+    return v
+}
+
+fun MainActivity.pullsTab(col: LinearLayout, s: Scr.Repo) {
+    val top = Ui.hbox(this)
+    top.addView(Ui.label(this, "合并请求", 13.5f, pal.text, true).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+    val nb = Ui.button(this, "新建 Pull Request", 12f, Color.WHITE, pal.accent, 8f, 10, 6, true)
+    nb.setOnClickListener {
+        if (store.token().isBlank()) showLoginDialog { render() } else showTextDialog("新建 Pull Request", "请先在 GitHub 网页或桌面版创建分支并推送提交，然后在这里合并。\n\n网页入口：\nhttps://github.com/${s.full}/compare")
+    }
+    top.addView(nb)
+    col.addView(top)
+    col.addView(Ui.spacer(this, 8))
+    val crow = hscrollChips()
+    issueStateChips(s, true, crow)
+    col.addView(crow)
+    col.addView(Ui.spacer(this, 10))
+    val body = Ui.vbox(this, 0, 0); col.addView(body)
+    body.addView(loadingView("正在加载合并请求…"))
+    val g2 = gen
+    Thread {
+        var list: List<JSONObject>? = null; var err: String? = null
+        try { list = Api.arr(this, "/repos/${s.full}/pulls?state=${s.pullState}&per_page=40&sort=updated").objs() } catch (e: Exception) { err = e.message }
+        runOnUiThread {
+            if (g2 != gen) return@runOnUiThread
+            body.removeAllViews()
+            if (err != null || list == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@runOnUiThread }
+            if (list!!.isEmpty()) { body.addView(emptyView("没有符合条件的合并请求", "换个状态筛选看看")); return@runOnUiThread }
+            for (it in list!!) body.addView(issueRow(it, true, s.full) { push(Scr.Issue(s.full, it.n("number"), true)) })
+        }
+    }.start()
+}
+
+// ---------- 发布 / 流水线 ----------
+fun MainActivity.releasesTab(col: LinearLayout, s: Scr.Repo) {
+    col.addView(loadingView("正在加载发布版本…"))
+    bg({ Api.arr(this, "/repos/${s.full}/releases?per_page=10").objs() }) { list, err ->
+        col.removeAllViews()
+        if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        if (list.isEmpty()) { col.addView(emptyView("还没有发布版本", "推送标签 tag 后即可在这里看到 Release")); return@bg }
+        list.forEachIndexed { idx, r ->
+            val c = card(14, 12)
+            val h = Ui.hbox(this)
+            h.addView(Ui.label(this, r.s("name").ifBlank { r.s("tag_name") }, 16.5f, pal.text, true))
+            if (idx == 0 && !r.optBoolean("draft", false)) {
+                val latest = pillText("最新", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt())
+                latest.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) }
+                h.addView(latest)
+            }
+            if (r.optBoolean("prerelease", false)) {
+                val pre = pillText("预发布", pal.warn, if (pal.dark) 0xFF221D05.toInt() else 0xFFFFF8C5.toInt())
+                pre.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) }
+                h.addView(pre)
+            }
+            c.addView(h)
+            c.addView(Ui.label(this, "${r.ob("author")?.s("login").orEmpty()} 发布于 ${U.fmtAgo(r.s("published_at").ifBlank { r.s("created_at") })} · ${r.s("tag_name")}", 12f, pal.fgMuted(), false))
+            val body = U.mdToPlain(r.s("body"))
+            if (body.isNotBlank()) {
+                c.addView(Ui.spacer(this, 8))
+                val tv = Ui.label(this, body.take(8000), 13.3f, pal.text, false)
+                tv.setLineSpacing(dp(2).toFloat(), 1.15f); tv.setTextIsSelectable(true)
+                Ui.fills(tv); c.addView(tv)
+            }
+            val assets = r.ar("assets")
+            if (assets != null && assets.length() > 0) {
+                c.addView(Ui.spacer(this, 8))
+                c.addView(Ui.label(this, "附件（${assets.length()}）", 12.5f, pal.fgMuted(), true))
+                for (a in assets.objs()) {
+                    val row = Ui.hbox(this)
+                    row.setPadding(0, dp(6), 0, dp(6))
+                    row.addView(IconView(this, "download", pal.accent, 18f))
+                    row.addView(Ui.hspace(this, 8))
+                    row.addView(Ui.label(this, a.s("name"), 13f, pal.accent, true).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f); it.maxLines = 1; it.ellipsize = TextUtils.TruncateAt.END })
+                    row.addView(Ui.label(this, "${U.fmtBytes(a.lg("size"))} · ${U.fmtNum(a.lg("download_count"))} 次下载", 11.5f, pal.fgMuted(), false))
+                    row.setOnClickListener { openBrowser(this, a.s("browser_download_url")) }
+                    c.addView(row)
+                }
+            }
+            col.addView(c)
+        }
+    }
+}
+
+fun MainActivity.actionsTab(col: LinearLayout, s: Scr.Repo) {
+    col.addView(loadingView("正在加载流水线运行记录…"))
+    bg({
+        val o = try { Api.obj(this, "/repos/${s.full}/actions/runs?per_page=20") } catch (e: RuntimeException) {
+            if (e.message?.contains("403") == true || e.message?.contains("404") == true) JSONObject() else throw e
+        }
+        o.ar("workflow_runs")?.objs() ?: emptyList()
+    }) { list, err ->
+        col.removeAllViews()
+        if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        if (list.isEmpty()) { col.addView(emptyView("还没有流水线记录", "仓库的 GitHub Actions 运行结果会显示在这里")); return@bg }
+        for (r in list) {
+            val c = card(12, 10)
+            val h = Ui.hbox(this)
+            val status = r.s("status"); val concl = r.s("conclusion")
+            val (label, fg, bg) = when {
+                status == "completed" && concl == "success" -> Triple("成功", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt())
+                status == "completed" && (concl == "failure" || concl == "timed_out") -> Triple("失败", pal.red, if (pal.dark) 0xFF2D1214.toInt() else 0xFFFFEBE9.toInt())
+                status == "in_progress" -> Triple("进行中", pal.accent, if (pal.dark) 0xFF121D2F.toInt() else 0xFFDDF4FF.toInt())
+                status == "queued" || status == "waiting" -> Triple("排队中", pal.warn, if (pal.dark) 0xFF221D05.toInt() else 0xFFFFF8C5.toInt())
+                status == "completed" -> Triple("已取消", pal.fgMuted(), if (pal.dark) 0xFF21262D.toInt() else 0xFFEFF1F3.toInt())
+                else -> Triple(status, pal.fgMuted(), pal.sidebar)
+            }
+            h.addView(pillText(label, fg, bg))
+            h.addView(Ui.hspace(this, 8))
+            val nm = Ui.label(this, r.s("display_title").ifBlank { r.s("name") }, 13.8f, pal.text, true)
+            nm.layoutParams = LinearLayout.LayoutParams(0, -2, 1f); nm.maxLines = 1; nm.ellipsize = TextUtils.TruncateAt.END
+            h.addView(nm)
+            c.addView(h)
+            c.addView(Ui.spacer(this, 4))
+            val sub = Ui.hbox(this)
+            sub.addView(Ui.label(this, "${r.s("name")} · #${r.n("run_number")} · ${r.s("event")} · ${U.fmtAgo(r.s("updated_at").ifBlank { r.s("created_at") })}", 11.8f, pal.fgMuted(), false).also {
+                it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f); it.maxLines = 1; it.ellipsize = TextUtils.TruncateAt.END
+            })
+            val view = Ui.button(this, "查看", 12f, pal.text, pal.card, 8f, 10, 5, false, pal.border)
+            view.setOnClickListener { openBrowser(this, r.s("html_url")) }
+            sub.addView(view)
+            c.addView(sub)
+            col.addView(c)
+        }
+    }
+}
+
+// ================== 文件查看 / 编辑 ==================
+fun MainActivity.blobView(s: Scr.Blob, g: Int): View {
+    val col = Ui.vbox(this, 0, 0)
+    col.addView(loadingView("正在加载文件…"))
+    val page = scrollPage(col)
+    bg({ Api.obj(this, "/repos/${s.full}/contents/${encPath(s.path)}?ref=${Net.urlEnc(s.ref)}") }) { o, err ->
+        col.removeAllViews()
+        if (err != null || o == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val name = o.s("name")
+        val size = o.lg("size")
+        val htmlUrl = o.s("html_url")
+        col.addView(Ui.label(this, name, 17.5f, pal.text, true))
+        col.addView(Ui.label(this, "${s.full} · ${s.path} · ${U.fmtBytes(size)} · 分支 ${s.ref}", 12f, pal.fgMuted(), false))
+        col.addView(Ui.spacer(this, 10))
+        val brow = Ui.hbox(this)
+        val open = Ui.button(this, "在浏览器打开", 12.5f, pal.accent, pal.accentSoft, 9f, 11, 7, true)
+        open.setOnClickListener { openBrowser(this, htmlUrl.ifBlank { o.s("download_url") }) }
+        brow.addView(open); brow.addView(Ui.hspace(this, 8))
+        val edit = Ui.button(this, "编辑并提交", 12.5f, Color.WHITE, pal.accent, 9f, 11, 7, true)
+        edit.setOnClickListener {
+            if (store.token().isBlank()) showLoginDialog { render() } else editFileDialog(s, o)
+        }
+        if (!U.isImage(s.path)) brow.addView(edit)
+        col.addView(brow)
+        col.addView(Ui.spacer(this, 10))
+        val content = o.s("content")
+        if (U.isImage(s.path)) {
+            val c = card(14, 16)
+            c.addView(Ui.label(this, "图片文件（${U.fmtBytes(size)}）", 14f, pal.text, true))
+            c.addView(Ui.spacer(this, 4))
+            c.addView(Ui.label(this, "安卓原生版不内嵌图片查看器，可点击上方「在浏览器打开」查看原图。", 12.5f, pal.fgMuted(), false))
+            col.addView(c)
+        } else if (content.isBlank() || size > 1000000L) {
+            val c = card(14, 14)
+            c.addView(Ui.label(this, "文件过大或为二进制，无法在应用内预览（${U.fmtBytes(size)}）", 13.5f, pal.text, false))
+            col.addView(c)
+        } else {
+            val text = Net.b64Decode(content)
+            val c = card(12, 10)
+            c.background = Ui.rounded(this, pal.sidebar, 10f, pal.border, 1f)
+            val tv = Ui.label(this, text.take(80000), 12.3f, pal.text, false)
+            tv.typeface = Typeface.MONOSPACE
+            tv.setTextIsSelectable(true)
+            tv.setLineSpacing(dp(2).toFloat(), 1.1f)
+            Ui.fills(tv)
+            c.addView(tv)
+            col.addView(c)
+        }
+    }
+    return page
+}
+
+fun MainActivity.editFileDialog(s: Scr.Blob, file: JSONObject) {
+    val sha = file.s("sha")
+    val original = Net.b64Decode(file.s("content"))
+    val box = Ui.vbox(this, 20, 10)
+    box.addView(Ui.label(this, "编辑 ${s.path}", 15f, pal.text, true)); box.addView(Ui.spacer(this, 8))
+    val msg = field("提交说明（可选）"); box.addView(msg); box.addView(Ui.spacer(this, 8))
+    val content = field("文件内容", true); content.setText(original); box.addView(content)
+    val dlg = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("取消", null).setPositiveButton("提交", null).create()
+    dlg.setOnShowListener {
+        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            dlg.dismiss()
+            val pd = android.app.ProgressDialog.show(this, "", "正在提交到 ${s.ref}…", true, false)
+            bg({
+                val b = JSONObject().put("message", msg.text.toString().ifBlank { "update ${s.path} via Macang" })
+                    .put("content", Net.b64Encode(content.text.toString())).put("sha", sha).put("branch", s.ref)
+                Api.send(this, "PUT", "/repos/${s.full}/contents/${encPath(s.path)}", b)
+                true
+            }) { _, e ->
+                try { pd.dismiss() } catch (_: Exception) {}
+                if (e != null) toast(e) else { toast("已提交修改"); Api.clearCache(); render() }
+            }
+        }
+    }
+    dlg.show()
+}
+
+// ================== 提交详情 ==================
+fun MainActivity.commitView(s: Scr.Commit, g: Int): View {
+    val col = Ui.vbox(this, 0, 0)
+    col.addView(loadingView("正在加载提交详情…"))
+    val page = scrollPage(col)
+    bg({ Api.obj(this, "/repos/${s.full}/commits/${s.sha}") }) { o, err ->
+        col.removeAllViews()
+        if (err != null || o == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val commit = o.ob("commit")
+        val msg = commit?.s("message").orEmpty()
+        val author = commit?.ob("author")?.s("name") ?: o.ob("author")?.s("login").orEmpty()
+        val date = commit?.ob("author")?.s("date").orEmpty()
+        val hc = card(14, 12)
+        hc.addView(Ui.label(this, msg.lines().firstOrNull().orEmpty(), 16f, pal.text, true))
+        val rest = msg.lines().drop(1).joinToString("\n").trim()
+        if (rest.isNotBlank()) {
+            hc.addView(Ui.spacer(this, 6))
+            val tv = Ui.label(this, rest, 13f, pal.fgMuted(), false); tv.setLineSpacing(0f, 1.2f); Ui.fills(tv); hc.addView(tv)
+        }
+        hc.addView(Ui.spacer(this, 6))
+        hc.addView(Ui.label(this, "$author · ${U.fmtDate(date)} · ${s.full}", 12f, pal.fgMuted(), false))
+        hc.addView(Ui.label(this, s.sha, 11.5f, pal.fgMuted(), false).also { it.typeface = Typeface.MONOSPACE })
+        col.addView(hc)
+        val stats = o.ob("stats")
+        val files = o.ar("files")?.objs() ?: emptyList()
+        if (stats != null) {
+            val row = Ui.hbox(this)
+            row.addView(pillText("+${stats.n("additions")} 新增", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()))
+            row.addView(Ui.hspace(this, 6))
+            row.addView(pillText("−${stats.n("deletions")} 删除", pal.red, if (pal.dark) 0xFF2D1214.toInt() else 0xFFFFEBE9.toInt()))
+            row.addView(Ui.hspace(this, 6))
+            row.addView(pillText("${files.size} 个文件", pal.fgMuted(), if (pal.dark) 0xFF21262D.toInt() else 0xFFEFF1F3.toInt()))
+            col.addView(row); col.addView(Ui.spacer(this, 10))
+        }
+        for (f in files) {
+            val fc = card(12, 10)
+            val fh = Ui.hbox(this)
+            val st = f.s("status")
+            val (stLabel, stFg, stBg) = when (st) {
+                "added" -> Triple("新增", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt())
+                "removed" -> Triple("删除", pal.red, if (pal.dark) 0xFF2D1214.toInt() else 0xFFFFEBE9.toInt())
+                "renamed" -> Triple("重命名", pal.warn, if (pal.dark) 0xFF221D05.toInt() else 0xFFFFF8C5.toInt())
+                else -> Triple("修改", pal.accent, if (pal.dark) 0xFF121D2F.toInt() else 0xFFDDF4FF.toInt())
+            }
+            fh.addView(pillText(stLabel, stFg, stBg))
+            fh.addView(Ui.hspace(this, 6))
+            val fn = Ui.label(this, f.s("filename"), 12.5f, pal.text, true)
+            fn.typeface = Typeface.MONOSPACE
+            fn.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+            fh.addView(fn)
+            fh.addView(Ui.hspace(this, 6))
+            fh.addView(Ui.label(this, "+${f.n("additions")}", 12f, pal.green, true))
+            fh.addView(Ui.hspace(this, 4))
+            fh.addView(Ui.label(this, "−${f.n("deletions")}", 12f, pal.red, true))
+            fc.addView(fh)
+            val patch = f.s("patch")
+            if (patch.isNotBlank()) {
+                fc.addView(Ui.spacer(this, 6))
+                val sb = SpannableStringBuilder()
+                val base = if (pal.dark) pal.bg else pal.sidebar
+                val addBg = if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()
+                val delBg = if (pal.dark) 0xFF2D1214.toInt() else 0xFFFFEBE9.toInt()
+                for (line in patch.lines().take(160)) {
+                    val start = sb.length
+                    sb.append(line).append("\n")
+                    val end = sb.length
+                    when {
+                        line.startsWith("+") && !line.startsWith("+++") -> {
+                            sb.setSpan(ForegroundColorSpan(pal.green), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            sb.setSpan(BackgroundColorSpan(mix(addBg, base, 0.45f)), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        }
+                        line.startsWith("-") && !line.startsWith("---") -> {
+                            sb.setSpan(ForegroundColorSpan(pal.red), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                            sb.setSpan(BackgroundColorSpan(mix(delBg, base, 0.45f)), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        }
+                        line.startsWith("@@") -> sb.setSpan(ForegroundColorSpan(pal.accent), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
+                val tv = TextView(this)
+                tv.setText(sb, TextView.BufferType.SPANNABLE)
+                tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11.5f)
+                tv.typeface = Typeface.MONOSPACE
+                tv.setTextColor(pal.text)
+                tv.setLineSpacing(dp(1).toFloat(), 1.05f)
+                tv.setHorizontallyScrolling(true)
+                val hs = HorizontalScrollView(this)
+                hs.addView(tv)
+                fc.addView(hs)
+            } else {
+                fc.addView(Ui.label(this, "（无文本差异，可能是二进制文件或改动过大）", 12f, pal.fgMuted(), false))
+            }
+            col.addView(fc)
+        }
+    }
+    return page
+}
+
+// ================== Issue / PR 详情 ==================
+fun MainActivity.issueView(s: Scr.Issue, g: Int): View {
+    val col = Ui.vbox(this, 0, 0)
+    col.addView(loadingView(if (s.isPull) "正在加载合并请求…" else "正在加载问题…"))
+    val page = scrollPage(col)
+    bg({
+        val issue = Api.obj(this, "/repos/${s.full}/issues/${s.num}")
+        val comments = try { Api.arr(this, "/repos/${s.full}/issues/${s.num}/comments?per_page=50").objs() } catch (_: Exception) { emptyList<JSONObject>() }
+        val pr = if (s.isPull) try { Api.obj(this, "/repos/${s.full}/pulls/${s.num}") } catch (_: Exception) { null } else null
+        Triple(issue, comments, pr)
+    }) { res, err ->
+        col.removeAllViews()
+        if (err != null || res == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val issue = res.first; val comments = res.second; val pr = res.third
+        val state = issue.s("state", "open")
+        val merged = pr?.optBoolean("merged", false) ?: false
+        val title = issue.s("title")
+        val user = issue.ob("user")?.s("login").orEmpty()
+        // 头部
+        val hc = card(14, 12)
+        val stRow = Ui.hbox(this)
+        val (stLabel, stFg, stBg) = when {
+            merged -> Triple("已合并", 0xFF8250DF.toInt(), if (pal.dark) 0xFF241733.toInt() else 0xFFFBEFFF.toInt())
+            state == "open" -> Triple("开启中", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt())
+            else -> Triple("已关闭", pal.red, if (pal.dark) 0xFF2D1214.toInt() else 0xFFFFEBE9.toInt())
+        }
+        stRow.addView(pillText(stLabel, stFg, stBg))
+        stRow.addView(Ui.hspace(this, 8))
+        stRow.addView(Ui.label(this, "#${s.num} · $user · ${U.fmtAgo(issue.s("created_at"))} · 评论 ${issue.n("comments")}", 12f, pal.fgMuted(), false))
+        hc.addView(stRow)
+        hc.addView(Ui.spacer(this, 8))
+        val tt = Ui.label(this, title, 17f, pal.text, true); tt.setLineSpacing(0f, 1.15f); Ui.fills(tt); hc.addView(tt)
+        val labels = issue.ar("labels")
+        if (labels != null && labels.length() > 0) {
+            hc.addView(Ui.spacer(this, 8))
+            val lrow = Ui.hbox(this)
+            for (lb in labels.objs().take(5)) {
+                val nm = lb.s("name"); if (nm.isBlank()) continue
+                val c = try { Color.parseColor("#" + lb.s("color", "888888")) } catch (_: Exception) { 0xFF888888.toInt() }
+                val t = pillText(nm, mix(c, pal.text, 0.3f), mix(c, pal.card, 0.78f))
+                t.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
+                lrow.addView(t)
+            }
+            hc.addView(lrow)
+        }
+        if (pr != null) {
+            hc.addView(Ui.spacer(this, 8))
+            val head = pr.ob("head")?.s("label") ?: pr.ob("head")?.s("ref").orEmpty()
+            val base = pr.ob("base")?.s("label") ?: pr.ob("base")?.s("ref").orEmpty()
+            hc.addView(Ui.label(this, "$base ← $head · +${pr.n("additions")} −${pr.n("deletions")} · ${pr.n("changed_files")} 个文件 · ${pr.n("commits")} 个提交", 12.3f, pal.fgMuted(), false))
+        }
+        col.addView(hc)
+        // 正文
+        val body = U.mdToPlain(issue.s("body"))
+        if (body.isNotBlank()) {
+            val bc = card(14, 12)
+            bc.addView(Ui.label(this, "正文", 12.5f, pal.fgMuted(), true))
+            bc.addView(Ui.spacer(this, 4))
+            val tv = Ui.label(this, body.take(16000), 13.5f, pal.text, false)
+            tv.setLineSpacing(dp(2).toFloat(), 1.18f); tv.setTextIsSelectable(true); Ui.fills(tv)
+            bc.addView(tv)
+            col.addView(bc)
+        }
+        // 操作
+        if (store.token().isNotBlank()) {
+            val arow = Ui.hbox(this)
+            val commentBtn = Ui.button(this, "发表评论", 12.5f, pal.accent, pal.accentSoft, 9f, 11, 7, true)
+            commentBtn.setOnClickListener { commentDialog(s) }
+            arow.addView(commentBtn); arow.addView(Ui.hspace(this, 8))
+            if (!merged) {
+                val toggle = Ui.button(this, if (state == "open") "关闭" else "重新开启", 12.5f, if (state == "open") pal.red else pal.green, pal.card, 9f, 11, 7, true, pal.border)
+                toggle.setOnClickListener {
+                    val ns = if (state == "open") "closed" else "open"
+                    val path = if (s.isPull) "/repos/${s.full}/pulls/${s.num}" else "/repos/${s.full}/issues/${s.num}"
+                    bg({ Api.send(this, "PATCH", path, JSONObject().put("state", ns)); true }) { _, e ->
+                        if (e != null) toast(e) else { toast(if (ns == "closed") "已关闭" else "已重新开启"); Api.clearCache(); render() }
+                    }
+                }
+                arow.addView(toggle)
+                if (s.isPull && state == "open") {
+                    arow.addView(Ui.hspace(this, 8))
+                    val merge = Ui.button(this, "合并", 12.5f, Color.WHITE, 0xFF8250DF.toInt(), 9f, 11, 7, true)
+                    merge.setOnClickListener {
+                        bg({ Api.send(this, "PUT", "/repos/${s.full}/pulls/${s.num}/merge", JSONObject().put("merge_method", "merge")); true }) { _, e ->
+                            if (e != null) toast(e) else { toast("已合并 #${s.num}"); Api.clearCache(); render() }
+                        }
+                    }
+                    arow.addView(merge)
+                }
+            }
+            col.addView(arow)
+            col.addView(Ui.spacer(this, 12))
+        }
+        // 评论
+        col.addView(sectionTitle("评论（${comments.size}）"))
+        if (comments.isEmpty()) col.addView(Ui.label(this, "还没有评论", 13f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, dp(8)) })
+        for (c in comments) {
+            val cc = card(12, 10)
+            val ch = Ui.hbox(this)
+            val cu = c.ob("user")?.s("login").orEmpty()
+            ch.addView(avatarView(cu, cu.take(1), 26, true))
+            ch.addView(Ui.hspace(this, 8))
+            ch.addView(Ui.label(this, cu, 13.2f, pal.text, true).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+            ch.addView(Ui.label(this, U.fmtAgo(c.s("created_at")), 11.5f, pal.fgMuted(), false))
+            cc.addView(ch)
+            cc.addView(Ui.spacer(this, 6))
+            val ct = Ui.label(this, U.mdToPlain(c.s("body")).take(6000), 13.3f, pal.text, false)
+            ct.setLineSpacing(dp(2).toFloat(), 1.15f); ct.setTextIsSelectable(true); Ui.fills(ct)
+            cc.addView(ct)
+            col.addView(cc)
+        }
+    }
+    return page
+}
+
+fun MainActivity.commentDialog(s: Scr.Issue) {
+    val box = Ui.vbox(this, 20, 10)
+    box.addView(Ui.label(this, "发表评论 · #${s.num}", 15f, pal.text, true)); box.addView(Ui.spacer(this, 8))
+    val body = field("评论内容（支持 Markdown）", true); box.addView(body)
+    val dlg = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("取消", null).setPositiveButton("发表", null).create()
+    dlg.setOnShowListener {
+        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val txt = body.text.toString().trim()
+            if (txt.isBlank()) { toast("请输入评论内容"); return@setOnClickListener }
+            dlg.dismiss()
+            val pd = android.app.ProgressDialog.show(this, "", "正在发表评论…", true, false)
+            bg({ Api.send(this, "POST", "/repos/${s.full}/issues/${s.num}/comments", JSONObject().put("body", txt)); true }) { _, e ->
+                try { pd.dismiss() } catch (_: Exception) {}
+                if (e != null) toast(e) else { toast("评论已发表"); Api.clearCache(); render() }
+            }
+        }
+    }
+    dlg.show()
+}
+
+// ================== 用户主页 ==================
+fun MainActivity.userView(s: Scr.User, g: Int): View {
+    val col = Ui.vbox(this, 0, 0)
+    col.addView(loadingView("正在加载用户主页…"))
+    val page = scrollPage(col)
+    bg({
+        val user = Api.obj(this, "/users/${s.login}")
+        val repos = try { Api.arr(this, "/users/${s.login}/repos?per_page=30&sort=updated").objs() } catch (_: Exception) { emptyList<JSONObject>() }
+        Pair(user, repos)
+    }) { res, err ->
+        col.removeAllViews()
+        if (err != null || res == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val user = res.first; val repos = res.second
+        val pc = card(14, 14)
+        val row = Ui.hbox(this)
+        row.addView(avatarView(user.s("login"), user.s("name").ifBlank { user.s("login") }.take(1), 58, true))
+        row.addView(Ui.hspace(this, 12))
+        val c = Ui.vbox(this)
+        c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        c.addView(Ui.label(this, user.s("name").ifBlank { user.s("login") }, 17f, pal.text, true))
+        c.addView(Ui.label(this, "@${user.s("login")}", 12.5f, pal.fgMuted(), false))
+        row.addView(c)
+        pc.addView(row)
+        val bio = user.s("bio")
+        if (bio.isNotBlank()) { pc.addView(Ui.spacer(this, 8)); pc.addView(Ui.label(this, bio, 13.3f, pal.text, false)) }
+        pc.addView(Ui.spacer(this, 8))
+        pc.addView(Ui.label(this, "${U.fmtNum(user.lg("followers"))} 关注者 · ${U.fmtNum(user.lg("following"))} 关注 · ${U.fmtNum(user.lg("public_repos"))} 公开仓库", 12.3f, pal.fgMuted(), false))
+        pc.addView(Ui.spacer(this, 10))
+        val brow = Ui.hbox(this)
+        val b1 = Ui.button(this, "在浏览器打开主页", 12.5f, pal.accent, pal.accentSoft, 9f, 11, 7, true)
+        b1.setOnClickListener { openBrowser(this, user.s("html_url", "https://github.com/${s.login}")) }
+        brow.addView(b1)
+        pc.addView(brow)
+        col.addView(pc)
+        col.addView(sectionTitle("公开仓库（${repos.size}）"))
+        if (repos.isEmpty()) col.addView(emptyView("没有公开仓库", "该用户暂时没有公开的仓库"))
+        for (r in repos) col.addView(repoRow(r) { openRepo(r.s("full_name")) })
+    }
+    return page
+}
+
+// ================== 搜索 ==================
+fun searchTypeLabel(t: String): String = when (t) {
+    "users" -> "用户"; "issues" -> "问题"; "code" -> "代码"; else -> "仓库"
+}
+
+fun MainActivity.searchView(g: Int): View {
+    val page = Ui.vbox(this, 0, 0)
+    page.setBackgroundColor(pal.bg)
+    page.setPadding(dp(14), dp(6), dp(14), 0)
+    val bar = Ui.hbox(this)
+    val input = EditText(this).apply {
+        hint = "输入关键词，例如 rust egui、author:mcajun87…"
+        setText(searchQuery); setTextSize(14.5f); setTextColor(pal.text); setHintTextColor(pal.fgMuted())
+        background = Ui.rounded(this@searchView, pal.card, 9f, pal.border, 1f)
+        setPadding(dp(10), dp(9), dp(10), dp(9))
+        isSingleLine = true
+        imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) { toast("点击右侧「搜索」开始"); true } else false
+        }
+    }
+    bar.addView(input, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+    val typeBtn = Ui.button(this, searchTypeLabel(searchType) + " ▾", 12.5f, pal.text, pal.card, 9f, 9, 9, true, pal.border)
+    typeBtn.setOnClickListener {
+        val labels = arrayOf("仓库", "用户", "问题（Issue/PR）", "代码")
+        val keys = arrayOf("repositories", "users", "issues", "code")
+        android.app.AlertDialog.Builder(this).setTitle("搜索类型").setItems(labels) { _, i ->
+            searchType = keys[i]; typeBtn.text = searchTypeLabel(searchType) + " ▾"
+        }.show()
+    }
+    bar.addView(typeBtn)
+    bar.addView(Ui.hspace(this, 6))
+    val go = Ui.button(this, "搜索", 13f, Color.WHITE, pal.accent, 9f, 12, 9, true)
+    bar.addView(go)
+    page.addView(bar)
+    page.addView(Ui.spacer(this, 10))
+    val results = Ui.vbox(this, 0, 28)
+    val sc = ScrollView(this); sc.addView(results)
+    page.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
+
+    fun buildResults(q: String, type: String, total: Int, arr: JSONArray, body: LinearLayout) {
+        body.addView(Ui.label(this, "「$q」共找到 $total 条结果（显示前 ${arr.length()} 条）", 12.3f, pal.fgMuted(), false).also { it.setPadding(0, 0, 0, dp(8)) })
+        if (arr.length() == 0) { body.addView(emptyView("没有找到结果", "换个关键词或搜索类型试试")); return }
+        for (it in arr.objs()) {
+            when (type) {
+                "repositories" -> body.addView(repoRow(it) { openRepo(it.s("full_name")) })
+                "users" -> {
+                    val row = Ui.hbox(this)
+                    row.setPadding(dp(12), dp(10), dp(12), dp(10))
+                    row.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+                    row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+                    row.addView(avatarView(it.s("login"), it.s("login").take(1), 38, true))
+                    row.addView(Ui.hspace(this, 10))
+                    val c = Ui.vbox(this); c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    c.addView(Ui.label(this, it.s("login"), 14.5f, pal.text, true))
+                    c.addView(Ui.label(this, "查看主页 · 公开仓库", 12f, pal.fgMuted(), false))
+                    row.addView(c)
+                    row.addView(IconView(this, "next", pal.fgMuted(), 16f))
+                    val lg = it.s("login")
+                    row.setOnClickListener { push(Scr.User(lg)) }
+                    body.addView(row)
+                }
+                "issues" -> {
+                    val full = it.s("repository_url").substringAfter("/repos/", "")
+                    val isPr = it.has("pull_request")
+                    body.addView(issueRow(it, isPr, full) { push(Scr.Issue(full, it.n("number"), isPr)) })
+                }
+                "code" -> {
+                    val repo = it.ob("repository")?.s("full_name").orEmpty()
+                    val row = Ui.hbox(this)
+                    row.setPadding(dp(12), dp(10), dp(12), dp(10))
+                    row.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+                    row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+                    row.addView(IconView(this, "code", pal.accent, 22f))
+                    row.addView(Ui.hspace(this, 10))
+                    val c = Ui.vbox(this); c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+                    c.addView(Ui.label(this, it.s("name"), 14f, pal.text, true))
+                    c.addView(Ui.label(this, "$repo · ${it.s("path")}", 12f, pal.fgMuted(), false).also { t -> t.maxLines = 1; t.ellipsize = TextUtils.TruncateAt.END })
+                    row.addView(c)
+                    row.addView(IconView(this, "next", pal.fgMuted(), 16f))
+                    row.setOnClickListener { openRepo(repo) }
+                    body.addView(row)
+                }
+            }
+        }
+    }
+
+    fun runSearch() {
+        val q = input.text.toString().trim()
+        searchQuery = q
+        results.removeAllViews()
+        if (q.isBlank()) {
+            results.addView(emptyView("输入关键词开始搜索", "支持仓库、用户、问题（Issue/PR）和代码；代码搜索需要登录令牌"))
+            return
+        }
+        if (searchType == "code" && store.token().isBlank()) { loginPrompt(results, "代码搜索需要登录 GitHub 令牌"); return }
+        results.addView(loadingView("正在搜索「$q」…"))
+        val type = searchType
+        val g2 = gen + 1000
+        val genAtStart = gen
+        Thread {
+            var err: String? = null; var total = 0; var arr: JSONArray? = null
+            try {
+                val path = "/search/$type?q=${Net.urlEnc(q)}&per_page=20"
+                val o = Api.obj(this, path, fresh = true)
+                total = o.n("total_count")
+                arr = o.ar(if (type == "repositories" || type == "users") "items" else "items") ?: JSONArray()
+            } catch (e: Exception) { err = e.message }
+            runOnUiThread {
+                if (genAtStart != gen) return@runOnUiThread
+                results.removeAllViews()
+                if (err != null || arr == null) { results.addView(errorView(err ?: "搜索失败") { runSearch() }); return@runOnUiThread }
+                buildResults(q, type, total, arr!!, results)
+            }
+        }.start()
+    }
+    go.setOnClickListener { runSearch() }
+    input.setOnEditorActionListener { _, actionId, _ ->
+        if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { runSearch(); true } else false
+    }
+    if (searchQuery.isNotBlank()) runSearch() else results.addView(emptyView("输入关键词开始搜索", "支持仓库、用户、问题（Issue/PR）和代码；代码搜索需要登录令牌"))
+    return page
+}
+
+// ================== 通知 ==================
+fun MainActivity.notifsView(g: Int): View {
+    if (store.token().isBlank()) {
+        val col = Ui.vbox(this, 0, 0); loginPrompt(col, "登录后查看通知"); return scrollPage(col)
+    }
+    val col = Ui.vbox(this, 0, 0)
+    val top = Ui.hbox(this)
+    val tb = Ui.button(this, "全部标为已读", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+    tb.setOnClickListener {
+        bg({ Api.call(this, "PUT", "/notifications"); true }) { _, e ->
+            if (e != null) toast(e) else { toast("已全部标为已读"); Api.clearCache(); render() }
+        }
+    }
+    top.addView(tb); top.addView(Ui.hspace(this, 8))
+    val rf = Ui.button(this, "刷新", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+    rf.setOnClickListener { refreshAll() }
+    top.addView(rf)
+    col.addView(top); col.addView(Ui.spacer(this, 10))
+    col.addView(loadingView("正在加载通知…"))
+    bg({ Api.arr(this, "/notifications?per_page=50").objs() }) { list, err ->
+        col.removeAllViews()
+        col.addView(top)
+        if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        col.addView(Ui.spacer(this, 10))
+        if (list.isEmpty()) { col.addView(emptyView("没有未读通知", "所有通知都处理完了")); return@bg }
+        for (n in list) {
+            val c = card(12, 10)
+            val row = Ui.hbox(this)
+            val unread = n.optBoolean("unread", false)
+            if (unread) row.addView(Ui.label(this, "●", 10f, pal.accent, false).also { it.setPadding(0, 0, dp(6), 0) })
+            val title = Ui.label(this, n.ob("subject")?.s("title").orEmpty(), 13.8f, pal.text, true)
+            title.layoutParams = LinearLayout.LayoutParams(0, -2, 1f); title.maxLines = 2; title.ellipsize = TextUtils.TruncateAt.END
+            row.addView(title)
+            c.addView(row)
+            val repo = n.ob("repository")?.s("full_name").orEmpty()
+            val reason = when (n.s("reason")) {
+                "mention" -> "提到了你"; "assign" -> "指派给你"; "review_requested" -> "请求你审查"; "comment" -> "评论"; "subscribed" -> "已订阅"; "state_change" -> "状态变化"; "ci_activity" -> "流水线"; else -> n.s("reason")
+            }
+            c.addView(Ui.label(this, "$repo · $reason · ${U.fmtAgo(n.s("updated_at"))}", 11.8f, pal.fgMuted(), false).also { it.maxLines = 1; it.ellipsize = TextUtils.TruncateAt.END })
+            c.setOnClickListener {
+                val id = n.s("id")
+                bg({ try { Api.call(this, "PATCH", "/notifications/threads/$id"); true } catch (_: Exception) { false } }) { _, _ -> }
+                val url = n.ob("subject")?.s("url").orEmpty()
+                val after = url.substringAfter("/repos/", "")
+                val parts = after.split("/")
+                if (parts.size >= 4) {
+                    val full = parts[0] + "/" + parts[1]
+                    when (parts[2]) {
+                        "pulls" -> push(Scr.Issue(full, parts[3].toIntOrNull() ?: 0, true))
+                        "issues" -> push(Scr.Issue(full, parts[3].toIntOrNull() ?: 0, false))
+                        "commits" -> push(Scr.Commit(full, parts[3]))
+                        else -> openRepo(full)
+                    }
+                } else if (repo.isNotBlank()) openRepo(repo)
+            }
+            col.addView(c)
+        }
+    }
+    return scrollPage(col)
+}
+
+// ================== 代码片段 Gist ==================
+fun MainActivity.gistsView(g: Int): View {
+    if (store.token().isBlank()) {
+        val col = Ui.vbox(this, 0, 0); loginPrompt(col, "登录后查看代码片段"); return scrollPage(col)
+    }
+    val col = Ui.vbox(this, 0, 0)
+    col.addView(loadingView("正在加载代码片段…"))
+    bg({ Api.arr(this, "/gists?per_page=50").objs() }) { list, err ->
+        col.removeAllViews()
+        if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        if (list.isEmpty()) { col.addView(emptyView("还没有代码片段", "点击右上角 + 新建一个私密 Gist")); return@bg }
+        for (gz in list) {
+            val c = card(12, 10)
+            val row = Ui.hbox(this)
+            val desc = Ui.label(this, gz.s("description").ifBlank { "未命名片段" }, 14f, pal.text, true)
+            desc.layoutParams = LinearLayout.LayoutParams(0, -2, 1f); desc.maxLines = 1; desc.ellipsize = TextUtils.TruncateAt.END
+            row.addView(desc)
+            val pub = gz.optBoolean("public", false)
+            row.addView(pillText(if (pub) "公开" else "私密", if (pub) pal.green else pal.fgMuted(), if (pub) (if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()) else (if (pal.dark) 0xFF21262D.toInt() else 0xFFEFF1F3.toInt())))
+            c.addView(row)
+            val files = gz.ob("files")
+            val names = files?.keys()?.asSequence()?.joinToString(" · ").orEmpty()
+            c.addView(Ui.label(this, "$names · 更新于 ${U.fmtAgo(gz.s("updated_at"))}", 11.8f, pal.fgMuted(), false).also { it.maxLines = 1; it.ellipsize = TextUtils.TruncateAt.END })
+            c.setOnClickListener {
+                val id = gz.s("id")
+                val pd = android.app.ProgressDialog.show(this, "", "正在加载片段内容…", true, false)
+                bg({ Api.obj(this, "/gists/$id", fresh = true) }) { o, e ->
+                    try { pd.dismiss() } catch (_: Exception) {}
+                    if (e != null || o == null) { toast(e ?: "加载失败"); return@bg }
+                    val fs = o.ob("files")
+                    val sb = StringBuilder()
+                    if (fs != null) {
+                        for (k in fs.keys()) {
+                            val fo = fs.ob(k) ?: continue
+                            sb.append("── ").append(k).append(" ──\n")
+                            sb.append(U.mdToPlain(fo.s("content").take(12000))).append("\n\n")
+                        }
+                    }
+                    showTextDialog(o.s("description").ifBlank { "代码片段" }, sb.toString().trim().ifBlank { "（空）" })
+                }
+            }
+            col.addView(c)
+        }
+    }
+    return scrollPage(col)
+}

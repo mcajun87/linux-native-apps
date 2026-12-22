@@ -1,0 +1,22 @@
+# 构建产物
+/target/
+/dist/
+*.deb
+*.apk
+*.aab
+
+# Android / Gradle
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties
+/android/.idea/
+/android/captures/
+/android/.cxx/
+*.iml
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.swp
+*~
