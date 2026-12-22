@@ -1,0 +1,350 @@
+[
+ {
+  "title": "笔记与知识库",
+  "brands": [
+   "Notion",
+   "印象笔记"
+  ],
+  "terms": [
+   "Evernote",
+   "笔记",
+   "知识库",
+   "个人知识管理",
+   "记笔记"
+  ],
+  "options": [
+   {
+    "repo": "siyuan-note/siyuan",
+    "license": "AGPL-3.0",
+    "language": "简体中文",
+    "effort": "需适应",
+    "fit": "整理个人资料，用双向链接串起笔记，离线也能写。",
+    "limit": "可用 Markdown 迁移正文。先抽查附件和双向链接，云同步服务另有收费。"
+   },
+   {
+    "repo": "AppFlowy-IO/AppFlowy",
+    "license": "AGPL-3.0",
+    "language": "简体中文",
+    "effort": "较容易",
+    "fit": "沿用文档、表格和看板，把项目进度放在一起。",
+    "limit": "先用一份 Notion 导出文件试迁移，逐项核对关联字段、公式和成员权限。"
+   }
+  ]
+ },
+ {
+  "title": "下载管理",
+  "brands": [
+   "迅雷",
+   "IDM"
+  ],
+  "terms": [
+   "Internet Download Manager",
+   "下载器",
+   "多线程下载",
+   "下载队列"
+  ],
+  "options": [
+   {
+    "repo": "GopeedLab/gopeed",
+    "license": "GPL-3.0",
+    "language": "简体中文",
+    "effort": "较容易",
+    "fit": "在一个列表里管理网页文件、BT 种子和磁力链接。",
+    "limit": "可添加标准下载链接。迅雷的会员加速和云端任务无法随链接迁移。"
+   },
+   {
+    "repo": "amir1376/ab-download-manager",
+    "license": "Apache-2.0",
+    "language": "简体中文",
+    "effort": "较容易",
+    "fit": "接管浏览器下载，分组排队，安排大文件的下载时间。",
+    "limit": "需要单独配置浏览器扩展。已有的 IDM 下载进度要在原软件里完成。"
+   }
+  ]
+ },
+ {
+  "title": "远程协助",
+  "brands": [
+   "TeamViewer",
+   "AnyDesk"
+  ],
+  "terms": [
+   "向日葵",
+   "向日葵远程控制",
+   "远程桌面",
+   "远程控制",
+   "远控"
+  ],
+  "options": [
+   {
+    "repo": "rustdesk/rustdesk",
+    "license": "AGPL-3.0",
+    "language": "简体中文",
+    "effort": "较容易",
+    "fit": "远程协助家人或同事，控制桌面、传输文件，也可自建服务。",
+    "limit": "双方都要使用 RustDesk，原有设备 ID 不能通用。Mac 端需按提示授权录屏和辅助功能。"
+   }
+  ]
+ },
+ {
+  "title": "文档与表格",
+  "brands": [
+   "Microsoft Office",
+   "WPS"
+  ],
+  "terms": [
+   "Word",
+   "Excel",
+   "PowerPoint",
+   "Office",
+   "Microsoft 365",
+   "WPS Office",
+   "办公套件",
+   "编辑文档",
+   "电子表格"
+  ],
+  "options": [
+   {
+    "repo": "ONLYOFFICE/DesktopEditors",
+    "license": "AGPL-3.0-only",
+    "language": "简体中文",
+    "effort": "较容易",
+    "fit": "在本地编辑 Word 文档、Excel 表格和演示文稿。",
+    "limit": "可读写 DOCX、XLSX、PPTX。复杂排版先检查字体和分页，VBA 宏需单独处理。"
+   }
+  ]
+ },
+ {
+  "title": "屏幕录制",
+  "brands": [
+   "Bandicam",
+   "Camtasia"
+  ],
+  "terms": [
+   "班迪录屏",
+   "录屏",
+   "屏幕录像",
+   "录制屏幕",
+   "录教程"
+  ],
+  "options": [
+   {
+    "repo": "obsproject/obs-studio",
+    "license": "GPL-2.0-only",
+    "language": "简体中文",
+    "effort": "需适应",
+    "fit": "把窗口、摄像头和麦克风组合成场景，适合长课录制或直播。",
+    "limit": "录制后可导出视频。要做分轨剪辑，请另用视频编辑器并保留原工程。"
+   },
+   {
+    "repo": "ShareX/ShareX",
+    "license": "GPL-3.0-only",
+    "language": "简体中文",
+    "effort": "较容易",
+    "fit": "框选区域录制短演示，顺手做截图标注和 GIF。",
+    "limit": "录屏可能需要 FFmpeg。录制前先检查保存位置和上传设置。"
+   },
+   {
+    "repo": "wulkano/Kap",
+    "license": "MIT",
+    "language": "中文待核实",
+    "effort": "较容易",
+    "fit": "从 Mac 菜单栏框选一块屏幕，快速录制操作步骤。",
+    "limit": "适合导出 GIF 或 MP4。长课剪辑需要另配编辑器，先确认录屏权限。"
+   }
+  ]
+ },
+ {
+  "title": "待办与计时",
+  "brands": [
+   "Todoist",
+   "滴答清单"
+  ],
+  "terms": [
+   "TickTick",
+   "任务规划",
+   "任务管理",
+   "待办事项",
+   "番茄钟",
+   "时间追踪"
+  ],
+  "options": [
+   {
+    "repo": "super-productivity/super-productivity",
+    "license": "MIT",
+    "language": "中文翻译",
+    "effort": "需适应",
+    "fit": "把今天的任务排进日程，记录每件事实际花了多久。",
+    "limit": "先迁移一个项目，逐条核对重复任务、提醒时间和多设备同步设置。"
+   }
+  ]
+ },
+ {
+  "title": "Markdown 写作",
+  "brands": [
+   "Typora",
+   "iA Writer"
+  ],
+  "terms": [
+   "Markdown",
+   "写论文",
+   "Markdown 编辑",
+   "长文写作"
+  ],
+  "options": [
+   {
+    "repo": "Zettlr/Zettlr",
+    "license": "GPL-3.0",
+    "language": "简体中文",
+    "effort": "需适应",
+    "fit": "管理一组 Markdown 文件，写带参考文献的长文。",
+    "limit": "可以直接打开 .md 文件。自定义主题、图片路径和导出模板需重新核对。"
+   }
+  ]
+ },
+ {
+  "title": "剪贴板历史",
+  "brands": [
+   "Paste",
+   "PasteBot"
+  ],
+  "terms": [
+   "剪切板",
+   "复制历史",
+   "剪贴板管理"
+  ],
+  "options": [
+   {
+    "repo": "hluk/CopyQ",
+    "license": "GPL-3.0-or-later",
+    "language": "简体中文",
+    "effort": "需适应",
+    "fit": "用标签页整理常用文本和图片，也可以给条目加备注。",
+    "limit": "先配置快捷键和排除规则。原应用里的历史记录不会自动转入。"
+   },
+   {
+    "repo": "p0deje/Maccy",
+    "license": "MIT",
+    "language": "简体中文",
+    "effort": "较容易",
+    "fit": "在 Mac 菜单栏检索刚刚复制的内容，固定高频片段。",
+    "limit": "优先考虑本机使用。依赖多设备同步时，先验证日常设备间的粘贴流程。"
+   }
+  ]
+ },
+ {
+  "title": "压缩与解压",
+  "brands": [
+   "WinRAR",
+   "WinZip"
+  ],
+  "terms": [
+   "解压",
+   "压缩包",
+   "解压缩",
+   "RAR 解压"
+  ],
+  "options": [
+   {
+    "repo": "peazip/PeaZip",
+    "license": "LGPL-3.0-only",
+    "language": "简体中文",
+    "effort": "较容易",
+    "fit": "批量解压 RAR、ZIP 等归档，也能创建 7Z 和 ZIP 压缩包。",
+    "limit": "内置工具可解压 RAR。需要新建 RAR 时，请先确认对方能否改收 ZIP 或 7Z。"
+   }
+  ]
+ },
+ {
+  "title": "视频剪辑",
+  "brands": [
+   "Premiere Pro",
+   "剪映"
+  ],
+  "terms": [
+   "Adobe Premiere Pro",
+   "Premiere",
+   "CapCut",
+   "剪视频",
+   "视频编辑"
+  ],
+  "options": [
+   {
+    "repo": "mltframework/shotcut",
+    "license": "GPL-3.0-or-later",
+    "language": "简体中文",
+    "effort": "需适应",
+    "fit": "在多轨时间线上剪辑视频，添加转场、滤镜和音轨。",
+    "limit": "先备份原始素材。原工程的特效、模板和时间线需要在 Shotcut 里重建。"
+   }
+  ]
+ },
+ {
+  "title": "RAW 照片处理",
+  "brands": [
+   "Lightroom"
+  ],
+  "terms": [
+   "Adobe Lightroom",
+   "Lightroom Classic",
+   "RAW 调色",
+   "照片后期",
+   "修照片"
+  ],
+  "options": [
+   {
+    "repo": "darktable-org/darktable",
+    "license": "GPL-3.0-only",
+    "language": "中文翻译",
+    "effort": "需学习",
+    "fit": "整理相机原片，非破坏性地调整曝光、色彩和局部细节。",
+    "limit": "先用相机样片检查 RAW 支持。保留 Lightroom 目录，重要调色结果另存成片。"
+   }
+  ]
+ },
+ {
+  "title": "三维建模",
+  "brands": [
+   "SOLIDWORKS",
+   "Fusion 360"
+  ],
+  "terms": [
+   "机械制图",
+   "参数化建模",
+   "工程制图",
+   "3D 建模"
+  ],
+  "options": [
+   {
+    "repo": "FreeCAD/FreeCAD",
+    "license": "LGPL-2.1",
+    "language": "简体中文",
+    "effort": "需学习",
+    "fit": "通过草图约束和尺寸参数设计机械零件，生成工程图。",
+    "limit": "可用 STEP 交换几何模型。原设计的特征树、装配约束和参数关系需单独核对。"
+   }
+  ]
+ },
+ {
+  "title": "Mac 虚拟机",
+  "brands": [
+   "Parallels Desktop",
+   "VMware Fusion"
+  ],
+  "terms": [
+   "Parallels",
+   "虚拟机",
+   "系统模拟"
+  ],
+  "options": [
+   {
+    "repo": "utmapp/UTM",
+    "license": "Apache-2.0",
+    "language": "中文翻译",
+    "effort": "需学习",
+    "fit": "在 Mac 上运行其他系统，搭建独立的开发或测试环境。",
+    "limit": "根据芯片选择系统镜像。跨架构模拟会影响性能，3D 应用和外设请单独测试。"
+   }
+  ]
+ }
+]

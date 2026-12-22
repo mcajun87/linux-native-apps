@@ -1,0 +1,67 @@
+[
+ {
+  "id": "ai",
+  "label": "人工智能",
+  "blurb": "Open-source AI apps: local LLMs, chat clients, coding agents and MCP tools."
+ },
+ {
+  "id": "developer",
+  "label": "开发工具",
+  "blurb": "Open-source developer tools: terminals, editors, Git clients, API and database tools."
+ },
+ {
+  "id": "productivity",
+  "label": "效率办公",
+  "blurb": "Open-source note-taking, to-do, calendar, PDF and office apps."
+ },
+ {
+  "id": "media",
+  "label": "影音播放",
+  "blurb": "Open-source music players, video players, downloaders and streaming apps."
+ },
+ {
+  "id": "privacy",
+  "label": "安全隐私",
+  "blurb": "Open-source VPNs, proxies, ad blockers, password managers and encryption tools."
+ },
+ {
+  "id": "system",
+  "label": "系统工具",
+  "blurb": "Open-source system tools: cleaners, tweaks, menu-bar apps, launchers and file managers."
+ },
+ {
+  "id": "servers",
+  "label": "服务器",
+  "blurb": "Self-hosted servers and homelab tools: dashboards, monitoring, home automation and containers."
+ },
+ {
+  "id": "network",
+  "label": "网络传输",
+  "blurb": "Open-source remote-desktop, screen-mirroring, file-sharing and network tools."
+ },
+ {
+  "id": "communication",
+  "label": "聊天社交",
+  "blurb": "Open-source messengers, email clients and social-network apps."
+ },
+ {
+  "id": "graphics",
+  "label": "图形设计",
+  "blurb": "Open-source photo editors, galleries, drawing and design tools."
+ },
+ {
+  "id": "reading",
+  "label": "阅读资讯",
+  "blurb": "Open-source e-book readers, manga and comic apps, and RSS readers."
+ },
+ {
+  "id": "games",
+  "label": "游戏娱乐",
+  "blurb": "Open-source games, emulators, game launchers and gaming tools."
+ },
+ {
+  "id": "other",
+  "label": "其他应用",
+  "blurb": "Open-source apps that don't fit neatly anywhere else."
+ }
+]
