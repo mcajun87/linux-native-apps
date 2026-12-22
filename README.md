@@ -42,5 +42,6 @@
 | `youjmusic-native` | 柚见音乐原生版 0.1.2 | Rust + GTK3 | 按 happy1256/youjmusic 源码语义重做的 QQ 音乐 / 网易云音乐双源桌面音乐工具：双音源搜索分页与搜索历史、QQ 无损 FLAC/HQ 320k/标准与网易云 5 档音质自动降级下载、纯 Rust QMC2 解密（.mflac/.mgg）、封面与 LRC 歌词落盘、并发下载队列、本地音乐库（添加时间倒序/手动排序/歌手分组/重复检测与一键清理）、歌单新建/导入 QQ 与网易云歌单/批量下载/未下载占位回填、rodio 纯 Rust 播放器（FLAC/OGG/MP3/WAV、全屏歌词高亮点击跳转、进度记忆与最近播放）、6 套主题与背景图/遮罩/压暗/文字明暗自定义，纯 Rust 原生无 WebView |
 
 | `ptmate-native` | PT Mate（PT伴侣）Linux 原生版 3.0.0 | Rust + GTK3 | 按 JustLookAtNow/pt_mate 3.0.0+199 Flutter 源码语义重做的私有 PT 站点客户端：内置 41 个站点预设与 M-Team/NexusPHP/NexusPHPWeb(infoFinder)/RousiPro/Unit3D/Gazelle/PigGo 适配、首页搜索/分类/标签筛选/排序分页与资料卡、多线程聚合搜索、种子详情/收藏/下载、qBittorrent v2 / Transmission RPC / ruTorrent httprpc 任务管理与 .torrent/magnet 提交、Cookie Cloud 本地 AES 解密与站点匹配同步、WebDAV 备份恢复（兼容上游 1.4.0 格式）、晴空/蓝天/月夜三主题，纯 Rust 原生无 WebView |
+| `fluxdown-native` | FluxDown 下载管理器原生版 1.0.0 | Rust + GTK3 | 按 zerx-lab/FluxDown 源码语义重做的多协议桌面下载管理器：HTTP/HTTPS 多连接动态分段与慢段接管、断点续传与暂停恢复、FTP（PASV+REST）、HLS/m3u8（master 选流 + AES-128 解密 + fMP4）、队列并发/限速/跨夜定时窗口、三级 token bucket 限速、校验值、RSS/Atom 订阅首抓仅收录历史与新条目自动入队、Webhook JSON 事件与 HMAC-SHA256 签名、任务搜索排序筛选/按剧集分组/TSV 复制/TXT 导出/重命名/删除确认、7 套主题+4 强调色与明暗切换、CLI；纯 Rust GTK3 原生无 WebView（本版未内置 BT/eD2K P2P 引擎） |
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
