@@ -979,10 +979,10 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
             parent.addView(r, LinearLayout.LayoutParams(-1, -2))
         }
         val gCount = repo.lg("open_issues_count").toString()
-        navRow(nav, "◎", 0xFF2DA44E.toInt(), "议题", gCount, "issues") { s.tab = "issues"; render() }
-        navRow(nav, "⑂", 0xFF0969DA.toInt(), "拉取请求", "›", "pulls") { s.tab = "pulls"; render() }
-        navRow(nav, "▶", 0xFFE8B339.toInt(), "操作", "", "actions") { s.tab = "actions"; render() }
-        navRow(nav, "✦", 0xFFD6409F.toInt(), "智能体", "", "") { toast("智能体：请在 GitHub 网页或官方 App 使用 Copilot") }
+        navRow(nav, "◎", 0xFF2DA44E.toInt(), "议题", gCount, "") { push(Scr.Issues(s.full, false)) }
+        navRow(nav, "⑂", 0xFF0969DA.toInt(), "拉取请求", "›", "") { push(Scr.Issues(s.full, true)) }
+        navRow(nav, "▶", 0xFFE8B339.toInt(), "操作", "", "") { push(Scr.Workflows(s.full)) }
+        navRow(nav, "✦", 0xFFD6409F.toInt(), "智能体", "", "") { push(Scr.Agents(s.full)) }
         navRow(nav, "🏷", 0xFF57606A.toInt(), "发行版", rels.length().toString(), "releases") { s.tab = "releases"; render() }
         if (latest != null) {
             val lc = LinearLayout(this); lc.orientation = LinearLayout.VERTICAL
@@ -994,16 +994,11 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
             lc.setOnClickListener { s.tab = "releases"; render() }
             nav.addView(lc, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(54), dp(2), dp(8), dp(8)) })
         }
-        navRow(nav, "👥", 0xFFE16F24.toInt(), "贡献者", contribs.length().toString(), "") {
-            if (contribs.length() == 0) toast("暂无贡献者") else {
-                val names = contribs.objs().map { it.s("login") + " · " + it.lg("contributions") + " 次提交" }.toTypedArray()
-                android.app.AlertDialog.Builder(this).setTitle("贡献者").setItems(names, null).setPositiveButton("关闭", null).show()
-            }
-        }
-        navRow(nav, "👁", 0xFFF2C94C.toInt(), "关注者", repo.lg("subscribers_count").toString(), "") { toast("关注者 ${repo.lg("subscribers_count")} 人") }
+        navRow(nav, "👥", 0xFFE16F24.toInt(), "贡献者", contribs.length().toString(), "") { push(Scr.Contributors(s.full)) }
+        navRow(nav, "👁", 0xFFF2C94C.toInt(), "关注者", repo.lg("subscribers_count").toString(), "") { push(Scr.Watchers(s.full)) }
         val licObj = repo.ob("license")
         val licTxt = licObj?.s("spdx_id").takeIf { !it.isNullOrBlank() && it != "NOASSERTION" } ?: licObj?.s("name").takeIf { !it.isNullOrBlank() } ?: "Other"
-        navRow(nav, "⚖", 0xFFD64550.toInt(), "许可", licTxt, "") { toast("许可：$licTxt") }
+        navRow(nav, "⚖", 0xFFD64550.toInt(), "许可", licTxt, "") { push(Scr.License(s.full)) }
         col.addView(nav)
         col.addView(Ui.spacer(this, 10))
         // 当前频道（分支）
@@ -1018,8 +1013,7 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
         changeBtn.setOnClickListener {
             bg({ try { Api.arr(this, "/repos/${s.full}/branches?per_page=100").objs().map { it.s("name") } } catch (_: Exception) { listOf(ref) } }) { names, e ->
                 if (e != null || names == null) { toast(e ?: "加载分支失败"); return@bg }
-                val arr = names.toTypedArray()
-                android.app.AlertDialog.Builder(this).setTitle("切换当前频道").setItems(arr) { _, i -> s.branch = arr[i]; s.dir = ""; render() }.show()
+                showBranchSheet(s.full, ref, names) { s.branch = it; s.dir = ""; render() }
             }
         }
         chRow.addView(changeBtn)
@@ -1029,7 +1023,7 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
         // 代码 / 提交
         val nav2 = card(6, 6)
         navRow(nav2, "▤", 0xFF57606A.toInt(), "代码", "", "") { push(Scr.Files(s.full, s.branch)) }
-        navRow(nav2, "◉", 0xFF57606A.toInt(), "提交", "", "commits") { s.tab = "commits"; render() }
+        navRow(nav2, "◉", 0xFF57606A.toInt(), "提交", "", "") { push(Scr.Commits(s.full, s.branch)) }
         col.addView(nav2)
         col.addView(Ui.spacer(this, 8))
         // 星标状态后台获取
@@ -1167,10 +1161,7 @@ fun MainActivity.filesView(s: Scr.Files, g: Int): View {
         // 顶部分支 / 新建文件（紧凑一行）
         val bar = Ui.hbox(this); bar.gravity = Gravity.CENTER_VERTICAL
         val bsel = Ui.button(this, "⎇ $ref ▾", 12.5f, pal.text, pal.card, 9f, 10, 7, true, pal.border)
-        bsel.setOnClickListener {
-            val names = branches.toTypedArray()
-            android.app.AlertDialog.Builder(this).setTitle("切换分支 / 标签").setItems(names) { _, i -> s.branch = names[i]; s.dir = ""; render() }.show()
-        }
+        bsel.setOnClickListener { showBranchSheet(s.full, ref, branches) { s.branch = it; s.dir = ""; render() } }
         bar.addView(bsel)
         if (s.dir.isNotBlank()) {
             bar.addView(Ui.hspace(this, 8))
@@ -2325,4 +2316,307 @@ fun MainActivity.gistsView(g: Int): View {
         }
     }
     return scrollPage(col)
+}
+
+// ================== 仓库二级页面（对标 GitHub 官方 App） ==================
+fun MainActivity.emptyStateView(icon: String, title: String, bottom: Boolean = false): View {
+    val v = Ui.vbox(this, 20, if (bottom) 120 else 90)
+    v.gravity = Gravity.CENTER_HORIZONTAL
+    v.addView(Ui.label(this, icon, 64f, pal.fgMuted(), false))
+    v.addView(Ui.spacer(this, 12))
+    v.addView(Ui.label(this, title, 19f, pal.text, true))
+    return v
+}
+
+fun MainActivity.showBranchSheet(full: String, current: String, branches: List<String>, onPick: (String) -> Unit) {
+    val dlg = android.app.Dialog(this)
+    val box = Ui.vbox(this, 0, 0)
+    box.background = Ui.rounded(this, pal.card, 26f)
+    val inner = Ui.vbox(this, 20, 16)
+    val head = Ui.hbox(this); head.gravity = Gravity.CENTER_VERTICAL
+    val close = Ui.label(this, "✕", 20f, pal.text, false); close.setPadding(dp(4), dp(4), dp(14), dp(4))
+    close.setOnClickListener { dlg.dismiss() }
+    head.addView(close)
+    head.addView(Ui.label(this, "选择分支", 19f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+    val done = Ui.label(this, "完成", 14f, pal.accent, true); done.setOnClickListener { dlg.dismiss() }
+    head.addView(done); inner.addView(head); inner.addView(Ui.spacer(this, 10))
+    val all = branches.ifEmpty { listOf(current) }
+    val search = EditText(this).apply {
+        hint = "搜索分支"; textSize = 15f; setSingleLine(true); setTextColor(pal.text); setHintTextColor(pal.fgMuted())
+        setBackgroundColor(Color.TRANSPARENT); setPadding(dp(4), dp(8), dp(4), dp(8))
+        setCompoundDrawablesWithIntrinsicBounds(android.R.drawable.ic_menu_search, 0, 0, 0); compoundDrawablePadding = dp(8)
+    }
+    inner.addView(search); inner.addView(Ui.spacer(this, 8))
+    val list = Ui.vbox(this, 0, 0)
+    fun fill(q: String) {
+        list.removeAllViews()
+        for (b in all.filter { q.isBlank() || it.contains(q, true) }) {
+            val row = Ui.hbox(this); row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(4), dp(11), dp(4), dp(11))
+            val pill = TextView(this).apply {
+                text = b; textSize = 15f; typeface = Typeface.MONOSPACE; setTextColor(pal.accent)
+                setPadding(dp(10), dp(5), dp(10), dp(5)); background = Ui.rounded(this@showBranchSheet, pal.accentSoft, 8f)
+            }
+            row.addView(pill)
+            row.addView(View(this).also { it.layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+            if (b == current) row.addView(pillText("默认", pal.fgMuted(), pal.card2).also { it.setPadding(dp(8), dp(3), dp(8), dp(3)) })
+            row.addView(Ui.hspace(this, 10))
+            val chk = Ui.label(this, if (b == current) "✓" else "", 17f, pal.accent, true)
+            chk.layoutParams = LinearLayout.LayoutParams(dp(22), -2)
+            chk.gravity = Gravity.CENTER
+            row.addView(chk)
+            row.setOnClickListener { onPick(b); dlg.dismiss() }
+            list.addView(row)
+        }
+        if (list.childCount == 0) list.addView(Ui.label(this, "没有匹配的分支", 14f, pal.fgMuted(), false).also { it.setPadding(dp(4), dp(20), 0, dp(20)) })
+    }
+    fill("")
+    search.addTextChangedListener(object : android.text.TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { fill(s?.toString()?.trim().orEmpty()) }
+        override fun afterTextChanged(s: android.text.Editable?) {}
+    })
+    val sv = ScrollView(this); sv.addView(list)
+    inner.addView(sv, LinearLayout.LayoutParams(-1, dp(430)))
+    box.addView(inner); dlg.setContentView(box)
+    dlg.window?.let { w ->
+        w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        w.setGravity(Gravity.BOTTOM); w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+    dlg.show()
+}
+
+fun MainActivity.contributorsView(s: Scr.Contributors, g: Int): View {
+    val col = Ui.vbox(this, 16, 12)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载贡献者…"))
+    bg({ Api.arr(this, "/repos/${s.full}/contributors?per_page=100").objs() }) { items, err ->
+        col.removeAllViews()
+        if (err != null || items == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        if (items.isEmpty()) { col.addView(emptyStateView("👥", "这里还没有内容", true)); return@bg }
+        for (c in items) {
+            val row = Ui.hbox(this); row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(2), dp(10), dp(2), dp(10))
+            row.addView(avatarView(c.s("login"), c.s("login").take(1), 46, false))
+            row.addView(Ui.hspace(this, 14))
+            row.addView(Ui.label(this, c.s("login"), 16f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+            row.setOnClickListener { push(Scr.User(c.s("login"))) }
+            col.addView(row)
+        }
+    }
+    return page
+}
+
+fun MainActivity.watchersView(s: Scr.Watchers, g: Int): View {
+    val col = Ui.vbox(this, 16, 12)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载关注者…"))
+    bg({ try { Api.arr(this, "/repos/${s.full}/subscribers?per_page=100").objs() } catch (_: Exception) { emptyList<JSONObject>() } }) { items, err ->
+        col.removeAllViews()
+        if (err != null || items == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        if (items.isEmpty()) { col.addView(emptyStateView("👁", "这里还没有内容", true)); return@bg }
+        for (u in items) {
+            val row = Ui.hbox(this); row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(2), dp(10), dp(2), dp(10))
+            row.addView(avatarView(u.s("login"), u.s("login").take(1), 46, false))
+            row.addView(Ui.hspace(this, 14))
+            row.addView(Ui.label(this, u.s("login"), 16f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+            row.setOnClickListener { push(Scr.User(u.s("login"))) }
+            col.addView(row)
+        }
+    }
+    return page
+}
+
+fun MainActivity.licenseView(s: Scr.License, g: Int): View {
+    val col = Ui.vbox(this, 16, 12)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载许可证…"))
+    bg({ Api.obj(this, "/repos/${s.full}/license") }) { lic, err ->
+        col.removeAllViews()
+        if (err != null || lic == null) { col.addView(errorView(err ?: "此仓库没有许可证文件") { render() }); return@bg }
+        col.setBackgroundColor(pal.card)
+        col.addView(Ui.label(this, lic.s("name").ifBlank { "Other" }, 16f, pal.text, false))
+        col.addView(Ui.spacer(this, 12))
+        val txt = try { Net.b64Decode(lic.s("content")) } catch (_: Exception) { "" }
+        val tv = Ui.label(this, txt.ifBlank { "许可证正文为空" }, 14.5f, pal.text, false)
+        tv.setLineSpacing(dp(3).toFloat(), 1.2f); tv.setTextIsSelectable(true); Ui.fills(tv)
+        col.addView(tv)
+    }
+    return page
+}
+
+fun MainActivity.commitsView(s: Scr.Commits, g: Int): View {
+    val col = Ui.vbox(this, 16, 10)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载提交记录…"))
+    bg({
+        val repo = Api.obj(this, "/repos/${s.full}", fresh = false)
+        val ref = s.branch ?: repo.s("default_branch", "main")
+        Api.arr(this, "/repos/${s.full}/commits?sha=${Net.urlEnc(ref)}&per_page=50").objs()
+    }) { list, err ->
+        col.removeAllViews()
+        if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        for (c in list) {
+            val commit = c.ob("commit"); val msg = commit?.s("message").orEmpty().lines().firstOrNull().orEmpty()
+            val author = c.ob("author")?.s("login") ?: commit?.ob("author")?.s("name").orEmpty().ifBlank { "unknown" }
+            val date = commit?.ob("author")?.s("date") ?: c.s("committed_date")
+            val row = Ui.hbox(this); row.gravity = Gravity.TOP; row.setPadding(dp(2), dp(12), dp(2), dp(12))
+            val left = Ui.vbox(this, 0, 0)
+            val mt = Ui.label(this, msg, 15.5f, pal.text, true); mt.maxLines = 2; mt.ellipsize = TextUtils.TruncateAt.END
+            left.addView(mt); left.addView(Ui.spacer(this, 6))
+            val au = Ui.hbox(this); au.gravity = Gravity.CENTER_VERTICAL
+            au.addView(avatarView(author, author.take(1).uppercase(), 20, true)); au.addView(Ui.hspace(this, 6))
+            au.addView(Ui.label(this, "$author 撰写", 12.5f, pal.fgMuted(), false))
+            left.addView(au)
+            row.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
+            val right = Ui.vbox(this, 0, 0); right.gravity = Gravity.END
+            val ok = Ui.label(this, "✓", 16f, 0xFF2DA44E.toInt(), true); ok.gravity = Gravity.END
+            right.addView(ok)
+            right.addView(Ui.label(this, U.fmtAgo(date), 12f, pal.fgMuted(), false))
+            row.addView(right)
+            row.setOnClickListener { push(Scr.Commit(s.full, c.s("sha"))) }
+            col.addView(row)
+        }
+    }
+    return page
+}
+
+fun MainActivity.issuesScreen(s: Scr.Issues, g: Int): View {
+    val root = Ui.vbox(this, 0, 0)
+    val filters = hscrollChips()
+    for (label in (if (s.isPull) listOf("打开 ⌄", "标签 ⌄", "作者 ⌄", "受理人 ⌄", "里程碑 ⌄") else listOf("打开 ⌄", "标签 ⌄", "问题类型 ⌄", "作者 ⌄", "受理人 ⌄"))) {
+        val c = chip(label, false) { toast("筛选：$label（当前展示打开的条目）") }
+        c.setPadding(dp(14), dp(7), dp(14), dp(7))
+        filters.addView(c)
+    }
+    val fwrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(pal.card); setPadding(dp(8), dp(8), dp(8), dp(10)) }
+    fwrap.addView(chipsScroll(filters)); root.addView(fwrap)
+    val body = Ui.vbox(this, 14, 8); root.addView(body)
+    body.addView(loadingView("正在加载…"))
+    bg({
+        val arr = Api.arr(this, "/repos/${s.full}/issues?state=open&per_page=50").objs()
+        arr.filter { if (s.isPull) it.ob("pull_request") != null else it.ob("pull_request") == null }
+    }) { list, err ->
+        body.removeAllViews()
+        if (err != null || list == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        if (list.isEmpty()) { body.addView(emptyStateView(if (s.isPull) "🔀" else "📦", if (s.isPull) "没有任何拉取请求。" else "没有任何议题。", true)); return@bg }
+        for (it in list) {
+            val c = card(14, 12)
+            val top = Ui.hbox(this); top.gravity = Gravity.TOP
+            top.addView(Ui.label(this, "#${it.lg("number")}", 13f, pal.fgMuted(), false)); top.addView(Ui.hspace(this, 8))
+            val tt = Ui.label(this, it.s("title"), 15f, pal.text, true); tt.maxLines = 2
+            top.addView(tt, LinearLayout.LayoutParams(0, -2, 1f)); c.addView(top)
+            val user = it.ob("user")?.s("login").orEmpty(); val state = if (it.s("state") == "open") "打开" else "已关闭"
+            c.addView(Ui.label(this, "$state · $user · ${U.fmtAgo(it.s("updated_at"))}", 12f, pal.fgMuted(), false).also { it.setPadding(0, dp(5), 0, 0) })
+            val num = it.lg("number").toInt(); c.setOnClickListener { push(Scr.Issue(s.full, num, s.isPull)) }
+            body.addView(c)
+        }
+    }
+    return root
+}
+
+fun MainActivity.workflowsView(s: Scr.Workflows, g: Int): View {
+    val col = Ui.vbox(this, 16, 10)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载工作流…"))
+    bg({ Api.obj(this, "/repos/${s.full}/actions/workflows") }) { obj, err ->
+        col.removeAllViews()
+        if (err != null || obj == null) { col.addView(errorView(err ?: "加载工作流失败") { render() }); return@bg }
+        val wfs = obj.ar("workflows")?.objs().orEmpty()
+        if (wfs.isEmpty()) { col.addView(emptyStateView("⚙", "暂无工作流", true)); return@bg }
+        col.addView(Ui.label(this, "共 ${obj.lg("total_count")} 个工作流", 12.5f, pal.fgMuted(), false))
+        for (w in wfs) {
+            val row = Ui.hbox(this); row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(2), dp(13), dp(2), dp(13))
+            row.addView(Ui.label(this, "⚙", 20f, pal.fgMuted(), false)); row.addView(Ui.hspace(this, 12))
+            val cc = Ui.vbox(this, 0, 0)
+            cc.addView(Ui.label(this, w.s("name"), 16f, pal.text, false))
+            cc.addView(Ui.label(this, "最新: " + w.s("updated_at").take(10).ifBlank { "暂无运行" }, 12f, pal.fgMuted(), false))
+            row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Ui.label(this, w.s("state", "active").let { if (it == "active") "启用" else it }, 12.5f, pal.fgMuted(), false))
+            row.setOnClickListener { toast("工作流：${w.s("name")}") }
+            col.addView(row)
+        }
+    }
+    return page
+}
+
+fun MainActivity.loadAgentSessions(): MutableList<JSONObject> {
+    val out = mutableListOf<JSONObject>()
+    runCatching { val a = JSONArray(getSharedPreferences("macang_agents", Context.MODE_PRIVATE).getString("sessions", "[]")); for (i in 0 until a.length()) out.add(a.getJSONObject(i)) }
+    return out
+}
+fun MainActivity.saveAgentSession(title: String, full: String, branch: String) {
+    val list = loadAgentSessions()
+    val a = JSONArray(); for (o in list) a.put(o)
+    a.put(JSONObject().put("title", title).put("repo", full).put("branch", branch).put("time", System.currentTimeMillis()))
+    getSharedPreferences("macang_agents", Context.MODE_PRIVATE).edit().putString("sessions", a.toString()).apply()
+}
+
+fun MainActivity.agentsView(s: Scr.Agents, g: Int): View {
+    val col = Ui.vbox(this, 16, 8)
+    val head = Ui.hbox(this); head.gravity = Gravity.CENTER_VERTICAL
+    head.addView(Ui.label(this, s.full, 13f, pal.fgMuted(), false), LinearLayout.LayoutParams(0, -2, 1f))
+    head.addView(Ui.label(this, "⋮", 22f, pal.accent, true).apply { setPadding(dp(10), dp(2), dp(4), dp(6)); setOnClickListener { v ->
+        val pm = android.widget.PopupMenu(this@agentsView, v)
+        pm.menu.add("刷新"); pm.menu.add("查看已存档的会话")
+        pm.setOnMenuItemClickListener { item -> if (item.title == "刷新") render() else { toast("暂无已存档的会话"); true }; true }
+        pm.show()
+    } })
+    col.addView(head)
+    val filters = hscrollChips()
+    for (label in listOf("所有 ⌄", "类型 ⌄", "智能体 ⌄", "排序方式:近期更新")) filters.addView(chip(label, false) { toast("筛选：$label") })
+    col.addView(chipsScroll(filters)); col.addView(Ui.spacer(this, 8))
+    val list = loadAgentSessions().sortedByDescending { it.lg("time") }
+    if (list.isEmpty()) col.addView(emptyStateView("💬", "还没有会话，点击右下角 + 新建", true))
+    else for (it in list) {
+        val c = card(14, 12)
+        c.addView(Ui.label(this, it.s("title"), 15f, pal.text, true))
+        c.addView(Ui.label(this, it.s("repo") + " · " + it.s("branch") + " · " + U.fmtAgo(java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US).format(java.util.Date(it.lg("time")))), 12f, pal.fgMuted(), false).also { t -> t.setPadding(0, dp(4), 0, 0) })
+        col.addView(c)
+    }
+    val sv = ScrollView(this); sv.addView(col)
+    val holder = FrameLayout(this); holder.setBackgroundColor(pal.bg); holder.addView(sv, FrameLayout.LayoutParams(-1, -1))
+    val fab = TextView(this).apply {
+        text = "+"; textSize = 28f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+        background = Ui.rounded(this@agentsView, pal.accent, 18f)
+        elevation = dp(4).toFloat()
+        setOnClickListener { push(Scr.NewChat(s.full)) }
+    }
+    holder.addView(fab, FrameLayout.LayoutParams(dp(58), dp(58)).apply { gravity = Gravity.END or Gravity.BOTTOM; setMargins(dp(16), 0, dp(16), dp(20)) })
+    return holder
+}
+
+fun MainActivity.newChatView(s: Scr.NewChat, g: Int): View {
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(pal.card) }
+    root.addView(View(this).also { it.layoutParams = LinearLayout.LayoutParams(1, 0, 1f) })
+    val wrap = Ui.vbox(this, 12, 12)
+    val repoRow = Ui.hbox(this); repoRow.gravity = Gravity.CENTER_VERTICAL
+    val repoPill = pillText("💻 ${s.full} ⌄", pal.text, pal.card2); repoPill.setPadding(dp(12), dp(8), dp(12), dp(8))
+    repoRow.addView(repoPill); repoRow.addView(Ui.hspace(this, 8))
+    val cloudPill = pillText("☁ 云 ⌄", pal.text, pal.card2); cloudPill.setPadding(dp(12), dp(8), dp(12), dp(8))
+    repoRow.addView(cloudPill); wrap.addView(repoRow); wrap.addView(Ui.spacer(this, 6))
+    val composer = card(14, 12)
+    val input = EditText(this).apply {
+        hint = "询问任何信息"; textSize = 15.5f; setTextColor(pal.text); setHintTextColor(pal.fgMuted())
+        setBackgroundColor(Color.TRANSPARENT); minHeight = dp(54); setPadding(dp(2), dp(4), dp(2), dp(4))
+    }
+    composer.addView(input, LinearLayout.LayoutParams(-1, -2))
+    val ctr = Ui.hbox(this); ctr.gravity = Gravity.CENTER_VERTICAL
+    ctr.addView(pillText("＋", pal.text, pal.card2))
+    ctr.addView(Ui.hspace(this, 6))
+    ctr.addView(pillText("⑂ ${s.branch ?: "main"} ⌄", pal.text, pal.card2))
+    ctr.addView(Ui.hspace(this, 6))
+    ctr.addView(pillText("💬 交互式 ⌄", pal.text, pal.card2))
+    ctr.addView(View(this).also { it.layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+    val send = TextView(this).apply { text = "↑"; textSize = 20f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; background = Ui.rounded(this@newChatView, pal.accent, 22f) }
+    send.setOnClickListener {
+        val v = input.text.toString().trim()
+        if (v.isEmpty()) { toast("请输入内容"); return@setOnClickListener }
+        saveAgentSession(v.take(24), s.full, s.branch ?: "main")
+        stack.removeAt(stack.size - 1); if (stack.lastOrNull() !is Scr.Agents) stack.add(Scr.Agents(s.full))
+        toast("已创建本地会话记录（云端推理尚未接入）"); render()
+    }
+    ctr.addView(send, LinearLayout.LayoutParams(dp(44), dp(44)))
+    composer.addView(ctr)
+    wrap.addView(composer)
+    root.addView(wrap)
+    return root
 }

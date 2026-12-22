@@ -24,6 +24,14 @@ sealed class Scr {
     data class Root(val tab: Int) : Scr()
     data class Repo(val full: String, var tab: String = "overview", var branch: String? = null, var dir: String = "", var issueState: String = "open", var pullState: String = "open", var starred: Int? = null) : Scr()
     data class Files(val full: String, var branch: String? = null, var dir: String = "") : Scr()
+    data class Contributors(val full: String) : Scr()
+    data class Watchers(val full: String) : Scr()
+    data class License(val full: String) : Scr()
+    data class Commits(val full: String, var branch: String? = null) : Scr()
+    data class Issues(val full: String, val isPull: Boolean) : Scr()
+    data class Workflows(val full: String) : Scr()
+    data class Agents(val full: String) : Scr()
+    data class NewChat(val full: String, var branch: String? = null) : Scr()
     data class Blob(val full: String, val path: String, val ref: String) : Scr()
     data class Commit(val full: String, val sha: String) : Scr()
     data class Issue(val full: String, val num: Int, val isPull: Boolean) : Scr()
@@ -133,6 +141,14 @@ class MainActivity : Activity() {
             is Scr.Root -> rootView(s, g)
             is Scr.Repo -> repoView(s, g)
             is Scr.Files -> filesView(s, g)
+            is Scr.Contributors -> contributorsView(s, g)
+            is Scr.Watchers -> watchersView(s, g)
+            is Scr.License -> licenseView(s, g)
+            is Scr.Commits -> commitsView(s, g)
+            is Scr.Issues -> issuesScreen(s, g)
+            is Scr.Workflows -> workflowsView(s, g)
+            is Scr.Agents -> agentsView(s, g)
+            is Scr.NewChat -> newChatView(s, g)
             is Scr.Blob -> blobView(s, g)
             is Scr.Commit -> commitView(s, g)
             is Scr.Issue -> issueView(s, g)
@@ -149,6 +165,14 @@ class MainActivity : Activity() {
         is Scr.Root -> "码仓"
         is Scr.Repo -> s.full
         is Scr.Files -> "文件"
+        is Scr.Contributors -> "贡献者"
+        is Scr.Watchers -> "关注者"
+        is Scr.License -> "许可"
+        is Scr.Commits -> "提交"
+        is Scr.Issues -> if (s.isPull) "拉取请求" else "议题"
+        is Scr.Workflows -> "工作流"
+        is Scr.Agents -> "智能体会话"
+        is Scr.NewChat -> "新会话"
         is Scr.Blob -> s.path.substringAfterLast('/')
         is Scr.Commit -> "提交 ${s.sha.take(7)}"
         is Scr.Issue -> if (s.isPull) "合并 #${s.num}" else "问题 #${s.num}"
