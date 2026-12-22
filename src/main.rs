@@ -100,13 +100,14 @@ impl Default for Cfg {
 }
 fn private_dir(d: &Path) { let _ = fs::create_dir_all(d); #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; let _ = fs::set_permissions(d, fs::Permissions::from_mode(0o700)); } }
 fn write_private(p: &Path, data: &str) -> std::io::Result<()> { if let Some(d) = p.parent() { private_dir(d); } fs::write(p, data)?; #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; fs::set_permissions(p, fs::Permissions::from_mode(0o600))?; } Ok(()) }
-fn load_cfg() -> Cfg { fs::read_to_string(cfg_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default() }
+fn harden(p: &Path) { #[cfg(unix)] { use std::os::unix::fs::PermissionsExt; if p.exists() { let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o600)); } } }
+fn load_cfg() -> Cfg { private_dir(&cfg_root()); harden(&cfg_path()); fs::read_to_string(cfg_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default() }
 fn save_cfg(c: &Cfg) { if let Ok(j) = serde_json::to_string_pretty(c) { let _ = write_private(&cfg_path(), &j); } }
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 struct History { total_up: u64, total_down: u64, days: BTreeMap<String, [u64; 2]> }
 impl History {
-    fn load() -> Self { fs::read_to_string(history_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default() }
+    fn load() -> Self { private_dir(&data_root()); harden(&history_path()); fs::read_to_string(history_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default() }
     fn save(&self) { if let Ok(j) = serde_json::to_string(self) { let _ = write_private(&history_path(), &j); } }
     fn add(&mut self, up: u64, down: u64) {
         self.total_up += up; self.total_down += down;
