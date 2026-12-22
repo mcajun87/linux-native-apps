@@ -903,11 +903,13 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
     bg({
         val repo = Api.obj(this, "/repos/${s.full}", fresh = false)
         val ref = s.branch ?: repo.s("default_branch", "main")
-        Pair(repo, ref)
+        val rels = try { Api.arr(this, "/repos/${s.full}/releases?per_page=100") } catch (_: Exception) { JSONArray() }
+        Triple(repo, ref, rels)
     }) { res, err ->
         col.removeAllViews()
         if (err != null || res == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
-        val (repo, ref) = res
+        val (repo, ref, rels) = res
+        val latest = rels.objs().firstOrNull()
         val name = repo.s("name")
         // 标题行
         val row = Ui.hbox(this)
@@ -925,15 +927,15 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
         val desc = repo.s("description")
         if (desc.isNotBlank()) {
             val dt = Ui.label(this, desc, 13.8f, pal.text, false); dt.setLineSpacing(0f, 1.22f); Ui.fills(dt); col.addView(dt)
-            col.addView(Ui.spacer(this, 6))
+            col.addView(Ui.spacer(this, 8))
         }
         val lz = U.langZh(repo.s("language"))
-        val stat = "★ ${U.knum(repo.lg("stargazers_count"))} 星标 · ${U.fmtNum(repo.lg("forks_count"))} 复刻 · ${U.knum(repo.lg("subscribers_count"))} 关注 · ${repo.lg("open_issues_count")} 待办" + if (lz.isNotBlank()) " · $lz" else ""
-        col.addView(Ui.label(this, stat, 12f, pal.fgMuted(), false))
-        col.addView(Ui.spacer(this, 10))
-        // 操作按钮
+        val stat = "★ ${U.knum(repo.lg("stargazers_count"))} 个星标 · ${U.fmtNum(repo.lg("forks_count"))} 个复刻" + if (lz.isNotBlank()) " · $lz" else ""
+        col.addView(Ui.label(this, stat, 12.5f, pal.fgMuted(), false))
+        col.addView(Ui.spacer(this, 8))
+        // 操作按钮行（对标 GitHub 官方 App：标星 + 复刻 + 通知）
         val brow = Ui.hbox(this)
-        val starBtn = Ui.button(this, if (s.starred == 1) "★ 已星标" else "☆ 星标", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+        val starBtn = Ui.button(this, if (s.starred == 1) "★ 已星标" else "☆ 标星", 13f, pal.text, pal.card, 12f, 11, 8, true, pal.border)
         starBtn.setOnClickListener {
             if (store.token().isBlank()) { showLoginDialog { render() }; return@setOnClickListener }
             val wantStar = s.starred != 1
@@ -943,31 +945,67 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
             }) { ok, e ->
                 if (e != null) toast(e) else {
                     s.starred = if (ok == true) 1 else 0
-                    starBtn.text = if (s.starred == 1) "★ 已星标" else "☆ 星标"
-                    toast(if (s.starred == 1) "已星标 ${s.full}" else "已取消星标")
+                    starBtn.text = if (s.starred == 1) "★ 已星标" else "☆ 标星"
+                    toast(if (s.starred == 1) "已标星 ${s.full}" else "已取消标星")
                 }
             }
         }
-        brow.addView(starBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        val forkBtn = Ui.button(this, "复刻", 12.5f, pal.text, pal.card, 12f, 8, 7, true, pal.border)
+        brow.addView(starBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        val forkBtn = Ui.button(this, "⑂", 16f, pal.text, pal.card, 12f, 12, 7, true, pal.border)
         forkBtn.setOnClickListener {
             if (store.token().isBlank()) { showLoginDialog { render() }; return@setOnClickListener }
             bg({ Api.send(this, "POST", "/repos/${s.full}/forks"); true }) { _, e -> toast(e ?: "已发起复刻，稍后可在你的仓库中看到") }
         }
-        brow.addView(forkBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        val shareBtn = Ui.button(this, "分享", 12.5f, pal.text, pal.card, 12f, 8, 7, true, pal.border)
-        shareBtn.setOnClickListener { shareDialog(s.full, repo.s("html_url", "https://github.com/${s.full}")) }
-        brow.addView(shareBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-        val refBtn = Ui.button(this, "刷新", 12.5f, pal.text, pal.card, 12f, 8, 7, true, pal.border)
-        refBtn.setOnClickListener { refreshAll() }
-        brow.addView(refBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        brow.addView(forkBtn, LinearLayout.LayoutParams(dp(52), -2).apply { marginEnd = dp(8) })
+        val bellBtn = Ui.button(this, "🔔", 14f, pal.text, pal.card, 12f, 12, 7, true, pal.border)
+        bellBtn.setOnClickListener {
+            if (store.token().isBlank()) { showLoginDialog { render() }; return@setOnClickListener }
+            bg({ Api.send(this, "PUT", "/repos/${s.full}/subscription"); true }) { _, e -> toast(e ?: "已开启仓库通知") }
+        }
+        brow.addView(bellBtn, LinearLayout.LayoutParams(dp(52), -2))
         col.addView(brow)
-        col.addView(Ui.spacer(this, 10))
-        // tabs
-        val tabs = listOf("code" to "代码", "commits" to "提交", "issues" to "问题", "pulls" to "合并", "releases" to "发布", "actions" to "流水线")
-        val trow = hscrollChips()
-        for ((k, label) in tabs) trow.addView(chip(label, s.tab == k) { s.tab = k; s.dir = ""; render() })
-        col.addView(chipsScroll(trow))
+        col.addView(Ui.spacer(this, 12))
+        // 仓库导航分组（议题 / 拉取请求 / 操作 / 智能体 / 发行版 / 代码 / 提交）
+        val nav = card(6, 6)
+        fun navRow(glyph: String, color: Int, label: String, count: String, tabKey: String, action: () -> Unit) {
+            val r = Ui.hbox(this); r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(dp(8), dp(9), dp(8), dp(9))
+            r.background = Ui.rounded(this, if (tabKey.isNotBlank() && s.tab == tabKey) pal.card2 else pal.card, 12f)
+            val ic = TextView(this); ic.text = glyph; ic.textSize = 14f; ic.gravity = Gravity.CENTER; ic.setTextColor(Color.WHITE); ic.background = Ui.rounded(this, color, 9f)
+            r.addView(ic, LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(12) })
+            r.addView(Ui.label(this, label, 15f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+            if (count.isNotBlank()) r.addView(Ui.label(this, count, 14f, pal.fgMuted(), false))
+            r.setOnClickListener { action() }
+            nav.addView(r, LinearLayout.LayoutParams(-1, -2))
+        }
+        val gCount = repo.lg("open_issues_count").toString()
+        navRow("◎", 0xFF2DA44E.toInt(), "议题", gCount, "issues") { s.tab = "issues"; render() }
+        navRow("⑂", 0xFF0969DA.toInt(), "拉取请求", "›", "pulls") { s.tab = "pulls"; render() }
+        navRow("▶", 0xFFE8B339.toInt(), "操作", "", "actions") { s.tab = "actions"; render() }
+        navRow("✦", 0xFFD6409F.toInt(), "智能体", "", "") { toast("智能体：请在 GitHub 网页或官方 App 使用 Copilot") }
+        navRow("🏷", 0xFF57606A.toInt(), "发行版", rels.length().toString(), "releases") { s.tab = "releases"; render() }
+        if (latest != null) {
+            val lc = LinearLayout(this); lc.orientation = LinearLayout.VERTICAL
+            lc.setPadding(dp(12), dp(10), dp(12), dp(10)); lc.background = Ui.rounded(this, pal.card2, 12f)
+            val title = latest.s("name").ifBlank { latest.s("tag_name") }
+            lc.addView(Ui.label(this, title, 14.5f, pal.text, true))
+            val whenTxt = latest.s("published_at").take(10).ifBlank { "" }
+            lc.addView(Ui.label(this, listOf(whenTxt, "最新").filter { it.isNotBlank() }.joinToString(" · "), 12f, pal.green, false))
+            lc.setOnClickListener { s.tab = "releases"; render() }
+            nav.addView(lc, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(54), dp(2), dp(8), dp(8)) })
+        }
+        navRow("▤", 0xFF57606A.toInt(), "代码", "", "code") { s.tab = "code"; s.dir = ""; render() }
+        navRow("◉", 0xFF57606A.toInt(), "提交", "", "commits") { s.tab = "commits"; render() }
+        col.addView(nav)
+        col.addView(Ui.spacer(this, 8))
+        // 分享、刷新与更多
+        val mrow = Ui.hbox(this)
+        val shareBtn = Ui.button(this, "分享", 12.5f, pal.text, pal.card, 10f, 10, 7, true, pal.border)
+        shareBtn.setOnClickListener { shareDialog(s.full, repo.s("html_url", "https://github.com/${s.full}")) }
+        mrow.addView(shareBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        val refBtn = Ui.button(this, "刷新", 12.5f, pal.text, pal.card, 10f, 10, 7, true, pal.border)
+        refBtn.setOnClickListener { refreshAll() }
+        mrow.addView(refBtn, LinearLayout.LayoutParams(0, -2, 1f))
+        col.addView(mrow)
         col.addView(Ui.spacer(this, 10))
         // 星标状态后台获取
         if (store.token().isNotBlank() && s.starred == null) {
