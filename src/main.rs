@@ -1,7 +1,9 @@
 mod app;
+mod canvas;
 mod css;
 mod model;
 mod ui;
+mod wallpaper;
 
 use app::{AppState, Drafts, SharedState, View, WorkerEvent};
 use gtk::gdk;
@@ -14,7 +16,51 @@ use std::sync::mpsc;
 use std::time::Duration;
 use ui::Ui;
 
+const APP_VERSION: &str = "3.3.0";
+
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("doubao-desktop {}（纯 Rust + GTK3 原生，豆包电脑版 Linux 客户端）", APP_VERSION);
+        return;
+    }
+    if args.iter().any(|a| a == "--list-models") {
+        for m in MODELS {
+            println!("{}\t{}\t{}", m.name, if m.api_model.is_empty() { "（未收录，需手动填写 Endpoint ID）" } else { m.api_model }, m.desc);
+        }
+        return;
+    }
+    if args.iter().any(|a| a == "--list-wallpapers") {
+        wallpaper::cli_list();
+        return;
+    }
+    if args.len() > 1 && args[1].starts_with("--canvas") {
+        if let Some(code) = canvas::cli(&args) { std::process::exit(code); }
+    }
+    if args.iter().any(|a| a == "--check-api") {
+        let mut data = load_data();
+        migrate_model_binding(&mut data.settings);
+        save_data(&data);
+        let s = &data.settings;
+        let model = resolve_api_model(s);
+        println!("界面所选模型：{}", s.model_name);
+        println!("实际请求模型：{}", if model.is_empty() { "（未绑定）" } else { model.as_str() });
+        println!("请求地址：{}", normalize_api_url(&s.api_url));
+        match app::check_api_now(s) {
+            Ok(out) => {
+                println!("结果：连接成功");
+                println!("服务端返回模型：{}", if out.model.is_empty() { "（未返回）" } else { out.model.as_str() });
+                println!("耗时：{} ms", out.latency_ms);
+                println!("用量：{}", if out.usage.is_empty() { "未知" } else { out.usage.as_str() });
+                println!("回复：{}", out.content);
+                std::process::exit(0);
+            }
+            Err(e) => {
+                eprintln!("结果：连接失败：{}", e);
+                std::process::exit(2);
+            }
+        }
+    }
     if gtk::init().is_err() {
         eprintln!("无法初始化 GTK3 显示环境（请确认 DISPLAY / Wayland 已设置）");
         std::process::exit(1);
@@ -24,7 +70,13 @@ fn main() {
     if let Some(screen) = gdk::Screen::default() {
         gtk::StyleContext::add_provider_for_screen(&screen, &provider, STYLE_PROVIDER_PRIORITY_APPLICATION);
     }
+    if args.iter().any(|a| a == "--canvas-gui") {
+        canvas::ui::run_standalone(canvas::global());
+        return;
+    }
     let mut data = load_data();
+    migrate_model_binding(&mut data.settings);
+    save_data(&data);
     // 上次启动时正在运行的任务：标记为已中断，避免虚假显示“执行中”
     for r in data.history.iter_mut() {
         if r.status == "运行中" || r.status == "等待确认" {
@@ -76,8 +128,14 @@ fn main() {
     }));
 
     let ui = Ui::new(&state.borrow().data);
+    let wp = wallpaper::WallpaperUi::init(&ui, &state);
+    *ui.wp.borrow_mut() = Some(wp);
     ui::bind_events(&ui, &state);
     ui.refresh_all(&state);
+    canvas::boot_background();
+    if args.iter().any(|a| a == "--canvas-open") {
+        canvas::ui::open_window(Some(&ui.window), canvas::global());
+    }
     if matches!(state.borrow().view, View::Chat) {
         ui.render_chat(&state, false);
     }

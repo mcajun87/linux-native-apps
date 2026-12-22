@@ -9,28 +9,30 @@ pub struct ModelInfo {
     pub badge: &'static str,
     pub badge_cls: &'static str,
     pub desc: &'static str,
+    /// 火山方舟官方模型 ID；空字符串表示暂未收录，需在设置中手动填写 Endpoint ID
+    pub api_model: &'static str,
 }
 
 pub const MODELS: &[ModelInfo] = &[
-    ModelInfo { name: "豆包 2.2 Turbo", rate: "0.05x", badge: "限时优惠", badge_cls: "green", desc: "豆包高效工作模型，适合日常办公与多步骤任务" },
-    ModelInfo { name: "DeepSeek V4.1 Flash", rate: "0.01x", badge: "1214 更新", badge_cls: "blue", desc: "2026.12.14 更新的 DeepSeek 高效模型，适合编程、3D 建模和多步骤自动化任务" },
-    ModelInfo { name: "豆包 2.1 Lite", rate: "0.01x", badge: "限时优惠", badge_cls: "green", desc: "轻量豆包模型，响应快，适合简单问答与资料整理" },
-    ModelInfo { name: "豆包 2.1 Pro", rate: "0.65x", badge: "升级", badge_cls: "blue", desc: "豆包旗舰模型，适合复杂写作、分析与规划" },
-    ModelInfo { name: "Kimi K3.1 Pro 高速", rate: "1.44x", badge: "", badge_cls: "", desc: "Kimi 高速版模型，适合长文档与代码任务" },
-    ModelInfo { name: "Kimi K3.1 Pro", rate: "0.95x", badge: "", badge_cls: "", desc: "Kimi 专业模型，擅长长上下文处理" },
-    ModelInfo { name: "Qwen 4 Max", rate: "0.47x", badge: "", badge_cls: "", desc: "Qwen 旗舰模型，综合能力强" },
-    ModelInfo { name: "GLM 5.4", rate: "0.80x", badge: "", badge_cls: "", desc: "GLM 通用大模型" },
-    ModelInfo { name: "DeepSeek V4 Pro", rate: "0.46x", badge: "", badge_cls: "", desc: "DeepSeek 专业模型，适合复杂推理" },
-    ModelInfo { name: "Kimi K3", rate: "1.48x", badge: "", badge_cls: "", desc: "Kimi K3 模型" },
-    ModelInfo { name: "GLM 5.3", rate: "0.80x", badge: "", badge_cls: "", desc: "GLM 5.3 模型" },
-    ModelInfo { name: "GLM 5.3 Flash", rate: "0.08x", badge: "", badge_cls: "", desc: "GLM 轻量高速模型" },
-    ModelInfo { name: "Qwen 3.8 Max", rate: "0.74x", badge: "", badge_cls: "", desc: "Qwen 3.8 旗舰模型" },
-    ModelInfo { name: "Qwen 3.8 Flash", rate: "0.05x", badge: "", badge_cls: "", desc: "Qwen 轻量高速模型" },
-    ModelInfo { name: "MiniMax M4", rate: "0.38x", badge: "", badge_cls: "", desc: "MiniMax M4 模型" },
-    ModelInfo { name: "MiniMax M4 高速", rate: "0.76x", badge: "", badge_cls: "", desc: "MiniMax M4 高速版" },
-    ModelInfo { name: "MiMo V2.6 Pro", rate: "0.07x", badge: "", badge_cls: "", desc: "MiMo V2.6 专业模型" },
-    ModelInfo { name: "MiMo V2.6 Flash", rate: "0.03x", badge: "", badge_cls: "", desc: "MiMo V2.6 轻量高速模型" },
-    ModelInfo { name: "Step 5", rate: "0.10x", badge: "", badge_cls: "", desc: "Step 5 模型" },
+    ModelInfo { name: "豆包 2.2 Turbo", rate: "0.05x", badge: "限时优惠", badge_cls: "green", desc: "豆包高效工作模型，适合日常办公与多步骤任务", api_model: "doubao-seed-2-2-turbo-261215" },
+    ModelInfo { name: "DeepSeek V4.1 Flash", rate: "0.01x", badge: "1214 更新", badge_cls: "blue", desc: "2026.12.14 更新的 DeepSeek 高效模型，适合编程、3D 建模和多步骤自动化任务（火山方舟 deepseek-v4-1-flash-261214）", api_model: "deepseek-v4-1-flash-261214" },
+    ModelInfo { name: "豆包 2.1 Lite", rate: "0.01x", badge: "限时优惠", badge_cls: "green", desc: "轻量豆包模型，响应快，适合简单问答与资料整理", api_model: "doubao-seed-2-1-lite-260915" },
+    ModelInfo { name: "豆包 2.1 Pro", rate: "0.65x", badge: "升级", badge_cls: "blue", desc: "豆包旗舰模型，适合复杂写作、分析与规划", api_model: "doubao-seed-2-1-pro-260915" },
+    ModelInfo { name: "Kimi K3.1 Pro 高速", rate: "1.44x", badge: "", badge_cls: "", desc: "Kimi 高速版模型，适合长文档与代码任务", api_model: "kimi-k3-1-pro-261024" },
+    ModelInfo { name: "Kimi K3.1 Pro", rate: "0.95x", badge: "", badge_cls: "", desc: "Kimi 专业模型，擅长长上下文处理", api_model: "kimi-k3-1-pro-261024" },
+    ModelInfo { name: "Qwen 4 Max", rate: "0.47x", badge: "", badge_cls: "", desc: "Qwen 旗舰模型，综合能力强", api_model: "" },
+    ModelInfo { name: "GLM 5.4", rate: "0.80x", badge: "", badge_cls: "", desc: "GLM 通用大模型", api_model: "glm-5-4-261123" },
+    ModelInfo { name: "DeepSeek V4 Pro", rate: "0.46x", badge: "", badge_cls: "", desc: "DeepSeek 专业模型，适合复杂推理（火山方舟 deepseek-v4-pro-ga-260813）", api_model: "deepseek-v4-pro-ga-260813" },
+    ModelInfo { name: "Kimi K3", rate: "1.48x", badge: "", badge_cls: "", desc: "Kimi K3 模型", api_model: "" },
+    ModelInfo { name: "GLM 5.3", rate: "0.80x", badge: "", badge_cls: "", desc: "GLM 5.3 模型", api_model: "" },
+    ModelInfo { name: "GLM 5.3 Flash", rate: "0.08x", badge: "", badge_cls: "", desc: "GLM 轻量高速模型", api_model: "glm-5-3-flash-260828" },
+    ModelInfo { name: "Qwen 3.8 Max", rate: "0.74x", badge: "", badge_cls: "", desc: "Qwen 3.8 旗舰模型", api_model: "" },
+    ModelInfo { name: "Qwen 3.8 Flash", rate: "0.05x", badge: "", badge_cls: "", desc: "Qwen 轻量高速模型", api_model: "" },
+    ModelInfo { name: "MiniMax M4", rate: "0.38x", badge: "", badge_cls: "", desc: "MiniMax M4 模型", api_model: "" },
+    ModelInfo { name: "MiniMax M4 高速", rate: "0.76x", badge: "", badge_cls: "", desc: "MiniMax M4 高速版", api_model: "" },
+    ModelInfo { name: "MiMo V2.6 Pro", rate: "0.07x", badge: "", badge_cls: "", desc: "MiMo V2.6 专业模型", api_model: "" },
+    ModelInfo { name: "MiMo V2.6 Flash", rate: "0.03x", badge: "", badge_cls: "", desc: "MiMo V2.6 轻量高速模型", api_model: "" },
+    ModelInfo { name: "Step 5", rate: "0.10x", badge: "", badge_cls: "", desc: "Step 5 模型", api_model: "" },
 ];
 
 pub const REASON_LEVELS: &[&str] = &["低", "中", "高", "极高", "最高"];
@@ -38,6 +40,66 @@ pub const CONTEXT_SIZES: &[&str] = &["256K", "300K", "1M"];
 
 pub fn model_info(name: &str) -> &'static ModelInfo {
     MODELS.iter().find(|m| m.name == name).unwrap_or(&MODELS[1])
+}
+
+/// 是否为火山方舟官方域名（用于判断模型 ID 应绑定的官方模型）
+pub fn is_ark_url(url: &str) -> bool {
+    let u = url.trim().to_ascii_lowercase();
+    u.is_empty() || u.contains("volces.com") || u.contains("volcengine")
+}
+
+/// 旧版默认 Endpoint / 某个已收录模型的官方 ID（说明该值是自动绑定的，而非用户自定义外部模型名）
+fn is_managed_model_value(cur: &str) -> bool {
+    let cur = cur.trim();
+    cur.is_empty() || cur == "doubao-seed-1-6-250615"
+        || MODELS.iter().any(|m| !m.api_model.is_empty() && m.api_model == cur)
+}
+
+/// 根据界面所选模型解析实际请求使用的模型 ID：
+/// - 用户手动填写 ep- 推理接入点：优先使用接入点；
+/// - 界面所选模型已收录官方 Model ID，且当前值不是用户自定义的外部模型名：使用该官方 Model ID；
+/// - 否则沿用用户填写的模型名（适配其他 OpenAI 兼容服务）。
+pub fn resolve_api_model(s: &Settings) -> String {
+    let mi = model_info(&s.model_name);
+    let cur = s.api_model.trim();
+    if cur.starts_with("ep-") {
+        return cur.to_string();
+    }
+    if !mi.api_model.is_empty() && (is_ark_url(&s.api_url) || is_managed_model_value(cur)) {
+        return mi.api_model.to_string();
+    }
+    if !cur.is_empty() { cur.to_string() } else { mi.api_model.to_string() }
+}
+
+/// 旧配置迁移：若保存的是旧版默认 Endpoint（doubao-seed-1-6-250615）或与所选模型不一致的官方模型 ID，自动同步为当前所选模型的官方 Model ID。
+pub fn migrate_model_binding(s: &mut Settings) {
+    let cur = s.api_model.trim().to_string();
+    if cur.starts_with("ep-") {
+        return;
+    }
+    let mi = model_info(&s.model_name);
+    if mi.api_model.is_empty() {
+        return;
+    }
+    if (is_ark_url(&s.api_url) && is_managed_model_value(&cur)) || (is_managed_model_value(&cur) && cur != mi.api_model) {
+        s.api_model = mi.api_model.to_string();
+    }
+}
+
+/// 补全 OpenAI 兼容的 chat/completions 地址。
+pub fn normalize_api_url(raw: &str) -> String {
+    let mut api_url = if raw.trim().is_empty() {
+        "https://ark.cn-beijing.volces.com/api/v3/chat/completions".to_string()
+    } else {
+        raw.trim().to_string()
+    };
+    if !api_url.ends_with("/chat/completions") {
+        api_url = format!("{}/chat/completions", api_url.trim_end_matches('/'));
+    }
+    if !api_url.starts_with("http://") && !api_url.starts_with("https://") {
+        api_url = format!("https://{}", api_url);
+    }
+    api_url
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -101,7 +163,7 @@ impl Default for Settings {
             model_quick: String::new(),
             api_key: String::new(),
             api_url: "https://ark.cn-beijing.volces.com/api/v3/chat/completions".into(),
-            api_model: "doubao-seed-1-6-250615".into(),
+            api_model: "deepseek-v4-1-flash-261214".into(),
         }
     }
 }

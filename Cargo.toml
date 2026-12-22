@@ -1,8 +1,8 @@
 [package]
 name = "doubao-desktop"
-version = "3.0.0"
+version = "3.3.0"
 edition = "2021"
-description = "豆包电脑版 Linux 原生桌面客户端（纯 Rust + GTK3，不内嵌网页）"
+description = "豆包电脑版 Linux 原生桌面客户端（纯 Rust + GTK3，不内嵌网页；内置原生画布助手）"
 
 [dependencies]
 gtk = "0.19"
@@ -10,5 +10,11 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 chrono = "0.4"
 libc = "0.2"
-ureq = { version = "3.5", default-features = false, features = ["rustls", "json"] }
+ureq = { version = "3.5", default-features = false, features = ["rustls", "json", "platform-verifier"] }
 zip = { version = "8.6.0", default-features = false }
+gdk-pixbuf = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+gif = "0.14"
+sha2 = "0.10"
+tungstenite = "0.28"
+base64 = "0.22"

@@ -21,6 +21,10 @@ pub struct SimpleAction {
 
 pub struct Ui {
     pub window: Window,
+    pub root_overlay: Overlay,
+    pub wp_bg: gtk::Image,
+    pub wp_tint: EventBox,
+    pub wp: RefCell<Option<Rc<crate::wallpaper::WallpaperUi>>>,
     pub root: GBox,
     pub titlebar: GBox,
     pub btn_tb_min: Button,
@@ -311,6 +315,8 @@ impl Ui {
         let btn_cron = add_nav("◷", "定时任务", "cron", &sb_inner);
         let btn_plugins = add_nav("◈", "插件·技能", "plugins", &sb_inner);
         let btn_library = add_nav("▥", "资料库", "library", &sb_inner);
+        let btn_canvas = add_nav("▷", "画布助手", "canvas", &sb_inner);
+        let _ = &btn_canvas;
         let btn_side_more = add_nav("⋯", "更多", "more", &sb_inner);
 
         let pin_lbl = label("置顶", "sb-section");
@@ -827,7 +833,7 @@ impl Ui {
         }
         set_nav_scroll.add(&settings_nav);
         settings_left.add(&set_nav_scroll);
-        let version_lbl = label("豆包 3.0.0 · 原生版", "set-acc-id");
+        let version_lbl = label("豆包 3.3.0 · 原生版", "set-acc-id");
         version_lbl.set_halign(Align::Start);
         settings_left.add(&version_lbl);
         settings_panel.attach(&settings_left, 0, 0, 1, 1);
@@ -879,7 +885,24 @@ impl Ui {
         toast.set_valign(Align::End);
         toast.set_no_show_all(true);
 
-        root_overlay.add(&root);
+        // 壁纸背景层：位于所有界面之下，纯 GTK 原生绘制（不内嵌网页）
+        let wp_scene = Overlay::new();
+        wp_scene.set_hexpand(true);
+        wp_scene.set_vexpand(true);
+        let wp_bg = gtk::Image::new();
+        wp_bg.set_halign(Align::Fill);
+        wp_bg.set_valign(Align::Fill);
+        wp_bg.set_hexpand(true);
+        wp_bg.set_vexpand(true);
+        let wp_tint = EventBox::new();
+        wp_tint.style_context().add_class("wp-tint");
+        wp_tint.set_hexpand(true);
+        wp_tint.set_vexpand(true);
+        wp_scene.add(&wp_bg);
+        wp_scene.add_overlay(&wp_tint);
+        wp_scene.set_overlay_pass_through(&wp_tint, true);
+        root_overlay.add(&wp_scene);
+        root_overlay.add_overlay(&root);
         root_overlay.add_overlay(&toast);
         root_overlay.set_overlay_pass_through(&toast, true);
         root_overlay.add_overlay(&modal_layer);
@@ -890,6 +913,10 @@ impl Ui {
 
         let ui = Rc::new(Ui {
             window,
+            root_overlay,
+            wp_bg,
+            wp_tint,
+            wp: RefCell::new(None),
             root,
             titlebar,
             btn_tb_min,
@@ -1048,6 +1075,8 @@ impl Ui {
             let c = p.style_context();
             if dark { c.add_class("dark"); } else { c.remove_class("dark"); }
         }
+        let wp = self.wp.borrow().clone();
+        if let Some(w) = wp { w.apply_theme(); }
     }
 
     pub fn toast(self: &Rc<Self>, text: &str) {
@@ -1753,40 +1782,47 @@ impl Ui {
 
     pub fn render_chat(self: &Rc<Self>, state: &SharedState, thinking: bool) {
         clear_box(&self.chat_box);
-        let (msgs, has_key, api_model, busy) = {
+        let (msgs, has_key, api_model, busy, sel_model) = {
             let s = state.borrow();
-            (s.data.chat.clone(), !s.data.settings.api_key.trim().is_empty(), s.data.settings.api_model.clone(), s.chat_busy)
+            (s.data.chat.clone(), !s.data.settings.api_key.trim().is_empty(), resolve_api_model(&s.data.settings), s.chat_busy, s.data.settings.model_name.clone())
         };
         if !has_key {
             let guide = vbox(8);
             guide.style_context().add_class("chat-guide");
-            let t = label("原生 API 对话尚未配置", "pop-title");
+            let t = label("只有豆包账号？用官方网页版或官方客户端", "pop-title");
             t.set_halign(Align::Start);
-            let d = label("本页不加载豆包网页，也不会用 WebView 伪装。配置火山方舟（或任意 OpenAI 兼容服务）的 API Key 与模型 Endpoint ID 后，即可在这里进行原生 HTTP 对话；未配置时也可以直接使用「本地任务」。", "");
+            let d = label("本页的原生 HTTP 对话只能调用火山方舟 API（需要 API Key），不能直接拿豆包账号登录密码/验证码去调云端模型；豆包也没有提供账号级公开 API。\n\n如果你只有豆包账号、没有 API Key，请用下面这个独立入口（网页是网页，不在本软件里内嵌）：\n① 点「用豆包账号打开官方网页版」→ 系统浏览器登录豆包账号 → 进入「工作」标签 → 在模型选择里选 DeepSeek V4.1 Flash / Pro；\n② 或使用另一个独立软件「豆包官方 Windows 版（Wine）」，登录豆包账号即用官方客户端里的 DeepSeek。\n\n本软件的「本地任务」（Word/PPT/Excel/整理/终端）不需要账号也不需要 API，可直接用。", "");
             d.set_line_wrap(true);
-            d.set_max_width_chars(64);
+            d.set_max_width_chars(68);
             d.set_xalign(0.0);
             guide.add(&t);
             guide.add(&d);
             let btns = hbox(8);
-            let b1 = small_button("配置 API Key", true);
+            let b1 = small_button("用豆包账号打开官方网页版", true);
             let ui = self.clone();
-            let st = state.clone();
-            b1.connect_clicked(move |_| ui.open_settings(&st, "账号"));
-            let b2 = small_button("返回本地任务", false);
+            b1.connect_clicked(move |_| {
+                open_web_version();
+                ui.toast("已在系统浏览器打开豆包官方网页版，登录后进入「工作」标签选择 DeepSeek");
+            });
+            let b2 = small_button("配置 API Key（可选）", false);
             let ui2 = self.clone();
             let st2 = state.clone();
-            b2.connect_clicked(move |_| {
-                st2.borrow_mut().view = View::Welcome;
-                ui2.refresh_view(&st2);
+            b2.connect_clicked(move |_| ui2.open_settings(&st2, "账号"));
+            let b3 = small_button("返回本地任务", false);
+            let ui3 = self.clone();
+            let st3 = state.clone();
+            b3.connect_clicked(move |_| {
+                st3.borrow_mut().view = View::Welcome;
+                ui3.refresh_view(&st3);
             });
             btns.add(&b1);
             btns.add(&b2);
+            btns.add(&b3);
             guide.add(&btns);
             self.chat_box.add(&guide);
         }
         if msgs.is_empty() && has_key {
-            let d = label(&format!("已连接原生 HTTP 对话 · 当前模型 Endpoint：{}\n在下方输入内容并回车发送。对话会保存在本机 ~/.config/doubao-desktop/state.json。", api_model), "pop-desc");
+            let d = label(&format!("原生 HTTPS 对话已就绪\n界面所选模型：{} → 实际请求模型 ID：{}\n在下方输入内容并回车发送。可在 设置 → 账号 → 测试连接 验证火山方舟是否真实响应。", sel_model, if api_model.is_empty() { "（未绑定，请到设置填写 Endpoint ID）" } else { api_model.as_str() }), "pop-desc");
             d.set_line_wrap(true);
             d.set_max_width_chars(64);
             d.set_xalign(0.0);
@@ -2146,17 +2182,29 @@ impl Ui {
             let st = state.clone();
             let mname = m.name.to_string();
             let mdesc = m.desc.to_string();
+            let mid = m.api_model.to_string();
             b.connect_clicked(move |_| {
                 {
                     let mut s = st.borrow_mut();
                     s.data.settings.model_name = mname.clone();
                     s.data.settings.model_quick = String::new();
+                    // 选择模型时同步绑定实际请求的火山方舟 Model ID，避免界面与请求模型不一致
+                    if !mid.is_empty() {
+                        s.data.settings.api_model = mid.clone();
+                    } else if is_ark_url(&s.data.settings.api_url) {
+                        s.data.settings.api_model = String::new();
+                    }
                 }
                 save_state(&st);
                 ui.rebuild_model_popup(&st);
                 ui.refresh_composer(&st);
                 ui.model_label.set_text(&format!("{} {}", mname, st.borrow().data.settings.model_reasoning));
-                ui.toast(&format!("已切换模型：{}（{}）", mname, short_prompt(&mdesc)));
+                if mid.is_empty() {
+                    ui.toast(&format!("已切换模型：{}（请在 设置 → 账号 手动填写模型 Endpoint ID）", mname));
+                } else {
+                    ui.toast(&format!("已切换模型：{} → 请求模型 {}", mname, mid));
+                }
+                let _ = &mdesc;
             });
             self.model_list_box.add(&b);
         }
@@ -2180,6 +2228,13 @@ impl Ui {
         desc.set_max_width_chars(30);
         desc.set_xalign(0.0);
         self.model_left_box.add(&desc);
+        let bind_txt = if info.api_model.is_empty() { "请求模型：未收录（需在设置中手动填写 Endpoint ID）".to_string() } else { format!("火山方舟请求模型：{}", info.api_model) };
+        let bind = label(&bind_txt, "mi-rate");
+        bind.set_line_wrap(true);
+        bind.set_line_wrap_mode(pango::WrapMode::WordChar);
+        bind.set_max_width_chars(34);
+        bind.set_xalign(0.0);
+        self.model_left_box.add(&bind);
         let rate_row = hbox(4);
         let r1 = label("模型费率", "mi-rate");
         let sp = hbox(0);
@@ -2287,7 +2342,7 @@ impl Ui {
             self.model_left_box.add(&sub);
         }
 
-        let tip = label("模型列表与费率取自 Windows 端豆包界面；切换仅影响本客户端显示与本地记录，实际云端模型由「设置 → 账号」中的 API Endpoint 决定。", "pop-desc");
+        let tip = label("模型列表与费率取自 Windows 端豆包界面；切换已收录模型时会自动绑定火山方舟官方 Model ID 并用于实际请求（如 DeepSeek V4.1 Flash → deepseek-v4-1-flash-261214），未收录模型需到「设置 → 账号」手动填写 Endpoint ID。", "pop-desc");
         tip.set_line_wrap(true);
         tip.set_max_width_chars(32);
         tip.set_xalign(0.0);
@@ -2490,7 +2545,8 @@ impl Ui {
 
                 let api_card = self.add_group("模型 API · 原生 HTTP 对话（不加载网页）");
                 let key_entry = Entry::new();
-                key_entry.set_placeholder_text(Some("sk-…（火山方舟 API Key，仅保存在本机）"));
+                key_entry.set_placeholder_text(Some("粘贴火山方舟 API Key（仅保存在本机）"));
+                key_entry.set_visibility(false);
                 key_entry.set_text(&settings.api_key);
                 key_entry.set_width_chars(26);
                 key_entry.set_visibility(true);
@@ -2516,10 +2572,11 @@ impl Ui {
                 });
                 api_card.add(&set_row("链", "tile-teal", "API 地址", "可填写完整 chat/completions 地址，或只填到 /api/v3（会自动补全）", &url_entry));
 
+                let bound_model = resolve_api_model(&settings);
                 let model_entry = Entry::new();
-                model_entry.set_placeholder_text(Some("doubao-seed-1-6-250615 或推理接入点 ep-…"));
+                model_entry.set_placeholder_text(Some("deepseek-v4-1-flash-261214（随所选模型自动切换）"));
                 model_entry.set_text(&settings.api_model);
-                model_entry.set_width_chars(26);
+                model_entry.set_width_chars(30);
                 let ui_m = self.clone();
                 let st_m = state.clone();
                 model_entry.connect_changed(move |e| {
@@ -2527,11 +2584,65 @@ impl Ui {
                     save_state(&st_m);
                     let _ = &ui_m;
                 });
-                api_card.add(&set_row("模", "tile-purple", "模型 Endpoint ID", "火山方舟推理接入点 ID，或 OpenAI 兼容服务的模型名", &model_entry));
+                api_card.add(&set_row("模", "tile-purple", "模型 Endpoint ID", "随模型选择器自动切换为火山方舟官方 Model ID；也可手动填 ep- 推理接入点或其他兼容服务模型名", &model_entry));
+                let bind_lbl = label(&format!("当前界面所选「{}」→ 实际请求模型：{}", settings.model_name, if bound_model.is_empty() { "未绑定（请手动填写）" } else { bound_model.as_str() }), "set-desc");
+                bind_lbl.set_line_wrap(true);
+                bind_lbl.set_xalign(0.0);
+                api_card.add(&bind_lbl);
 
                 let go = hbox(8);
                 go.set_margin_top(10);
                 go.set_margin_bottom(4);
+                let btn_test = small_button("测试连接并验证模型", false);
+                {
+                    let ui_t = self.clone();
+                    let st_t = state.clone();
+                    btn_test.connect_clicked(move |_| {
+                        let (key, url, model, sel) = {
+                            let s = st_t.borrow();
+                            (s.data.settings.api_key.trim().to_string(), s.data.settings.api_url.clone(), resolve_api_model(&s.data.settings), s.data.settings.model_name.clone())
+                        };
+                        if key.is_empty() {
+                            ui_t.open_simple("测试连接", "尚未填写 API Key。请先到火山方舟控制台 → API Key 管理 创建并填入上方输入框。", vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]);
+                            return;
+                        }
+                        if model.is_empty() {
+                            ui_t.open_simple("测试连接", &format!("当前所选模型「{}」尚未绑定火山方舟官方 Model ID。请在「模型 Endpoint ID」中手动填写模型 ID 或 ep- 推理接入点。", sel), vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]);
+                            return;
+                        }
+                        ui_t.toast(&format!("正在测试 {}（{}）…", sel, model));
+                        let (tx, rx) = std::sync::mpsc::channel::<Result<crate::app::ApiOutcome, String>>();
+                        let model_req = model.clone();
+                        std::thread::spawn(move || {
+                            let msgs = vec![ChatMsg { role: "user".into(), content: "请只回复四个字：连接成功".into() }];
+                            let _ = tx.send(crate::app::call_chat_once(&key, &url, &model_req, &msgs));
+                        });
+                        let ui_c = ui_t.clone();
+                        let sel_show = sel.clone();
+                        let model_show = model.clone();
+                        gtk::glib::timeout_add_local(std::time::Duration::from_millis(80), move || match rx.try_recv() {
+                            Ok(res) => {
+                                let (title, body) = match res {
+                                    Ok(out) => {
+                                        let real = if out.model.is_empty() { "（服务端未返回 model 字段）".to_string() } else { out.model.clone() };
+                                        let matched = if out.model.is_empty() { "无法确认" } else if out.model == model_show || out.model.starts_with(&model_show) || model_show.starts_with(&out.model) { "一致" } else { "不一致，请检查 Endpoint/模型 ID" };
+                                        ("连接成功".to_string(), format!("请求模型：{}\n服务端实际返回模型：{}\n模型核对：{}\n耗时：{} ms\nToken 用量：{}\n\n模型回复：\n{}\n\n说明：请求由火山方舟（豆包平台）OpenAI 兼容接口返回；若返回模型为 deepseek-*，即为豆包平台托管的 DeepSeek。", model_show, real, matched, out.latency_ms, if out.usage.is_empty() { "未知" } else { out.usage.as_str() }, out.content))
+                                    }
+                                    Err(e) => ("连接失败".to_string(), format!("请求模型：{}\n错误：{}\n\n常见原因：API Key 无效/过期、未在方舟控制台开通该模型、账户余额不足、网络不可达。", model_show, e)),
+                                };
+                                ui_c.open_simple(&title, &body, vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]);
+                                let _ = &sel_show;
+                                gtk::glib::ControlFlow::Break
+                            }
+                            Err(std::sync::mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
+                            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                                ui_c.toast("测试连接线程异常结束");
+                                gtk::glib::ControlFlow::Break
+                            }
+                        });
+                    });
+                }
+                go.add(&btn_test);
                 let btn_go = small_button("前往 API 对话", true);
                 let ui_g = self.clone();
                 let st_g = state.clone();
@@ -2550,7 +2661,7 @@ impl Ui {
                     let body = if has_key_now {
                         "已配置 API Key。若对话返回“网络请求失败”或 HTTP 4xx/5xx，本客户端会把服务端错误原样显示在对话气泡中。\n\n火山方舟：登录控制台 → API Key 管理 → 创建 API Key；在模型广场开通模型或创建推理接入点，把接入点 ID 填入“模型 Endpoint ID”。\n\n其他 OpenAI 兼容服务：填写 Base URL（如 https://…/v1）与模型名即可。"
                     } else {
-                        "还没有配置 API Key。\n\n火山方舟：登录控制台 → API Key 管理 → 创建 API Key，复制到“API Key”；在模型广场开通模型或创建推理接入点，把接入点 ID 填入“模型 Endpoint ID”。\n\n其他 OpenAI 兼容服务：填写 Base URL（如 https://…/v1）与模型名即可。\n\n本客户端只通过 ureq + rustls 原生发起 HTTPS 请求，不加载任何网页。"
+                        "还没有配置 API Key。\n\n火山方舟（豆包平台）：登录控制台 → API Key 管理 → 创建 API Key，复制到“API Key”；在模型广场开通所需模型。模型选择器会自动把「DeepSeek V4.1 Flash」绑定到 deepseek-v4-1-flash-261214、「DeepSeek V4 Pro」绑定到 deepseek-v4-pro-ga-260813，无需手填；也可填自己的 ep- 推理接入点。填好后点“测试连接并验证模型”。\n\n其他 OpenAI 兼容服务：填写 Base URL（如 https://…/v1）与模型名即可。\n\n本客户端只通过 ureq + rustls 原生发起 HTTPS 请求，不加载任何网页。"
                     };
                     ui_h.open_simple("模型 API 配置说明", body, vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]);
                 });
@@ -2933,7 +3044,7 @@ impl Ui {
             }
             "关于" => {
                 let card = self.add_group("豆包 Linux 原生桌面客户端");
-                let v = label("3.0.0", "set-val");
+                let v = label("3.3.0", "set-val");
                 card.add(&set_row("豆", "tile-blue", "版本", "Rust + GTK3 原生实现（非 Electron、非 WebView、不加载网页）", &v));
                 let a = label("x86_64 · Ubuntu 22.04+", "set-val");
                 card.add(&set_row("芯", "tile-teal", "架构 / 平台", "纯 Rust + 系统 GTK3（libgtk-3-0）与 Noto CJK 字体，无 WebView / Electron", &a));
@@ -3268,6 +3379,9 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
             "cron" => {
                 ui2.toast("原生版未内置定时调度器；可使用系统 cron / systemd timer 或后续版本");
             }
+            "canvas" => {
+                let _ = crate::canvas::ui::open_window(Some(&ui2.window), crate::canvas::global());
+            }
             "plugins" => {
                 let body = "本原生版内置 6 类本地任务技能，由纯 Rust 本地任务引擎真实执行：\n\nW  Word 文档 — 项目周报、报告、方案、总结（.docx）\nP  PPT 演示文稿 — 封面、目录、内容页（.pptx）\nX  Excel 表格 — 数据表、汇总表（.xlsx）\n>_ 脚本 / 终端 — 在所选目录执行命令，执行前需确认\nM  Markdown — 结构化需求说明 / 方案文档\n▤  文件夹整理 — 分类、确认后移动、生成汇总表\n\n使用方式：直接在输入框描述任务（如“写一份项目周报”），本地引擎会自动识别类型；也可以点输入框下方「技能·插件」快速填入。\n\n官方插件市场需要登录官方账号并加载网页，本原生版未接入；豆包网页版请在系统浏览器打开，官方 Windows 客户端是独立的 Wine 软件包。";
                 ui2.open_simple("技能·插件", body, vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]);
@@ -3294,7 +3408,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                     popup_menu(&ui2, &anchor, PositionType::Right, vec![
                         ("▯", "手机版", "需要官方手机客户端", Rc::new(move || a1.toast("手机版请使用官方手机客户端；本机运行的是 Linux 原生桌面版"))),
                         ("◎", "网页版", "独立网页：用系统浏览器打开", Rc::new(move || { open_web_version(); a2.toast("已在系统浏览器打开豆包网页版（独立网页，不在本软件内嵌）"); })),
-                        ("▣", "电脑版", "当前：Linux 原生版 3.0.0", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.0.0（纯 Rust + GTK3）"))),
+                        ("▣", "电脑版", "当前：Linux 原生版 3.3.0", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.3.0（纯 Rust + GTK3）"))),
                         ("⚙", "开发者", "纯 Rust + GTK3（本地引擎也为 Rust）", Rc::new(move || a4.toast("技术栈：Rust + GTK3 原生界面；Rust 本地任务引擎 doubao-worker；ureq + rustls 原生 HTTPS；无 WebView / Electron / Python"))),
                         ("?", "帮助与反馈", "查看随包使用说明", Rc::new(move || a5.toast("使用说明见安装目录 /usr/share/doc/doubao-desktop/README.md 或交付包内文档"))),
                     ]);
@@ -3383,7 +3497,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 ("⚙", "设置", "", Rc::new(move || u.open_settings(&s1, "通用"))),
                 ("◐", "外观设置", "", Rc::new(move || u2.open_settings(&s2, "外观"))),
                 ("☆", "收藏夹", "暂未内置（可在最近列表查看）", Rc::new(move || u3.toast("收藏夹功能暂未内置；可在左侧「最近」查看历史对话"))),
-                ("↻", "检查更新", "当前 3.0.0 本地安装包", Rc::new(move || u4.toast("当前为 3.0.0 本地安装包版本，未接入更新服务器"))),
+                ("↻", "检查更新", "当前 3.3.0 本地安装包", Rc::new(move || u4.toast("当前为 3.3.0 本地安装包版本，未接入更新服务器"))),
                 ("◇", "免费豆包工作", "", Rc::new(move || u5.open_settings(&s3, "订阅"))),
                 ("▤", "订阅", "", Rc::new(move || u6.open_settings(&s4, "订阅"))),
                 ("＋", "账号与网页版", "网页是网页 · 本软件不内嵌官方网页", Rc::new(move || {
@@ -3650,7 +3764,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
             ui3.toast(if v { "目标模式：开" } else { "目标模式：关" });
         });
         let ui4 = ui.clone();
-        ui.more_canvas_btn.connect_clicked(move |_| { ui4.pop_more.popdown(); ui4.toast("画布属于官方云端工作台，本原生版未接入"); });
+        ui.more_canvas_btn.connect_clicked(move |_| { ui4.pop_more.popdown(); let _ = crate::canvas::ui::open_window(Some(&ui4.window), crate::canvas::global()); });
         let ui5 = ui.clone();
         ui.more_feedback_btn.connect_clicked(move |_| {
             ui5.pop_more.popdown();

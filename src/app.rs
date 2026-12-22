@@ -492,29 +492,99 @@ pub fn stop_worker(ui: &Rc<Ui>, state: &SharedState) {
     ui.toast("已停止当前任务");
 }
 
+#[derive(Clone, Debug)]
+pub struct ApiOutcome {
+    pub content: String,
+    pub model: String,
+    pub latency_ms: u128,
+    pub usage: String,
+}
+
+/// 原生 HTTPS 调用 OpenAI 兼容 /chat/completions（火山方舟等），返回回复正文与服务端实际响应的 model 字段。
+pub fn call_chat_once(key: &str, raw_url: &str, model: &str, msgs: &[ChatMsg]) -> Result<ApiOutcome, String> {
+    let api_url = normalize_api_url(raw_url);
+    let payload_msgs: Vec<Value> = msgs.iter().map(|m| json!({"role": m.role, "content": m.content})).collect();
+    let body = json!({"model": model, "messages": payload_msgs, "stream": false});
+    let t0 = std::time::Instant::now();
+    let tls_cfg = ureq::tls::TlsConfig::builder()
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build();
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(120)))
+        .http_status_as_error(false)
+        .tls_config(tls_cfg)
+        .build()
+        .into();
+    let mut resp = match agent.post(&api_url)
+        .header("Authorization", &format!("Bearer {}", key))
+        .header("Content-Type", "application/json")
+        .send_json(&body) {
+        Ok(r) => r,
+        Err(e) => return Err(format!("网络请求失败：{}", e)),
+    };
+    let status = resp.status().as_u16();
+    let v: Value = resp.body_mut().read_json::<Value>().map_err(|e| format!("解析响应失败（HTTP {}）：{}", status, e))?;
+    if status >= 400 {
+        let code = v.pointer("/error/code").and_then(|x| x.as_str()).unwrap_or("");
+        let em = v.pointer("/error/message").and_then(|x| x.as_str())
+            .or_else(|| v.get("message").and_then(|x| x.as_str()))
+            .unwrap_or("服务端返回错误");
+        let suffix = if code.is_empty() { String::new() } else { format!("（{}）", code) };
+        return Err(format!("HTTP {}：{}{}", status, em, suffix));
+    }
+    let latency_ms = t0.elapsed().as_millis();
+    let content = v.pointer("/choices/0/message/content").and_then(|x| x.as_str()).map(|s| s.to_string());
+    let reasoning = v.pointer("/choices/0/message/reasoning_content").and_then(|x| x.as_str()).unwrap_or("");
+    let model_ret = v.get("model").and_then(|x| x.as_str()).unwrap_or("").to_string();
+    let usage = v.get("usage").map(|u| {
+        let p = u.get("prompt_tokens").and_then(|x| x.as_u64()).unwrap_or(0);
+        let c = u.get("completion_tokens").and_then(|x| x.as_u64()).unwrap_or(0);
+        format!("输入 {} tokens / 输出 {} tokens", p, c)
+    }).unwrap_or_default();
+    match content {
+        Some(c) if !c.trim().is_empty() => Ok(ApiOutcome { content: c, model: model_ret, latency_ms, usage }),
+        _ if !reasoning.trim().is_empty() => Ok(ApiOutcome { content: format!("（仅返回思考内容）\n{}", reasoning), model: model_ret, latency_ms, usage }),
+        _ => {
+            let err = v.pointer("/error/message").and_then(|x| x.as_str()).unwrap_or("响应中没有 choices[0].message.content");
+            Err(format!("响应格式不符合 OpenAI 兼容规范：{}", err))
+        }
+    }
+}
+
+/// 读取当前设置，向所选模型发送一条最小验证请求；返回「服务端实际响应模型 + 回复」。
+pub fn check_api_now(settings: &Settings) -> Result<ApiOutcome, String> {
+    let key = settings.api_key.trim();
+    if key.is_empty() { return Err("未配置 API Key".into()); }
+    let model = resolve_api_model(settings);
+    if model.is_empty() {
+        return Err(format!("当前所选模型「{}」尚未绑定火山方舟官方模型 ID，请在 设置 → 账号 → 模型 Endpoint ID 中手动填写", settings.model_name));
+    }
+    let msgs = vec![ChatMsg { role: "user".into(), content: "请只回复四个字：连接成功".into() }];
+    call_chat_once(key, &settings.api_url, &model, &msgs)
+}
+
 pub fn send_chat(ui: &Rc<Ui>, state: &SharedState, text: String) {
     if state.borrow().chat_busy {
         ui.toast("正在等待上一条回复，请稍候…");
         return;
     }
-    let (key, url, model, mut msgs) = {
+    let (key, url, model, selected, mut msgs) = {
         let s = state.borrow();
         let key = s.data.settings.api_key.trim().to_string();
         let url = s.data.settings.api_url.trim().to_string();
-        let model = s.data.settings.api_model.trim().to_string();
-        (key, url, model, s.data.chat.clone())
+        let model = resolve_api_model(&s.data.settings);
+        let selected = s.data.settings.model_name.clone();
+        (key, url, model, selected, s.data.chat.clone())
     };
     if key.is_empty() {
-        ui.toast("请先在 设置 → 账号 中配置模型 API Key");
+        ui.toast("请先在 设置 → 账号 中配置火山方舟 API Key");
         ui.open_settings(state, "账号");
         return;
     }
-    let mut api_url = if url.is_empty() { "https://ark.cn-beijing.volces.com/api/v3/chat/completions".to_string() } else { url };
-    if !api_url.ends_with("/chat/completions") {
-        api_url = format!("{}/chat/completions", api_url.trim_end_matches('/'));
-    }
-    if !api_url.starts_with("http://") && !api_url.starts_with("https://") {
-        api_url = format!("https://{}", api_url);
+    if model.is_empty() {
+        ui.toast(&format!("所选模型「{}」未绑定官方模型 ID，请在 设置 → 账号 中填写模型 Endpoint ID", selected));
+        ui.open_settings(state, "账号");
+        return;
     }
     msgs.push(ChatMsg { role: "user".into(), content: text.clone() });
     {
@@ -528,44 +598,22 @@ pub fn send_chat(ui: &Rc<Ui>, state: &SharedState, text: String) {
     ui.set_prompt("");
     ui.refresh_all(state);
     ui.render_chat(state, true);
-    let (tx, rx) = mpsc::channel::<Result<String, String>>();
+    let (tx, rx) = mpsc::channel::<Result<ApiOutcome, String>>();
     std::thread::spawn(move || {
-        let payload_msgs: Vec<Value> = msgs.iter().map(|m| json!({"role": m.role, "content": m.content})).collect();
-        let body = json!({"model": model, "messages": payload_msgs, "stream": false});
-        let result: Result<String, String> = (|| {
-            let agent: ureq::Agent = ureq::Agent::config_builder()
-                .timeout_global(Some(Duration::from_secs(120)))
-                .build()
-                .into();
-            let mut resp = agent.post(&api_url)
-                .header("Authorization", &format!("Bearer {}", key))
-                .header("Content-Type", "application/json")
-                .send_json(&body)
-                .map_err(|e| format!("网络请求失败：{}", e))?;
-            let status = resp.status().as_u16();
-            let v: Value = resp.body_mut().read_json::<Value>().map_err(|e| format!("解析响应失败（HTTP {}）：{}", status, e))?;
-            if status >= 400 {
-                let em = v.pointer("/error/message").and_then(|x| x.as_str()).or_else(|| v.get("message").and_then(|x| x.as_str())).unwrap_or("服务端返回错误");
-                return Err(format!("HTTP {}：{}", status, em));
-            }
-            let content = v.pointer("/choices/0/message/content").and_then(|x| x.as_str()).map(|s| s.to_string());
-            match content {
-                Some(c) if !c.trim().is_empty() => Ok(c),
-                _ => {
-                    let err = v.pointer("/error/message").and_then(|x| x.as_str()).unwrap_or("响应中没有 choices[0].message.content");
-                    Err(format!("响应格式不符合 OpenAI 兼容规范：{}", err))
-                }
-            }
-        })();
+        let result = call_chat_once(&key, &url, &model, &msgs);
         let _ = tx.send(result);
     });
     let ui2 = ui.clone();
     let state2 = state.clone();
     glib::timeout_add_local(Duration::from_millis(60), move || match rx.try_recv() {
         Ok(res) => {
-            let content = match res {
-                Ok(c) => c,
-                Err(e) => format!("请求失败：{}", e),
+            let (content, ok, note) = match res {
+                Ok(out) => {
+                    let model_note = if out.model.is_empty() { String::new() } else { format!(" · 服务端模型 {}", out.model) };
+                    let content = if out.model.is_empty() { out.content } else { format!("{}\n\n—— 由 {} 响应（{} ms{}）", out.content, out.model, out.latency_ms, if out.usage.is_empty() { String::new() } else { format!(" · {}", out.usage) }) };
+                    (content, true, format!("{} 响应完成{}", state2.borrow().data.settings.model_name, model_note))
+                }
+                Err(e) => (format!("请求失败：{}", e), false, String::new()),
             };
             {
                 let mut s = state2.borrow_mut();
@@ -573,7 +621,7 @@ pub fn send_chat(ui: &Rc<Ui>, state: &SharedState, text: String) {
                 s.data.chat.push(ChatMsg { role: "assistant".into(), content: content.clone() });
             }
             save_state(&state2);
-            if content.starts_with("请求失败：") { ui2.toast(&content); }
+            if ok { if !note.is_empty() { ui2.toast(&note); } } else { ui2.toast(&content); }
             if matches!(state2.borrow().view, View::Chat) { ui2.render_chat(&state2, false); }
             ui2.refresh_view(&state2);
             glib::ControlFlow::Break

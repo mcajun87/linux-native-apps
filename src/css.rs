@@ -9,7 +9,7 @@ scrolledwindow, viewport { background-color: transparent; }
 separator { background-color: #e8ebf0; min-height: 1px; min-width: 1px; }
 
 .root { background-color: #ffffff; }
-.titlebar { background-color: #f7f8fb; min-height: 36px; border-bottom: 1px solid #e8ebf0; padding: 0 0 0 12px; }
+.titlebar { background-color: #f7f8fb; background-image: none; min-height: 36px; border-bottom: 1px solid #e8ebf0; padding: 0 0 0 12px; }
 .tb-app { min-width: 20px; min-height: 20px; border-radius: 5px; background-color: #2563eb; color: #ffffff; font-weight: 700; font-size: 11px; }
 .tb-title { font-size: 11.5px; color: #5b6472; }
 .tb-btn { min-width: 42px; min-height: 36px; border-radius: 0; color: #4b5563; font-size: 14px; }
@@ -267,7 +267,7 @@ switch slider { min-width: 18px; min-height: 18px; border-radius: 9px; backgroun
 .simple-input { background-color: #ffffff; border: 1px solid #1668ff; border-radius: 9px; padding: 5px 8px; min-height: 32px; font-size: 12.5px; }
 .simple-foot { padding-top: 4px; }
 
-.dark .titlebar, .titlebar.dark { background-color: #151a23; border-color: #252d3c; }
+.dark .titlebar, .titlebar.dark { background-color: #151a23; background-image: none; border-color: #252d3c; }
 .dark .tb-title { color: #9aa4b6; }
 .dark .tb-btn { color: #c3cad6; }
 .dark .tb-btn:hover { background-color: #232b3a; }
@@ -385,5 +385,50 @@ switch slider { min-width: 18px; min-height: 18px; border-radius: 9px; backgroun
 .dark .set-field label { color: #aab4c6; }
 .dark .set-val label { color: #8d96a8; }
 .dark .conv-sub label, .dark .welcome-env label, .dark .sb-section label, .dark .set-desc label, .dark .pop-desc label { color: #8d96a8; }
+
+
+/* ---------------- 豆包桌面壁纸（按 doubao-wallpaper 面板源码复刻） ---------------- */
+.wp-toggle { background-color: #a13949; color: #ffffff; border-radius: 24px; padding: 8px 18px; min-height: 36px; box-shadow: 0 3px 14px rgba(72,17,35,0.22); }
+.wp-toggle:hover { background-color: #8c2e3c; }
+.wp-toggle label { color: #ffffff; font-size: 13px; font-weight: 600; }
+.wp-panel-scroll { background-color: transparent; }
+.wp-panel-scroll undershoot, .wp-panel-scroll overshoot { background: transparent; box-shadow: none; }
+.wp-panel { background-color: #fffcfa; border: 1px solid #eadedb; border-radius: 19px; padding: 18px; box-shadow: 0 12px 52px rgba(50,16,28,0.22); }
+.wp-title { font-size: 17px; font-weight: 700; color: #392e32; }
+.wp-title label { color: #392e32; font-size: 17px; font-weight: 700; }
+.wp-btn { background-color: #f3eeed; border: none; border-radius: 9px; padding: 7px 11px; min-height: 0; color: #392e32; font-size: 13px; }
+.wp-btn:hover { background-color: #f5dce0; color: #a13949; }
+.wp-btn label { color: inherit; font-size: 12.5px; }
+.wp-tab { background-color: #f3eeed; border: none; border-radius: 9px; padding: 7px 11px; min-height: 0; color: #392e32; font-size: 13px; }
+.wp-tab:hover, .wp-tab.on { background-color: #f5dce0; color: #a13949; }
+.wp-tab label { color: inherit; font-size: 12.5px; }
+.wp-combo { background-color: #f3eeed; border-radius: 9px; min-height: 0; padding: 0; }
+.wp-combo button { background-color: #f3eeed; border: none; border-radius: 9px; padding: 5px 8px; min-height: 26px; color: #392e32; font-size: 12px; }
+.wp-combo button:hover { background-color: #f5dce0; }
+.wp-combo button label { color: #392e32; }
+.wp-combo arrow { color: #795860; min-width: 12px; min-height: 12px; }
+.wp-slider-label { color: #795860; font-size: 12px; }
+.wp-output { color: #795860; font-size: 12px; }
+.wp-scale trough { background-color: #eadedb; min-height: 4px; border-radius: 2px; border: none; }
+.wp-scale highlight { background-color: #a13949; border-radius: 2px; }
+.wp-scale slider { min-width: 14px; min-height: 14px; border-radius: 7px; background-color: #a13949; background-image: none; border: none; box-shadow: none; }
+.wp-gallery-scroll { background-color: transparent; }
+.wp-gallery-scroll undershoot, .wp-gallery-scroll overshoot { background: transparent; box-shadow: none; }
+.wp-tile { background-color: #f3eeed; border: none; border-radius: 9px; padding: 4px; min-height: 0; min-width: 0; }
+.wp-tile:hover, .wp-tile.on { background-color: #f5dce0; }
+.wp-tile:disabled { opacity: 0.82; }
+.wp-tile-label { font-size: 12px; color: #5c4a50; }
+.wp-tile.on .wp-tile-label { color: #a13949; }
+.wp-thumb { background-color: #e7dbd8; border-radius: 6px; }
+.wp-thumb-ph { color: #8c6d73; font-size: 12px; }
+.wp-tile-label label { color: inherit; }
+.wp-check { min-width: 18px; min-height: 18px; }
+.wp-check check { min-width: 16px; min-height: 16px; border-radius: 4px; background-color: rgba(255,255,255,0.88); border: 1px solid #d8c7c4; background-image: none; box-shadow: none; -gtk-icon-source: none; }
+.wp-check check:checked { background-color: #a13949; border-color: #a13949; -gtk-icon-source: -gtk-icontheme("object-select-symbolic"); color: #ffffff; }
+.wp-check check:disabled { opacity: 0.4; }
+.wp-help { color: #795860; font-size: 12px; }
+.wp-help label { color: #795860; font-size: 12px; }
+.wp-note { color: #a13949; font-size: 12px; }
+.wp-note label { color: #a13949; font-size: 12px; }
 
 "#;
