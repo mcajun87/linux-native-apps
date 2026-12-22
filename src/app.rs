@@ -182,7 +182,7 @@ impl App {
             pal,
             applied_key: None,
             sys_dark,
-            view: View::Home,
+            view: View::Store,
             hist: Vec::new(),
             resp: HashMap::new(),
             pending: HashSet::new(),
@@ -618,11 +618,8 @@ impl App {
     // ---------------- 顶栏 / 搜索栏 / 底栏 ----------------
     fn root_of(&self) -> u8 {
         match self.view {
-            View::Home => 0,
-            View::Cloud => 1,
-            View::Hot => 2,
-            View::Store => 3,
-            View::Me => 4,
+            View::Store => 0,
+            View::Me => 1,
             _ => 9,
         }
     }
@@ -654,7 +651,7 @@ impl App {
         let right = egui::Rect::from_min_max(egui::pos2(mid, r.min.y), r.max);
         ui.painter().rect_filled(left, Rounding::same(8.0), pal.accent);
         ui.painter().rect_filled(right, Rounding::same(8.0), pal.purple);
-        ui.painter().text(r.center(), Align2::CENTER_CENTER, "码", egui::FontId::new(15.0, theme::bold_family()), Color32::WHITE);
+        ui.painter().text(r.center(), Align2::CENTER_CENTER, "店", egui::FontId::new(15.0, theme::bold_family()), Color32::WHITE);
     }
 
     fn nav_click(&self, ui: &mut egui::Ui, label: &str, active: bool) -> bool {
@@ -691,9 +688,9 @@ impl App {
                 self.render_logo(ui);
                 let root = self.root_of();
                 if root != 9 {
-                    let l = ui.add(egui::Label::new(theme::txt("码仓", 17.5, pal.fg, true)).sense(Sense::click()));
+                    let l = ui.add(egui::Label::new(theme::txt("码仓商店", 17.5, pal.fg, true)).sense(Sense::click()));
                     if l.clicked() {
-                        self.go(View::Home);
+                        self.go(View::Store);
                     }
                 } else {
                     ui.label(theme::txt(self.context_title(), 15.5, pal.fg, true));
@@ -701,19 +698,10 @@ impl App {
                 ui.add_space(18.0);
                 if full >= 820.0 {
                     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                        if self.nav_click(ui, "仓库", root == 0) {
-                            self.go(View::Home);
-                        }
-                        if self.nav_click(ui, "云端", root == 1) {
-                            self.go(View::Cloud);
-                        }
-                        if self.nav_click(ui, "热门", root == 2) {
-                            self.go(View::Hot);
-                        }
-                        if self.nav_click(ui, "商店", root == 3) {
+                        if self.nav_click(ui, "软件商店", root == 0) {
                             self.go(View::Store);
                         }
-                        if self.nav_click(ui, "我的", root == 4) {
+                        if self.nav_click(ui, "设置", root == 1) {
                             self.go(View::Me);
                         }
                     });
@@ -785,8 +773,8 @@ impl App {
         let frame = Frame::none().fill(pal.canvas).inner_margin(Margin::symmetric(10.0, 8.0));
         egui::TopBottomPanel::bottom("bottomnav").frame(frame).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                let items = [("仓库", 0u8, View::Home), ("云端", 1, View::Cloud), ("热门", 2, View::Hot), ("商店", 3, View::Store), ("我的", 4, View::Me)];
-                let w = ui.available_width() / 5.0;
+                let items = [("软件商店", 0u8, View::Store), ("设置", 1, View::Me)];
+                let w = ui.available_width() / 2.0;
                 for (label, idx, v) in items {
                     let active = root == idx;
                     let b = egui::Button::new(theme::txt(label, 13.0, if active { pal.accent } else { pal.fg_muted }, active)).fill(if active { pal.accent_soft } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).rounding(Rounding::same(22.0)).min_size(egui::vec2(w - 8.0, 42.0));
@@ -1506,7 +1494,7 @@ impl eframe::App for App {
                         hline_pad(ui, &pal);
                         ui.add_space(6.0);
                         ui.vertical_centered(|ui| {
-                            ui.label(theme::txt(format!("码仓 v{} · 原生桌面版（Rust + egui）· 数据来自 GitHub", APP_VER), 11.5, pal.fg_muted, false));
+                            ui.label(theme::txt(format!("码仓商店 v{} · GitHub 软件商店原生桌面版（Rust + egui）", APP_VER), 11.5, pal.fg_muted, false));
                         });
                     });
                 });

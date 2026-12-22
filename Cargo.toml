@@ -1,9 +1,9 @@
 [package]
-name = "macang-desktop"
+name = "macang-store-desktop"
 version = "5.29.0"
 edition = "2021"
 license = "MIT"
-description = "码仓 原生桌面版（Rust + egui，纯原生界面，不内嵌网页）"
+description = "码仓商店 原生桌面版（GitHub 软件商店，Rust + egui，纯原生界面）"
 
 [[bin]]
 name = "macang-desktop"

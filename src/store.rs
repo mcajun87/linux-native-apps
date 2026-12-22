@@ -1,5 +1,5 @@
 //! 本地配置：账号与令牌、接口地址、外观设置、最近访问。
-//! 配置保存在用户配置目录（Linux：~/.config/macang-native/store.json，Windows：%APPDATA%\macang-native\store.json）。
+//! 配置保存在用户配置目录（Linux：~/.config/macang-store/store.json，Windows：%APPDATA%\macang-store\store.json）。
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
@@ -136,14 +136,14 @@ fn dirs_config() -> PathBuf {
     }
     if cfg!(windows) {
         if let Some(p) = std::env::var_os("APPDATA") {
-            return PathBuf::from(p).join("macang-native");
+            return PathBuf::from(p).join("macang-store");
         }
     }
     if let Some(p) = std::env::var_os("XDG_CONFIG_HOME") {
-        return PathBuf::from(p).join("macang-native");
+        return PathBuf::from(p).join("macang-store");
     }
     if let Some(h) = std::env::var_os("HOME") {
-        return PathBuf::from(h).join(".config").join("macang-native");
+        return PathBuf::from(h).join(".config").join("macang-store");
     }
-    PathBuf::from(".macang-native")
+    PathBuf::from(".macang-store")
 }

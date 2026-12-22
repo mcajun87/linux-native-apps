@@ -8,7 +8,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.macang.client"
+        applicationId = "com.macang.store"
         minSdk = 24
         targetSdk = 36
         versionCode = 73

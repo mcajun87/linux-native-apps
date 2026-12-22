@@ -1,6 +1,6 @@
 #!/bin/bash
-# 构建 码仓 Macang 原生桌面版（Ubuntu 22.04 amd64）的 .deb 安装包。
-# 依赖：cargo（Rust stable）、dpkg-deb。产物在 dist/Macang_<版本>_amd64.deb
+# 构建 码仓商店 Macang 原生桌面版（Ubuntu 22.04 amd64）的 .deb 安装包。
+# 依赖：cargo（Rust stable）、dpkg-deb。产物在 dist/MacangStore_<版本>_amd64.deb
 set -e
 cd "$(dirname "$0")"
 HERE=$(pwd)
@@ -15,39 +15,39 @@ BIN="$HERE/target/release/macang-desktop"
 [ -x "$BIN" ] || { echo "构建失败：找不到 $BIN"; exit 1; }
 
 STAGE="$OUT_DIR/stage"
-rm -rf "$OUT_DIR/stage" "$OUT_DIR/Macang_${VER}_amd64.deb"
+rm -rf "$OUT_DIR/stage" "$OUT_DIR/MacangStore_${VER}_amd64.deb"
 mkdir -p \
   "$STAGE/DEBIAN" \
   "$STAGE/usr/bin" \
   "$STAGE/usr/share/applications" \
   "$STAGE/usr/share/icons/hicolor/256x256/apps" \
-  "$STAGE/usr/share/doc/macang-desktop"
+  "$STAGE/usr/share/doc/macang-store"
 
-install -m 755 "$BIN" "$STAGE/usr/bin/macang-desktop"
-strip "$STAGE/usr/bin/macang-desktop" 2>/dev/null || true
-install -m 644 "$HERE/assets/icon.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/macang-desktop.png"
+install -m 755 "$BIN" "$STAGE/usr/bin/macang-store"
+strip "$STAGE/usr/bin/macang-store" 2>/dev/null || true
+install -m 644 "$HERE/assets/icon.png" "$STAGE/usr/share/icons/hicolor/256x256/apps/macang-store.png"
 
-cat > "$STAGE/usr/share/applications/macang-desktop.desktop" <<'DESK'
+cat > "$STAGE/usr/share/applications/macang-store.desktop" <<'DESK'
 [Desktop Entry]
 Type=Application
-Name=码仓
-Name[zh_CN]=码仓
+Name=码仓商店
+Name[zh_CN]=码仓商店
 Name[en]=Macang
 Comment=Macang native GitHub client (Rust + egui, no WebView)
-Comment[zh_CN]=码仓 原生桌面版：全中文 GitHub 客户端
-Exec=macang-desktop
-Icon=macang-desktop
+Comment[zh_CN]=码仓商店 原生桌面版：全中文 GitHub 客户端
+Exec=macang-store
+Icon=macang-store
 Terminal=false
 Categories=Development;Utility;Network;
-Keywords=github;git;macang;码仓;仓库;
-StartupWMClass=macang-desktop
+Keywords=github;git;macang;码仓商店;仓库;
+StartupWMClass=macang-store
 DESK
 
-install -m 644 "$HERE/README.md" "$STAGE/usr/share/doc/macang-desktop/README.md"
-install -m 644 "$HERE/LICENSE" "$STAGE/usr/share/doc/macang-desktop/copyright"
+install -m 644 "$HERE/README.md" "$STAGE/usr/share/doc/macang-store/README.md"
+install -m 644 "$HERE/LICENSE" "$STAGE/usr/share/doc/macang-store/copyright"
 
 cat > "$STAGE/DEBIAN/control" <<CTL
-Package: macang-desktop
+Package: macang-store
 Version: $VER
 Section: devel
 Priority: optional
@@ -78,7 +78,7 @@ POST
 chmod 755 "$STAGE/DEBIAN/postinst"
 
 mkdir -p "$OUT_DIR"
-DEB="$OUT_DIR/Macang_${VER}_amd64.deb"
+DEB="$OUT_DIR/MacangStore_${VER}_amd64.deb"
 dpkg-deb --build --root-owner-group "$STAGE" "$DEB" >/dev/null
 rm -rf "$OUT_DIR/stage"
 echo ">> 打包完成: $DEB ($(du -h "$DEB" | cut -f1))"

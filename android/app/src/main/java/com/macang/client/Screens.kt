@@ -117,7 +117,7 @@ fun MainActivity.loginPrompt(container: LinearLayout, text: String) {
     val card = card(14, 12)
     card.addView(Ui.label(this, "步骤", 13f, pal.text, true))
     card.addView(Ui.spacer(this, 4))
-    card.addView(Ui.label(this, "1. 打开 github.com/settings/tokens，点击 Generate new token (classic)\n2. 勾选 repo 与 read:user，生成后复制令牌\n3. 回到码仓粘贴令牌即可登录", 12.5f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.3f); Ui.fills(it) })
+    card.addView(Ui.label(this, "1. 打开 github.com/settings/tokens，点击 Generate new token (classic)\n2. 勾选 repo 与 read:user，生成后复制令牌\n3. 回到码仓商店粘贴令牌即可登录", 12.5f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.3f); Ui.fills(it) })
     container.addView(card)
 }
 
@@ -125,11 +125,8 @@ fun MainActivity.loginPrompt(container: LinearLayout, text: String) {
 fun MainActivity.rootView(s: Scr.Root, g: Int): View {
     val col = Ui.vbox(this, 0, 0)
     when (s.tab) {
-        0 -> buildReposTab(col, g)
-        1 -> buildCloudTab(col, g)
-        2 -> buildHotTab(col, g)
-        3 -> buildStoreTab(col, g)
-        4 -> buildMeTab(col)
+        0 -> buildStoreTab(col, g)
+        else -> buildMeTab(col)
     }
     return scrollPage(col)
 }
@@ -843,7 +840,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     // 关于
     col.addView(sectionTitle("关于"))
     val about = card(14, 12)
-    about.addView(Ui.label(this, "码仓 v5.29.0 · 原生安卓版", 14f, pal.text, true))
+    about.addView(Ui.label(this, "码仓商店 v5.29.0 · 原生安卓版", 14f, pal.text, true))
     about.addView(Ui.spacer(this, 3))
     about.addView(Ui.label(this, "Kotlin + Android Framework 视图自绘，不内嵌 WebView / 不使用 AndroidX / Compose。数据来自 GitHub REST API。界面与功能对标上游码仓（A-9420/zh-github，MIT 许可）；采用澎湃 4 骨架 + Material You 3 / M3 Expressive 圆角与色调，随包分发开源思源黑体 CN，并支持 Android 12+ 动态取色，并内置 GitHub 软件商店。", 12.3f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f); Ui.fills(it) })
     about.addView(Ui.spacer(this, 8))
@@ -857,7 +854,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     about.addView(brow)
     col.addView(about)
     col.addView(Ui.spacer(this, 8))
-    val foot = Ui.label(this, "码仓 v5.29.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
+    val foot = Ui.label(this, "码仓商店 v5.29.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
     foot.gravity = Gravity.CENTER_HORIZONTAL
     col.addView(foot)
 }

@@ -47,8 +47,8 @@ class MainActivity : Activity() {
     var searchQuery = ""
     var searchType = "repositories"
 
-    val TABS = arrayOf("仓库", "云端", "热门", "商店", "我的")
-    val TAB_ICONS = arrayOf("book", "chart", "flame", "grid", "user")
+    val TABS = arrayOf("软件商店", "设置")
+    val TAB_ICONS = arrayOf("grid", "user")
     var storeKind = 0
     var storeQuery = ""
 
@@ -134,7 +134,7 @@ class MainActivity : Activity() {
     }
 
     fun screenTitle(): String = when (val s = stack.last()) {
-        is Scr.Root -> "码仓"
+        is Scr.Root -> "码仓商店"
         is Scr.Repo -> s.full
         is Scr.Blob -> s.path.substringAfterLast('/')
         is Scr.Commit -> "提交 ${s.sha.take(7)}"
