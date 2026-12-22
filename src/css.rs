@@ -16,7 +16,7 @@ scrolledwindow, viewport { background-color: transparent; }
 .brand-icon label { color: #ff6a00; font-size: 18px; font-weight: 800; }
 .brand-name { font-size: 15px; font-weight: 800; color: #162033; }
 .brand-sub { font-size: 10.5px; color: #8c99ac; }
-.nav-item { min-height: 40px; padding: 0 12px; border-radius: 9px; color: #546176; font-size: 13.5px; font-weight: 500; }
+.nav-item { min-height: 38px; padding: 0 12px; border-radius: 14px; color: #546176; font-size: 13.5px; font-weight: 500; }
 .nav-item label { color: #546176; font-size: 13.5px; font-weight: 500; }
 .nav-item:hover { background-color: #f7f9fc; }
 .nav-item.active { background-color: #fff0e5; }
@@ -30,23 +30,23 @@ scrolledwindow, viewport { background-color: transparent; }
 .page-title { font-size: 20px; font-weight: 800; color: #162236; }
 .page-title label { font-size: 20px; font-weight: 800; color: #162236; }
 .page-sub { font-size: 12px; color: #8290a5; }
-.btn { min-height: 34px; padding: 0 14px; border-radius: 8px; background-color: #ffffff; border: 1px solid #dce3ee; color: #31415a; font-size: 12.5px; font-weight: 500; }
+.btn { min-height: 36px; padding: 0 16px; border-radius: 14px; background-color: #ffffff; border: 1px solid #dce3ee; color: #31415a; font-size: 12.5px; font-weight: 500; }
 .btn label { color: #31415a; font-size: 12.5px; font-weight: 500; }
 .btn:hover { background-color: #f4f7fc; }
 .btn.primary { background-color: #ff7a1a; border-color: #ff7a1a; }
 .btn.primary label { color: #ffffff; }
 .btn.primary:hover { background-color: #f06a08; }
 .btn.small { min-height: 28px; padding: 0 9px; font-size: 11.5px; }
-.card { background-color: #ffffff; border-radius: 14px; border: 1px solid #e9eef6; padding: 14px 16px; }
+.card { background-color: #ffffff; border-radius: 20px; border: 1px solid #e9eef6; padding: 16px 18px; }
 .card-title { font-size: 14px; font-weight: 800; color: #1a273b; }
 .card-title label { font-size: 14px; font-weight: 800; color: #1a273b; }
-.hero { background-image: linear-gradient(115deg, #ff6a00 0%, #ff8a2b 58%, #ffb15c 100%); border-radius: 16px; padding: 22px 24px; }
+.hero { background-image: linear-gradient(115deg, #ff6a00 0%, #ff8a2b 58%, #ffb15c 100%); border-radius: 24px; padding: 22px 24px; }
 .hero label { color: #ffffff; }
 .hero-title { font-size: 24px; font-weight: 800; color: #ffffff; }
 .hero-sub { font-size: 12px; color: rgba(255,255,255,0.9); }
 .hero-badge { min-width: 86px; min-height: 86px; border-radius: 24px; background-color: rgba(255,255,255,0.18); border: 1px solid rgba(255,255,255,0.3); }
 .hero-badge label { font-size: 40px; color: #ffffff; }
-.tile { background-color: #ffffff; border-radius: 12px; border: 1px solid #e9eef6; padding: 12px 14px; }
+.tile { background-color: #ffffff; border-radius: 18px; border: 1px solid #e9eef6; padding: 12px 14px; }
 .tile-title { font-size: 13px; font-weight: 700; color: #1a273b; }
 .tile-sub { font-size: 11px; color: #8592a6; }
 .tile-on { font-size: 11px; color: #1f9d55; font-weight: 700; }
@@ -55,7 +55,7 @@ scrolledwindow, viewport { background-color: transparent; }
 .switch-btn label { color: #7e8a9e; font-size: 11px; font-weight: 700; }
 .switch-btn.on { background-color: #ff7a1a; }
 .switch-btn.on label { color: #ffffff; }
-.list-row { background-color: #ffffff; border: 1px solid #e9eef6; border-radius: 10px; padding: 10px 12px; }
+.list-row { background-color: #ffffff; border: 1px solid #e9eef6; border-radius: 16px; padding: 10px 12px; }
 .row-title { font-size: 12.5px; font-weight: 600; color: #223047; }
 .row-sub { font-size: 11px; color: #8895a9; }
 .empty { font-size: 12px; color: #8f9bb0; padding: 16px; }
