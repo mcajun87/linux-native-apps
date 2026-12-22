@@ -18,6 +18,8 @@ pub enum View {
     Home,
     Cloud,
     Hot,
+    Store,
+    StoreApp { full: String },
     Me,
     RepoList(String),
     Repo { full: String, tab: String },
@@ -79,6 +81,7 @@ pub enum Ev {
     Act { tag: String, ok: String, inv: Vec<String>, res: Result<Value, String>, next: Option<View>, clear_edit: bool, close_modal: bool },
     Login { res: Result<(String, String), String>, token: String },
     Update { res: Result<Value, String> },
+    Toast { msg: String, ok: bool },
 }
 
 pub fn detect_system_dark() -> bool {
@@ -156,6 +159,9 @@ pub struct App {
     pub update_info: Option<Result<Value, String>>,
     pub star_pending: HashSet<String>,
     pub home_updated: Option<Instant>,
+    pub store_kind: usize,
+    pub store_q: String,
+    pub store_submitted: String,
 }
 
 impl App {
@@ -206,6 +212,9 @@ impl App {
             update_info: None,
             star_pending: HashSet::new(),
             home_updated: None,
+            store_kind: 0,
+            store_q: String::new(),
+            store_submitted: String::new(),
         }
     }
 
@@ -223,6 +232,49 @@ impl App {
     pub fn toast_ok(&mut self, m: impl Into<String>) {
         self.toast = Some((m.into(), Instant::now(), false));
     }
+    pub fn store_spec(&self) -> (String, String, String) {
+        let q = self.store_q.trim();
+        if !q.is_empty() {
+            return (format!("{q} in:name,description,readme"), "stars".into(), format!("搜索：{q}"));
+        }
+        match self.store_kind {
+            1 => ("topic:desktop-app pushed:>2025-06-01 archived:false".into(), "updated".into(), "最近更新".into()),
+            2 => ("topic:android-app stars:>100 archived:false".into(), "stars".into(), "安卓应用".into()),
+            3 => ("topic:windows-app stars:>100 archived:false".into(), "stars".into(), "Windows 软件".into()),
+            4 => ("topic:linux-app stars:>100 archived:false".into(), "stars".into(), "Linux 软件".into()),
+            5 => ("topic:ios-app stars:>100 archived:false".into(), "stars".into(), "iOS 软件".into()),
+            _ => ("topic:desktop-app stars:>300 archived:false".into(), "stars".into(), "热门推荐".into()),
+        }
+    }
+
+    pub fn download_asset(&mut self, url: String, name: String) {
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let res: Result<String, String> = (|| {
+                if url.trim().is_empty() { return Err("没有下载地址".into()); }
+                let resp = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(600))
+                    .build().get(&url).call().map_err(|e| format!("下载失败：{e}"))?;
+                let mut reader = resp.into_reader();
+                let mut buf = Vec::new();
+                std::io::Read::read_to_end(&mut reader, &mut buf).map_err(|e| format!("读取失败：{e}"))?;
+                let base = std::env::var("MACANG_DOWNLOAD_DIR").ok().map(std::path::PathBuf::from).unwrap_or_else(|| {
+                    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".into());
+                    std::path::PathBuf::from(home).join("Downloads")
+                });
+                std::fs::create_dir_all(&base).map_err(|e| format!("创建下载目录失败：{e}"))?;
+                let safe: String = name.chars().map(|c| if "\\/:*?\"<>|".contains(c) { '_' } else { c }).collect();
+                let path = base.join(if safe.trim().is_empty() { "download.bin".into() } else { safe });
+                std::fs::write(&path, &buf).map_err(|e| format!("写入失败：{e}"))?;
+                Ok(path.to_string_lossy().to_string())
+            })();
+            let (msg, ok) = match res {
+                Ok(p) => (format!("已下载到 {p}"), true),
+                Err(e) => (e, false),
+            };
+            let _ = tx.send(Ev::Toast { msg, ok });
+        });
+    }
+
     pub fn toast_err(&mut self, m: impl Into<String>) {
         self.toast = Some((m.into(), Instant::now(), true));
     }
@@ -399,6 +451,9 @@ impl App {
                 Ev::Update { res } => {
                     self.update_info = Some(res);
                 }
+                Ev::Toast { msg, ok } => {
+                    if ok { self.toast_ok(msg); } else { self.toast_err(msg); }
+                }
             }
         }
         if let Some((_, t, _)) = &self.toast {
@@ -430,6 +485,16 @@ impl App {
                     _ => ("hot:all", "/search/repositories?q=stars%3A%3E3000&sort=stars&order=desc&per_page=100"),
                 };
                 self.load(tag, path);
+            }
+            View::Store => {
+                let (q, sort, _) = self.store_spec();
+                let tag = format!("store:{}:{}", self.store_kind, self.store_submitted);
+                let path = format!("/search/repositories?q={}&sort={}&order=desc&per_page=30", api::enc_query(&q), api::enc_query(&sort));
+                self.load(&tag, &path);
+            }
+            View::StoreApp { full } => {
+                self.load(&format!("repo:{full}"), &format!("/repos/{full}"));
+                self.load(&format!("releases:{full}"), &format!("/repos/{full}/releases?per_page=10"));
             }
             View::RepoList(kind) if token => {
                 if kind == "mine" {
@@ -531,6 +596,8 @@ impl App {
             View::Home => vec!["repos".into()],
             View::Cloud => vec!["user".into(), "rate".into(), "events:".into(), "notifs_unread".into()],
             View::Hot => vec!["hot:".into()],
+            View::Store => vec!["store:".into()],
+            View::StoreApp { full } => vec![format!("repo:{full}"), format!("releases:{full}")],
             View::RepoList(k) => vec![if k == "mine" { "repos".into() } else { "starred_repos".into() }],
             View::Repo { full, .. } => vec![format!("repo:{full}"), format!("contents:{full}:"), format!("commits:{full}:"), format!("readme:{full}:"), format!("branches:{full}"), format!("issues:{full}:"), format!("pulls:{full}:"), format!("releases:{full}"), format!("runs:{full}"), format!("starred:{full}")],
             View::Blob { full, .. } => vec![format!("blob:{full}:")],
@@ -554,7 +621,8 @@ impl App {
             View::Home => 0,
             View::Cloud => 1,
             View::Hot => 2,
-            View::Me => 3,
+            View::Store => 3,
+            View::Me => 4,
             _ => 9,
         }
     }
@@ -568,6 +636,8 @@ impl App {
             View::RepoList(k) if k == "mine" => "我的仓库".into(),
             View::RepoList(_) => "我 Star 的仓库".into(),
             View::User { login } => login.clone(),
+            View::Store => "软件商店".into(),
+            View::StoreApp { full } => full.clone(),
             View::Search => "搜索".into(),
             View::Gists => "代码片段".into(),
             View::Notifications => "通知".into(),
@@ -640,7 +710,10 @@ impl App {
                         if self.nav_click(ui, "热门", root == 2) {
                             self.go(View::Hot);
                         }
-                        if self.nav_click(ui, "我的", root == 3) {
+                        if self.nav_click(ui, "商店", root == 3) {
+                            self.go(View::Store);
+                        }
+                        if self.nav_click(ui, "我的", root == 4) {
                             self.go(View::Me);
                         }
                     });
@@ -712,8 +785,8 @@ impl App {
         let frame = Frame::none().fill(pal.canvas).inner_margin(Margin::symmetric(10.0, 8.0));
         egui::TopBottomPanel::bottom("bottomnav").frame(frame).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                let items = [("仓库", 0u8, View::Home), ("云端", 1, View::Cloud), ("热门", 2, View::Hot), ("我的", 3, View::Me)];
-                let w = ui.available_width() / 4.0;
+                let items = [("仓库", 0u8, View::Home), ("云端", 1, View::Cloud), ("热门", 2, View::Hot), ("商店", 3, View::Store), ("我的", 4, View::Me)];
+                let w = ui.available_width() / 5.0;
                 for (label, idx, v) in items {
                     let active = root == idx;
                     let b = egui::Button::new(theme::txt(label, 13.0, if active { pal.accent } else { pal.fg_muted }, active)).fill(if active { pal.accent_soft } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).rounding(Rounding::same(22.0)).min_size(egui::vec2(w - 8.0, 42.0));

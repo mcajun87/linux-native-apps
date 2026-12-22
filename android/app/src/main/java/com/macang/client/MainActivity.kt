@@ -30,6 +30,7 @@ sealed class Scr {
     object Search : Scr()
     object Notifs : Scr()
     object Gists : Scr()
+    data class StoreApp(val full: String) : Scr()
 }
 
 class MainActivity : Activity() {
@@ -46,8 +47,10 @@ class MainActivity : Activity() {
     var searchQuery = ""
     var searchType = "repositories"
 
-    val TABS = arrayOf("仓库", "云端", "热门", "我的")
-    val TAB_ICONS = arrayOf("book", "chart", "flame", "user")
+    val TABS = arrayOf("仓库", "云端", "热门", "商店", "我的")
+    val TAB_ICONS = arrayOf("book", "chart", "flame", "grid", "user")
+    var storeKind = 0
+    var storeQuery = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -125,6 +128,7 @@ class MainActivity : Activity() {
             Scr.Search -> searchView(g)
             Scr.Notifs -> notifsView(g)
             Scr.Gists -> gistsView(g)
+            is Scr.StoreApp -> storeAppView(s, g)
         }
         content.addView(view, FrameLayout.LayoutParams(-1, -1))
     }
@@ -139,6 +143,7 @@ class MainActivity : Activity() {
         Scr.Search -> "搜索"
         Scr.Notifs -> "通知"
         Scr.Gists -> "代码片段"
+        is Scr.StoreApp -> s.full
     }
 
     fun buildTopbar() {

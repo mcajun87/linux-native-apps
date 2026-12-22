@@ -1,3 +1,10 @@
+
+## v5.29.0 新增：GitHub 软件商店
+
+- 在码仓内新增「商店」Tab（桌面端顶栏/底栏、Android 底部五个 Tab），直接检索 GitHub 上可下载的开源软件，支持热门推荐、最近更新、安卓应用、Windows、Linux、iOS 分区和关键词搜索。
+- 软件详情展示仓库信息、Topics 与 Release 列表，自动识别 `.apk/.exe/.msi/.deb/.AppImage/.ipa/压缩包` 等附件并优先展示当前平台文件；点击附件直接下载到系统下载目录。
+- 桌面端修复 Release 附件点击无响应问题；Android 端使用系统 DownloadManager 下载。
+- 同时修复 5.28.0/5.28.1 安卓端 chips 重复挂载导致的登录后闪退，并通过全页面 Robolectric 回归。
 # 码仓 Macang · 三端原生版（Ubuntu / Windows / Android）
 
 对标上游 [A-9420/zh-github](https://github.com/A-9420/zh-github)（码仓，全中文 GitHub 客户端，本仓库原生版 **v5.28.0**）重新实现的**原生软件**：
