@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private var bg = Color.parseColor("#F5F5F9"); private var card = Color.WHITE; private var text = Color.parseColor("#1B1B1F"); private var muted = Color.parseColor("#6F6F7A"); private var stroke = Color.parseColor("#E5E5EC")
     private var tab = 0; private var modelIdx = 0
     private var messages = mutableListOf<Pair<String, String>>()
+    private var memories = mutableListOf<String>()
     private var sending = false
     private lateinit var content: LinearLayout; private lateinit var bottomBar: LinearLayout; private lateinit var root: FrameLayout
     private var fReg: Typeface? = null; private var fBold: Typeface? = null
@@ -55,7 +56,7 @@ class MainActivity : Activity() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
         dark = when (p.getString("theme", "system")) { "dark" -> true; "light" -> false; else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES }
         modelIdx = p.getInt("model", 0).coerceIn(0, MODELS.lastIndex)
-        messages = loadMessages()
+        messages = loadMessages(); runCatching { val a = JSONArray(getSharedPreferences(PREFS, MODE_PRIVATE).getString("memories", "[]")); for (i in 0 until a.length()) memories.add(a.getString(i)) }
         root = FrameLayout(this); setContentView(root)
         colors(); shell(); render()
     }
@@ -64,7 +65,7 @@ class MainActivity : Activity() {
         if (raw.isNotBlank()) try { val a = JSONArray(raw); for (i in 0 until a.length()) { val o = a.getJSONObject(i); out.add(o.getString("role") to o.getString("content")) } } catch (_: Throwable) {}
         return out
     }
-    private fun saveMessages() { val a = JSONArray(); messages.forEach { a.put(JSONObject().put("role", it.first).put("content", it.second)) }; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("messages", a.toString()).apply() }
+    private fun saveMessages() { val a = JSONArray(); messages.forEach { a.put(JSONObject().put("role", it.first).put("content", it.second)) }; val m = JSONArray(); memories.forEach { m.put(it) }; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("messages", a.toString()).putString("memories", m.toString()).apply() }
     private fun colors() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE); val dyn = p.getBoolean("dynamic", true) && Build.VERSION.SDK_INT >= 31
         if (dyn) { accent = try { getColor(android.R.color.system_accent1_500) } catch (_: Throwable) { Color.parseColor("#6848D8") }; soft = try { getColor(android.R.color.system_accent1_100) } catch (_: Throwable) { Color.parseColor("#ECE5FF") } }
@@ -125,6 +126,13 @@ class MainActivity : Activity() {
         val a = cardView(); a.addView(tv("外观", 18f, true)); val row = LinearLayout(this); listOf("light" to "浅色", "dark" to "深色", "system" to "跟随系统").forEachIndexed { i, (k, l) -> val cur = p.getString("theme", "system"); row.addView(pill(l, cur == k) { p.edit().putString("theme", k).apply(); recreate() }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) leftMargin = dp(6) }) }; a.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         val dyn = tv("Material You 动态取色（Android 12+）：${if (p.getBoolean("dynamic", true)) "已开启" else "已关闭"}", 13.5f, false, muted); dyn.setPadding(0, dp(12), 0, 0); dyn.setOnClickListener { p.edit().putBoolean("dynamic", !p.getBoolean("dynamic", true)).apply(); recreate() }; a.addView(dyn); content.addView(a, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
+        val mc = cardView(); mc.addView(tv("长期记忆（不限条数）", 18f, true)); mc.addView(tv("跨会话保存在本机；每次对话会自动注入全部记忆作为系统上下文。", 12.5f, false, muted).apply { setPadding(0, dp(5), 0, dp(8)) })
+        val mi = EditText(this); mi.hint = "添加一条长期记忆，例如：我习惯用简洁的中文回答"; mi.textSize = 13.5f; if (fReg != null) mi.typeface = fReg; mi.setTextColor(text); mi.setHintTextColor(muted); mi.setBackground(round(card, 14, stroke)); mi.setPadding(dp(12), dp(10), dp(12), dp(10)); mc.addView(mi, LinearLayout.LayoutParams(-1, -2))
+        mc.addView(action("添加记忆", true) { val v = mi.text.toString().trim(); if (v.isNotEmpty()) { memories.add(v); saveMessages(); render() } else Toast.makeText(this, "请输入记忆内容", Toast.LENGTH_SHORT).show() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        memories.forEachIndexed { i, mem -> val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; val t = tv("• $mem", 13.5f, false); t.setPadding(dp(10), dp(10), dp(10), dp(10)); r.addView(t, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(pill("删除", false) { memories.removeAt(i); saveMessages(); render() }); r.background = round(card, 16, stroke); mc.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }) }
+        if (memories.isEmpty()) mc.addView(tv("暂无长期记忆", 13f, false, muted).apply { setPadding(0, dp(8), 0, 0) })
+        content.addView(mc, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+
         val ab = cardView(); ab.addView(tv("豆包电脑版 $VERSION · Android 原生版", 16f, true)); ab.addView(tv("澎湃 4 / ColorOS 17 / One UI 9.5 胶囊卡片风格 · 思源黑体随包内置。无 WebView、无系统电源动作。", 13f, false, muted).apply { setPadding(0, dp(6), 0, 0) }); content.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         content.addView(action("退出软件", false) { finishAffinity() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
@@ -143,7 +151,7 @@ class MainActivity : Activity() {
             val model = if (prompt.isNotEmpty()) { val p = getSharedPreferences(PREFS, MODE_PRIVATE); MODELS[modelIdx].second } else MODELS[modelIdx].second
             val u = URL("$base/chat/completions"); val conn = u.openConnection() as HttpURLConnection; conn.requestMethod = "POST"; conn.connectTimeout = 25000; conn.readTimeout = 60000; conn.doOutput = true
             conn.setRequestProperty("Content-Type", "application/json"); conn.setRequestProperty("Authorization", "Bearer $key")
-            val msgs = JSONArray(); messages.dropLast(1).takeLast(20).forEach { msgs.put(JSONObject().put("role", it.first).put("content", it.second)) }
+            val msgs = JSONArray(); if (memories.isNotEmpty()) msgs.put(JSONObject().put("role", "system").put("content", "【长期记忆】\n" + memories.joinToString("\n") { "- $it" })); messages.dropLast(1).takeLast(20).forEach { msgs.put(JSONObject().put("role", it.first).put("content", it.second)) }
             val body = JSONObject().put("model", model).put("messages", msgs).put("stream", false)
             conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode; val stream = if (code in 200..299) conn.inputStream else conn.errorStream

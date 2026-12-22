@@ -19,16 +19,18 @@ const MODELS: &[(&str, &str)] = &[
 #[derive(Serialize, Deserialize, Clone)]
 struct Msg { role: String, content: String }
 #[derive(Serialize, Deserialize)]
-struct Prefs { key: String, base: String, model: usize, dark: bool, messages: Vec<Msg> }
-impl Default for Prefs { fn default() -> Self { Self { key: String::new(), base: "https://ark.cn-beijing.volces.com/api/v3".into(), model: 0, dark: true, messages: vec![] } } }
+struct Prefs { key: String, base: String, model: usize, dark: bool, messages: Vec<Msg>, #[serde(default)] memories: Vec<String> }
+impl Default for Prefs { fn default() -> Self { Self { key: String::new(), base: "https://ark.cn-beijing.volces.com/api/v3".into(), model: 0, dark: true, messages: vec![], memories: vec![] } } }
 
 fn cfg_path() -> PathBuf { std::env::var("APPDATA").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from(".")).join("doubao-native").join("config.json") }
 fn load() -> Prefs { fs::read_to_string(cfg_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default() }
 fn save(p: &Prefs) { let path = cfg_path(); if let Some(d) = path.parent() { let _ = fs::create_dir_all(d); } let _ = fs::write(path, serde_json::to_string_pretty(p).unwrap_or_default()); }
 
-fn call_api(base: &str, key: &str, model: &str, history: &[Msg]) -> String {
+fn call_api(base: &str, key: &str, model: &str, history: &[Msg], memories: &[String]) -> String {
     let url = format!("{}/chat/completions", base.trim_end_matches('/'));
-    let msgs: Vec<serde_json::Value> = history.iter().take(history.len().saturating_sub(1)).rev().take(20).rev().map(|m| serde_json::json!({"role": m.role, "content": m.content})).collect();
+    let mut msgs: Vec<serde_json::Value> = Vec::new();
+    if !memories.is_empty() { msgs.push(serde_json::json!({"role": "system", "content": format!("【长期记忆】\n{}", memories.iter().map(|m| format!("- {}", m)).collect::<Vec<_>>().join("\n"))})); }
+    msgs.extend(history.iter().take(history.len().saturating_sub(1)).rev().take(20).rev().map(|m| serde_json::json!({"role": m.role, "content": m.content})));
     let body = serde_json::json!({"model": model, "messages": msgs, "stream": false});
     let agent = ureq::Agent::config_builder().timeout_global(Some(std::time::Duration::from_secs(75))).build().new_agent();
     match agent.post(&url).header("Content-Type", "application/json").header("Authorization", &format!("Bearer {}", key)).send_json(&body) {
@@ -38,7 +40,7 @@ fn call_api(base: &str, key: &str, model: &str, history: &[Msg]) -> String {
     }
 }
 
-struct App { p: Prefs, tab: usize, input: String, sending: bool, rx: Option<std::sync::mpsc::Receiver<String>>, status: String }
+struct App { p: Prefs, tab: usize, input: String, mem_input: String, sending: bool, rx: Option<std::sync::mpsc::Receiver<String>>, status: String }
 
 impl App {
     fn card(&self) -> Frame { Frame::none().fill(if self.p.dark { Color32::from_rgb(26,26,32) } else { Color32::WHITE }).rounding(Rounding::same(24.0)).stroke(Stroke::new(1.0, if self.p.dark { Color32::from_rgb(43,43,52) } else { Color32::from_rgb(229,229,236) })).inner_margin(Margin::same(16.0)) }
@@ -51,8 +53,8 @@ impl App {
         if self.p.key.trim().is_empty() { self.tab = 2; self.status = "请先在「设置」页填写 API Key".into(); return; }
         self.input.clear(); self.p.messages.push(Msg { role: "user".into(), content: prompt.clone() }); self.p.messages.push(Msg { role: "assistant".into(), content: "正在思考…".into() }); save(&self.p);
         let (tx, rx) = std::sync::mpsc::channel(); self.rx = Some(rx); self.sending = true; self.status.clear();
-        let (base, key, model, hist) = (self.p.base.clone(), self.p.key.clone(), MODELS[self.p.model.min(MODELS.len()-1)].1.to_string(), self.p.messages.clone());
-        std::thread::spawn(move || { let out = call_api(&base, &key, &model, &hist); let _ = tx.send(out); });
+        let (base, key, model, hist, mems) = (self.p.base.clone(), self.p.key.clone(), MODELS[self.p.model.min(MODELS.len()-1)].1.to_string(), self.p.messages.clone(), self.p.memories.clone());
+        std::thread::spawn(move || { let out = call_api(&base, &key, &model, &hist, &mems); let _ = tx.send(out); });
     }
     fn pump(&mut self) {
         if let Some(rx) = &self.rx { if let Ok(ans) = rx.try_recv() { if let Some(last) = self.p.messages.last_mut() { last.content = ans; } self.sending = false; self.rx = None; save(&self.p); } }
@@ -123,6 +125,23 @@ impl eframe::App for App {
                             ui.add_space(6.0); if ui.button("保存配置").clicked() { save(&self.p); self.status = "已保存到本机配置目录".into(); }
                         });
                         ui.add_space(10.0); self.card().show(ui, |ui| {
+                            ui.label(RichText::new("长期记忆（不限条数）").size(19.0).strong().color(self.text()));
+                            ui.label(RichText::new("跨会话保存在本机；每次对话自动注入全部记忆作为系统上下文。").size(12.5).color(self.muted()));
+                            ui.add_space(4.0); ui.horizontal(|ui| {
+                                ui.add(egui::TextEdit::singleline(&mut self.mem_input).hint_text("例如：我习惯用简洁的中文回答").desired_width(ui.available_width() - 74.0));
+                                if ui.button("添加").clicked() { let v = self.mem_input.trim().to_string(); if !v.is_empty() { self.p.memories.push(v); self.mem_input.clear(); save(&self.p); } }
+                            });
+                            if self.p.memories.is_empty() { ui.label(RichText::new("暂无长期记忆").size(12.5).color(self.muted())); }
+                            let mut del: Option<usize> = None;
+                            for (i, m) in self.p.memories.iter().enumerate() {
+                                ui.horizontal(|ui| {
+                                    ui.label(RichText::new(format!("• {}", m)).color(self.text()));
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if ui.button("删除").clicked() { del = Some(i); } });
+                                });
+                            }
+                            if let Some(i) = del { self.p.memories.remove(i); save(&self.p); }
+                        });
+                        ui.add_space(10.0); self.card().show(ui, |ui| {
                             ui.label(RichText::new(format!("豆包电脑版 {} · Windows 原生版", VERSION)).strong().color(self.text()));
                             ui.label(RichText::new("纯 Rust eframe/egui 原生界面，无 WebView；思源黑体内置。不包含关机、重启、睡眠、休眠或锁屏，仅可退出软件。").color(self.muted()));
                             ui.add_space(6.0); if ui.button("退出软件").clicked() { ctx.send_viewport_cmd(egui::ViewportCommand::Close); }
@@ -143,6 +162,6 @@ fn main() -> eframe::Result<()> {
         fonts.families.entry(egui::FontFamily::Proportional).or_default().insert(0, "source_han".into());
         fonts.families.entry(egui::FontFamily::Monospace).or_default().push("source_han".into());
         cc.egui_ctx.set_fonts(fonts);
-        Ok(Box::new(App { p: load(), tab: 0, input: String::new(), sending: false, rx: None, status: String::new() }))
+        Ok(Box::new(App { p: load(), tab: 0, input: String::new(), mem_input: String::new(), sending: false, rx: None, status: String::new() }))
     }))
 }

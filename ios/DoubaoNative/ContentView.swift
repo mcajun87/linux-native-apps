@@ -33,11 +33,14 @@ final class Store: ObservableObject {
     @AppStorage("base") var base = "https://ark.cn-beijing.volces.com/api/v3"
     @AppStorage("model") var model = 0
     @AppStorage("messages") var messagesRaw = "[]"
+    @AppStorage("memories") var memoriesRaw = "[]"
     @AppStorage("theme") var theme = "system"
     @Published var key = keychainGet()
     func saveKey(_ k: String) { key = k; keychainSet(k) }
     var messages: [Msg] { (try? JSONDecoder().decode([Msg].self, from: Data(messagesRaw.utf8))) ?? [] }
     func setMessages(_ m: [Msg]) { if let d = try? JSONEncoder().encode(m), let s = String(data: d, encoding: .utf8) { messagesRaw = s } }
+    var memories: [String] { (try? JSONDecoder().decode([String].self, from: Data(memoriesRaw.utf8))) ?? [] }
+    func setMemories(_ m: [String]) { if let d = try? JSONEncoder().encode(m), let s = String(data: d, encoding: .utf8) { memoriesRaw = s } }
 }
 
 extension Color {
@@ -64,6 +67,7 @@ struct ContentView: View {
     @State private var input = ""
     @State private var sending = false
     @State private var status = ""
+    @State private var memInput = ""
     @State private var keyDraft = ""
     @State private var baseDraft = ""
     private var dark: Bool { store.theme == "system" ? scheme == .dark : store.theme == "dark" }
@@ -160,6 +164,18 @@ struct ContentView: View {
             }
         }
         Card(dark: dark) {
+            Text("长期记忆（不限条数）").font(.custom("SourceHanSansCN-Bold", size: 18)).foregroundStyle(text)
+            Text("跨会话保存在本机；每次对话自动注入全部记忆作为系统上下文。").font(.custom("SourceHanSansCN-Regular", size: 12.5)).foregroundStyle(muted)
+            HStack(spacing: 8) {
+                TextField("例如：我习惯用简洁的中文回答", text: $memInput).font(.custom("SourceHanSansCN-Regular", size: 13.5)).padding(10).background(dark ? Color(hex: 0x22222A) : Color(hex: 0xF5F5F9)).clipShape(RoundedRectangle(cornerRadius: 14))
+                Button("添加") { let v = memInput.trimmingCharacters(in: .whitespacesAndNewlines); if !v.isEmpty { store.setMemories(store.memories + [v]); memInput = "" } }.font(.custom("SourceHanSansCN-Bold", size: 13.5)).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 11).background(accent).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            if store.memories.isEmpty { Text("暂无长期记忆").font(.custom("SourceHanSansCN-Regular", size: 13)).foregroundStyle(muted) }
+            ForEach(Array(store.memories.enumerated()), id: \.offset) { i, m in
+                HStack { Text("• " + m).font(.custom("SourceHanSansCN-Regular", size: 13.5)).foregroundStyle(text); Spacer(); Button("删除") { var a = store.memories; a.remove(at: i); store.setMemories(a) }.font(.custom("SourceHanSansCN-Bold", size: 12.5)).foregroundStyle(.red) }.padding(10).background(dark ? Color(hex: 0x22222A) : Color(hex: 0xF5F5F9)).clipShape(RoundedRectangle(cornerRadius: 14))
+            }
+        }
+        Card(dark: dark) {
             Text("外观").font(.custom("SourceHanSansCN-Bold", size: 18)).foregroundStyle(text)
             HStack(spacing: 6) {
                 ForEach([("light", "浅色"), ("dark", "深色"), ("system", "跟随系统")], id: \.0) { k, label in
@@ -182,7 +198,8 @@ struct ContentView: View {
         var list = store.messages
         list.append(Msg(role: "user", content: prompt)); list.append(Msg(role: "assistant", content: "正在思考…")); store.setMessages(list)
         let model = models[min(store.model, models.count - 1)].1
-        let msgs = list.dropLast().suffix(20).map { ["role": $0.role, "content": $0.content] }
+        var msgs = list.dropLast().suffix(20).map { ["role": $0.role, "content": $0.content] }
+        if !store.memories.isEmpty { msgs.insert(["role": "system", "content": "【长期记忆】\n" + store.memories.map { "- \($0)" }.joined(separator: "\n")], at: 0) }
         guard let url = URL(string: store.base.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/chat/completions") else { status = "API 地址无效"; sending = false; return }
         var req = URLRequest(url: url); req.httpMethod = "POST"; req.timeoutInterval = 75
         req.setValue("application/json", forHTTPHeaderField: "Content-Type"); req.setValue("Bearer \(store.key)", forHTTPHeaderField: "Authorization")
