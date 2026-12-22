@@ -1,6 +1,6 @@
 [package]
 name = "macang-desktop"
-version = "5.29.0"
+version = "5.30.0"
 edition = "2021"
 license = "MIT"
 description = "码仓 原生桌面版（Rust + egui，纯原生界面，不内嵌网页）"

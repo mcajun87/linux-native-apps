@@ -47,7 +47,12 @@ class Store(private val ctx: Context) {
             val arr = JSONArray(prefs.getString("accounts", "[]"))
             for (i in 0 until arr.length()) {
                 val o = arr.getJSONObject(i)
-                out.add(Account(o.optString("login"), o.optString("token"), o.optString("name")))
+                val login = if (o.isNull("login")) "" else o.optString("login")
+                val token = if (o.isNull("token")) "" else o.optString("token")
+                var name = if (o.isNull("name")) "" else o.optString("name")
+                // 兼容旧版本把 JSON null 误存成字符串 "null" 的账号
+                if (name == "null") name = ""
+                if (login.isNotBlank()) out.add(Account(login, token, name))
             }
         } catch (_: Exception) {}
         return out
@@ -61,7 +66,8 @@ class Store(private val ctx: Context) {
 
     fun saveAccount(login: String, token: String, name: String) {
         val list = accounts().filter { it.login != login }.toMutableList()
-        list.add(0, Account(login, token, name))
+        val fixedName = if (name == "null") "" else name
+        list.add(0, Account(login, token.trim(), fixedName))
         saveAccounts(list)
         currentLogin = login
     }

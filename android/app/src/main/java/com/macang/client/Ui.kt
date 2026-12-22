@@ -32,29 +32,43 @@ fun dynamicSeed(ctx: Context): Int? {
 }
 
 fun palette(dark: Boolean, dynamic: Int? = null): Palette {
+    // 澎湃 4 / ColorOS 17 / One UI 9.5 风格：低饱和底色、纯白/深灰分组卡片、柔和描边、紫色强调色
     if (dark) {
-        val bg = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.88f) } ?: 0xFF141218.toInt()
-        val card = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.82f) } ?: 0xFF1D1B20.toInt()
-        val acc = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.18f) } ?: 0xFF8A70D6.toInt()
+        val bg = dynamic?.let { mix(it, 0xFF0E0E12.toInt(), 0.93f) } ?: 0xFF0F0F13.toInt()
+        val card = dynamic?.let { mix(it, 0xFF141418.toInt(), 0.88f) } ?: 0xFF1A1A20.toInt()
+        val acc = dynamic?.let { mix(it, 0xFFFFFFFF.toInt(), 0.25f) } ?: 0xFFB39CFF.toInt()
         return Palette(
-            dark = true, bg = bg, sidebar = mix(bg, 0xFF000000.toInt(), 0.35f),
-            card = card, card2 = mix(card, 0xFFFFFFFF.toInt(), 0.08f),
-            border = mix(bg, 0xFFFFFFFF.toInt(), 0.20f), text = 0xFFE6E0E9.toInt(), text2 = 0xFFCAC4D0.toInt(), muted = 0xFFA8A2B0.toInt(),
-            accent = acc, accentSoft = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.62f) } ?: 0xFF4F378B.toInt(),
-            red = 0xFFFFB4AB.toInt(), green = 0xFF6DD58C.toInt(), warn = 0xFFFFD8A0.toInt(),
+            dark = true, bg = bg, sidebar = mix(bg, 0xFF000000.toInt(), 0.10f),
+            card = card, card2 = mix(card, 0xFFFFFFFF.toInt(), 0.07f),
+            border = mix(card, 0xFFFFFFFF.toInt(), 0.11f), text = 0xFFF2F0F7.toInt(), text2 = 0xFFC8C5D2.toInt(), muted = 0xFF9894A3.toInt(),
+            accent = acc, accentSoft = dynamic?.let { mix(it, 0xFF2A2340.toInt(), 0.30f) } ?: 0xFF342C55.toInt(),
+            red = 0xFFFF8A80.toInt(), green = 0xFF7DDC9A.toInt(), warn = 0xFFFFC46B.toInt(),
         )
     } else {
-        val bg = dynamic?.let { mix(it, 0xFFFFFFFF.toInt(), 0.94f) } ?: 0xFFFEF7FF.toInt()
+        val bg = dynamic?.let { mix(it, 0xFFF6F6FA.toInt(), 0.95f) } ?: 0xFFF5F5F9.toInt()
         val card = dynamic?.let { mix(it, 0xFFFFFFFF.toInt(), 0.985f) } ?: 0xFFFFFFFF.toInt()
-        val acc = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.28f) } ?: 0xFF6750A4.toInt()
+        val acc = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.34f) } ?: 0xFF6848D8.toInt()
         return Palette(
-            dark = false, bg = bg, sidebar = mix(bg, acc, 0.05f),
-            card = card, card2 = mix(bg, acc, 0.09f),
-            border = mix(bg, 0xFF000000.toInt(), 0.16f), text = 0xFF1D1B20.toInt(), text2 = 0xFF49454F.toInt(), muted = 0xFF625E6A.toInt(),
-            accent = acc, accentSoft = dynamic?.let { mix(it, 0xFFFFFFFF.toInt(), 0.78f) } ?: 0xFFEADDFF.toInt(),
-            red = 0xFFBA1A1A.toInt(), green = 0xFF146C2E.toInt(), warn = 0xFF7A5900.toInt(),
+            dark = false, bg = bg, sidebar = mix(bg, 0xFF000000.toInt(), 0.02f),
+            card = card, card2 = mix(bg, acc, 0.06f),
+            border = mix(bg, 0xFF1A1720.toInt(), 0.08f), text = 0xFF17161B.toInt(), text2 = 0xFF48464F.toInt(), muted = 0xFF7D7A88.toInt(),
+            accent = acc, accentSoft = dynamic?.let { mix(it, 0xFFFFFFFF.toInt(), 0.82f) } ?: 0xFFECE6FF.toInt(),
+            red = 0xFFD93025.toInt(), green = 0xFF1B873F.toInt(), warn = 0xFFB26A00.toInt(),
         )
     }
+}
+
+private fun buildFallbackFont(ctx: Context, asset: String, weight: Int, fallback: Typeface): Typeface {
+    if (Build.VERSION.SDK_INT < 29) return fallback
+    return try {
+        val cache = java.io.File(ctx.cacheDir, asset.replace('/', '_'))
+        if (!cache.exists() || cache.length() == 0L) {
+            ctx.assets.open(asset).use { inp -> cache.outputStream().use { out -> inp.copyTo(out) } }
+        }
+        val font = android.graphics.fonts.Font.Builder(cache).setWeight(weight).build()
+        val fam = android.graphics.fonts.FontFamily.Builder(font).build()
+        Typeface.CustomFallbackBuilder(fam).setSystemFallback("sans-serif").build()
+    } catch (_: Throwable) { fallback }
 }
 
 object AppFonts {
@@ -62,8 +76,11 @@ object AppFonts {
     private var bold: Typeface? = null
     fun init(ctx: Context) {
         if (regular != null) return
-        regular = try { Typeface.createFromAsset(ctx.assets, "fonts/SourceHanSansCN-Regular.otf") } catch (_: Throwable) { Typeface.DEFAULT }
-        bold = try { Typeface.createFromAsset(ctx.assets, "fonts/SourceHanSansCN-Bold.otf") } catch (_: Throwable) { Typeface.DEFAULT_BOLD }
+        val reg = try { Typeface.createFromAsset(ctx.assets, "fonts/SourceHanSansCN-Regular.otf") } catch (_: Throwable) { Typeface.DEFAULT }
+        val bld = try { Typeface.createFromAsset(ctx.assets, "fonts/SourceHanSansCN-Bold.otf") } catch (_: Throwable) { Typeface.DEFAULT_BOLD }
+        // 思源黑体负责中英文，emoji/符号回退到系统字体，避免商店描述里出现「☒」豆腐块
+        regular = buildFallbackFont(ctx, "fonts/SourceHanSansCN-Regular.otf", 400, reg)
+        bold = buildFallbackFont(ctx, "fonts/SourceHanSansCN-Bold.otf", 700, bld)
     }
     fun get(ctx: Context, isBold: Boolean): Typeface {
         init(ctx)
@@ -97,7 +114,7 @@ object Ui {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         t.setTextColor(color)
         t.typeface = AppFonts.get(ctx, bold)
-        t.setLineSpacing(0f, 1.12f)
+        t.setLineSpacing(0f, 1.18f)
         t.includeFontPadding = false
         return t
     }
@@ -119,7 +136,8 @@ object Ui {
         t.gravity = Gravity.CENTER
         t.includeFontPadding = false
         t.setPadding(ctx.dp(padH), ctx.dp(padV), ctx.dp(padH), ctx.dp(padV))
-        t.background = rounded(ctx, bg, radiusDp, border, 1f)
+        // 统一为 ColorOS/One UI 风格的胶囊/大圆角按钮
+        t.background = rounded(ctx, bg, radiusDp.coerceAtLeast(14f), border, 1f)
         t.isClickable = true
         t.isFocusable = true
         return t
@@ -127,8 +145,8 @@ object Ui {
 
     fun pill(ctx: Context, text: CharSequence, fg: Int, bg: Int, sizeSp: Float = 11.5f): TextView {
         val t = label(ctx, text, sizeSp, fg)
-        t.setPadding(ctx.dp(9), ctx.dp(3), ctx.dp(9), ctx.dp(4))
-        t.background = rounded(ctx, bg, 20f)
+        t.setPadding(ctx.dp(10), ctx.dp(4), ctx.dp(10), ctx.dp(5))
+        t.background = rounded(ctx, bg, 100f)
         return t
     }
 
@@ -146,8 +164,8 @@ object Ui {
         return l
     }
 
-    fun card(ctx: Context, pal: Palette, radiusDp: Float = 22f): LinearLayout {
-        val l = vbox(ctx, 14, 12)
+    fun card(ctx: Context, pal: Palette, radiusDp: Float = 26f): LinearLayout {
+        val l = vbox(ctx, 16, 14)
         l.background = rounded(ctx, pal.card, radiusDp, pal.border, 1f)
         l.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             bottomMargin = ctx.dp(10)

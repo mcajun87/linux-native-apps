@@ -1,19 +1,26 @@
 
+## v5.30.0 新增：Android 界面按澎湃 4 / ColorOS 17 / One UI 9.5 风格重做 + 删除与编辑补齐
+
+- Android 端重做视觉：低饱和浅灰底 + 纯白/深灰 24–26dp 大圆角分组卡片、柔和描边、紫色强调色/Tonal 胶囊筛选 chips、更简洁顶栏与胶囊底部导航；适配浅色/深色与 Android 12+ Material You 动态取色。
+- Android 端修复：我的页账号昵称显示 `null`（JSON null 被误存为字符串）；状态栏/导航栏图标与浅色主题对比度；搜索类型切换后不自动重查、重复 IME 监听；仓库详情标题过长挤压换行；商店/仓库描述中 emoji 显示为豆腐块（思源黑体 + 系统字体回退）；错误提示卡片圆角与间距。
+- Android 端新增操作：删除仓库、删除文件（生成提交）、编辑 Issue/PR 标题与正文、删除评论、删除 Gist，均带二次确认；仓库操作按钮适配窄屏等宽排列。
+- 版本：Android 5.30.0（versionCode 74），桌面端 5.30.0。
+
 ## v5.29.0 新增：GitHub 软件商店
 
 - 在码仓内新增「商店」Tab（桌面端顶栏/底栏、Android 底部五个 Tab），直接检索 GitHub 上可下载的开源软件，支持热门推荐、最近更新、安卓应用、Windows、Linux、iOS 分区和关键词搜索。
 - 软件详情展示仓库信息、Topics 与 Release 列表，自动识别 `.apk/.exe/.msi/.deb/.AppImage/.ipa/压缩包` 等附件并优先展示当前平台文件；点击附件直接下载到系统下载目录。
 - 桌面端修复 Release 附件点击无响应问题；Android 端使用系统 DownloadManager 下载。
-- 同时修复 5.29.0/5.28.1 安卓端 chips 重复挂载导致的登录后闪退，并通过全页面 Robolectric 回归。
+- 同时修复 5.28.0/5.28.1 安卓端 chips 重复挂载导致的登录后闪退，并通过全页面 Robolectric 回归。
 # 码仓 Macang · 三端原生版（Ubuntu / Windows / Android）
 
-对标上游 [A-9420/zh-github](https://github.com/A-9420/zh-github)（码仓，全中文 GitHub 客户端，本仓库原生版 **v5.29.0**）重新实现的**原生软件**：
+对标上游 [A-9420/zh-github](https://github.com/A-9420/zh-github)（码仓，全中文 GitHub 客户端，本仓库原生版 **v5.28.0**）重新实现的**原生软件**：
 
 | 平台 | 技术栈 | 产物 | 是否内嵌网页 |
 | --- | --- | --- | --- |
-| Ubuntu 22.04 / 24.04 x86_64 | Rust + egui/eframe（OpenGL 自绘） | `Macang_5.29.0_amd64.deb`、`Macang_5.29.0_x86_64.AppImage` | 否，纯原生 UI |
-| Windows 10/11 x64 | Rust + egui/eframe（OpenGL 自绘） | `Macang_5.29.0_windows_x64.zip`（内含 `Macang.exe`） | 否，纯原生 UI |
-| Android 16/17/18（minSdk 24，compile/targetSdk 36） | Kotlin + Android Framework 视图自绘 | `Macang_5.29.0_android.apk` | 否，无 WebView / 无 AndroidX / 无 Compose |
+| Ubuntu 22.04 / 24.04 x86_64 | Rust + egui/eframe（OpenGL 自绘） | `Macang_5.28.0_amd64.deb`、`Macang_5.28.0_x86_64.AppImage` | 否，纯原生 UI |
+| Windows 10/11 x64 | Rust + egui/eframe（OpenGL 自绘） | `Macang_5.28.0_windows_x64.zip`（内含 `Macang.exe`） | 否，纯原生 UI |
+| Android 16/17/18（minSdk 24，compile/targetSdk 36） | Kotlin + Android Framework 视图自绘 | `Macang_5.28.0_android.apk` | 否，无 WebView / 无 AndroidX / 无 Compose |
 
 > 三个端均是各自平台的原生软件，不是网页壳、不是 Electron/Tauri/WebView、不是 PWA，也没有在同一个软件里做"网页/原生 A/B 模式"。
 > 界面统一为「澎湃 4 骨架 + Material You 动态色 / Material You 3 + M3 Expressive」：大圆角卡片（22–24dp）、M3 紫韵基线色调（可切换青绿/晴蓝/琥珀）、药丸导航与按钮；桌面端与安卓端均随包分发开源**思源黑体 Source Han Sans CN**并实际应用；安卓 12+ 支持系统动态取色开关。
@@ -53,8 +60,7 @@
 - **文件**：查看（文本可选中复制、图片/二进制提示）、编辑并提交、浏览器打开。
 - **搜索**：仓库 / 用户 / 问题 / 代码；结果可点开仓库、用户主页、Issue/PR。
 - **通知 / Gist / 用户主页**：通知列表与全部已读；Gist 列表与内容查看、+ 新建私密 Gist；用户资料与公开仓库列表。
-- **商店**：GitHub 软件商店，热门推荐/最近更新/安卓 APK/Windows/Linux/iOS 分区与关键词搜索，软件详情展示 Release 附件并按当前平台优先排序下载。
-- **我的**：账号卡（切换/添加账号、退出登录）、外观（浅色/深色/跟随系统、Material You 动态取色 Android 12+）、接口与网络（API 地址、上传地址、超时）、存储（最近访问、清除）、退出软件、关于（v5.29.0，澎湃 4 骨架 + M3 Expressive，思源黑体）。
+- **我的**：账号卡（切换/添加账号、退出登录）、外观（浅色/深色/跟随系统、Material You 动态取色 Android 12+）、接口与网络（API 地址、上传地址、超时）、存储（最近访问、清除）、退出软件、关于（v5.28.0，澎湃 4 骨架 + M3 Expressive，思源黑体）。
 
 ### 登录方式
 
@@ -73,7 +79,7 @@
 > 说明：以下均为启动最终 release 二进制后逐页操作并用 `import` 抓取的真实窗口截图（1240×880），未做任何后期合成。
 > **安卓端未能实机截图**：本次构建环境为无 KVM 的云端 Linux（无 Android 模拟器镜像、无 adb 设备、无法安装 APK 到真机），因此只完成了离线编译、签名校验（`apksigner verify`）与 `aapt2 dump badging` 校验；安卓端界面按上表功能实现，截图需在真机/模拟器安装后补拍。
 
-### v5.29.0 重做后真实截图（澎湃 4 骨架 + M3 Expressive）
+### v5.28.0 重做后真实截图（澎湃 4 骨架 + M3 Expressive）
 
 | 浅色首页（药丸导航 + 大圆角） | 我的 / Material You 色调 |
 | --- | --- |
@@ -83,7 +89,7 @@
 | --- | --- |
 | ![v5.28 退出软件](docs/screenshots/20_v528_me_exit.png) | ![v5.28 深色](docs/screenshots/21_v528_home_dark.png) |
 
-### 功能页面截图（v5.27.0 基线，功能逻辑未变；外观已在 v5.29.0 升级）
+### 功能页面截图（v5.27.0 基线，功能逻辑未变；外观已在 v5.28.0 升级）
 
 | 未登录首页 | 登录弹窗（令牌） |
 | --- | --- |
@@ -128,14 +134,14 @@
 ### Ubuntu 22.04 / 24.04（.deb 或 AppImage）
 
 ```bash
-sudo apt install ./Macang_5.29.0_amd64.deb
-# 或直接：sudo dpkg -i Macang_5.29.0_amd64.deb && sudo apt -f install
+sudo apt install ./Macang_5.28.0_amd64.deb
+# 或直接：sudo dpkg -i Macang_5.28.0_amd64.deb && sudo apt -f install
 macang-desktop          # 命令行启动
 # 或在应用菜单里搜索「码仓」
 
 # AppImage（免安装）
-chmod +x Macang_5.29.0_x86_64.AppImage
-./Macang_5.29.0_x86_64.AppImage
+chmod +x Macang_5.28.0_x86_64.AppImage
+./Macang_5.28.0_x86_64.AppImage
 ```
 
 - 依赖：`libc6 (>= 2.34) libgcc-s1 libssl3 libgl1 libegl1 libx11-6 libxcursor1 libxrandr2 libxi6 libxkbcommon0 libxkbcommon-x11-0 libglib2.0-0 xdg-utils`
@@ -144,7 +150,7 @@ chmod +x Macang_5.29.0_x86_64.AppImage
 
 ### Windows 10/11 x64（zip）
 
-1. 解压 `Macang_5.29.0_windows_x64.zip` 到任意目录（例如 `D:\Linux系统软件\码仓\`）；
+1. 解压 `Macang_5.28.0_windows_x64.zip` 到任意目录（例如 `D:\Linux系统软件\码仓\`）；
 2. 双击 `Macang.exe` 运行（便携版，单文件，无需安装）；
 3. 配置文件保存在 `%APPDATA%\macang-native\store.json`。
 
@@ -153,10 +159,10 @@ chmod +x Macang_5.29.0_x86_64.AppImage
 ### Android 7.0+（APK）
 
 ```bash
-adb install -r Macang_5.29.0_android.apk
+adb install -r Macang_5.28.0_android.apk
 ```
 
-- 包名 `com.macang.client`，versionCode `71`，versionName `5.29.0`，minSdk 24 / compileSdk 36 / targetSdk 36（覆盖 Android 16/17/18），使用 `android/keystore/macang.jks` 签名；APK 内随包打包 `assets/fonts/SourceHanSansCN-{Regular,Bold}.otf` 并实际用于全部文本控件。
+- 包名 `com.macang.client`，versionCode `71`，versionName `5.28.0`，minSdk 24 / compileSdk 36 / targetSdk 36（覆盖 Android 16/17/18），使用 `android/keystore/macang.jks` 签名；APK 内随包打包 `assets/fonts/SourceHanSansCN-{Regular,Bold}.otf` 并实际用于全部文本控件。
 - 只申请 `INTERNET` 与 `ACCESS_NETWORK_STATE` 权限；不包含 WebView、AndroidX、Compose、任何第三方 SDK。
 
 ---
@@ -175,9 +181,9 @@ cargo build --release
 
 ```bash
 ./build_deb.sh
-# 输出 dist/Macang_5.29.0_amd64.deb
+# 输出 dist/Macang_5.28.0_amd64.deb
 ./build_appimage.sh
-# 输出 dist/Macang_5.29.0_x86_64.AppImage
+# 输出 dist/Macang_5.28.0_x86_64.AppImage
 ```
 
 Windows 版在 `windows-latest` 上执行：
@@ -187,7 +193,7 @@ cargo build --release
 # 产物 target\release\macang-desktop.exe，重命名为 Macang.exe 后打包为 zip
 ```
 
-工作流文件：`.github/workflows/windows.yml`（push 分支/tag 或手动 `workflow_dispatch` 触发，上传 artifact `Macang_5.29.0_windows_x64`）。
+工作流文件：`.github/workflows/windows.yml`（push 分支/tag 或手动 `workflow_dispatch` 触发，上传 artifact `Macang_5.28.0_windows_x64`）。
 
 ### 安卓版
 
@@ -204,7 +210,7 @@ cd android
 
 ```
 macang-work/
-├── Cargo.toml / Cargo.lock          # 桌面版 Rust 工程（crate: macang-desktop 5.29.0）
+├── Cargo.toml / Cargo.lock          # 桌面版 Rust 工程（crate: macang-desktop 5.28.0）
 ├── src/
 │   ├── main.rs                      # 窗口入口（1240×880，app_id macang-desktop，图标 assets/icon.png）
 │   ├── theme.rs                     # 码仓色板（浅/深）、思源黑体 + DejaVuSans 后备字体、egui 视觉样式

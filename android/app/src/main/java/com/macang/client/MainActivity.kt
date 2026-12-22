@@ -56,8 +56,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         store = Store(this)
         pal = palette(store.isDark(), if (store.dynamicColor) dynamicSeed(this) else null)
-        window.statusBarColor = pal.bg
-        window.navigationBarColor = pal.sidebar
+        applySystemBars()
         val rootLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(pal.bg)
@@ -66,7 +65,7 @@ class MainActivity : Activity() {
         topbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(10))
+            setPadding(dp(16), dp(12), dp(16), dp(8))
             setBackgroundColor(pal.bg)
         }
         content = FrameLayout(this)
@@ -75,8 +74,9 @@ class MainActivity : Activity() {
         bottomnav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(10), dp(6), dp(10), dp(8))
-            setBackgroundColor(pal.bg)
+            setPadding(dp(12), dp(8), dp(12), dp(10))
+            setBackgroundColor(pal.sidebar)
+            elevation = dp(8).toFloat()
         }
         rootLayout.addView(bottomnav, LinearLayout.LayoutParams(-1, -2))
         setContentView(rootLayout)
@@ -109,11 +109,21 @@ class MainActivity : Activity() {
 
     fun refreshAll() { Api.clearCache(); render(); toast("已刷新") }
 
+    fun applySystemBars() {
+        window.statusBarColor = pal.bg
+        window.navigationBarColor = pal.sidebar
+        var flags = window.decorView.systemUiVisibility
+        flags = if (!pal.dark) flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            flags = if (!pal.dark) flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+        }
+        window.decorView.systemUiVisibility = flags
+    }
+
     fun render() {
         gen++
         pal = palette(store.isDark(), if (store.dynamicColor) dynamicSeed(this) else null)
-        window.statusBarColor = pal.bg
-        window.navigationBarColor = pal.sidebar
+        applySystemBars()
         buildTopbar()
         buildBottomnav()
         content.removeAllViews()
@@ -150,7 +160,10 @@ class MainActivity : Activity() {
         topbar.removeAllViews()
         topbar.setBackgroundColor(pal.bg)
         if (stack.size > 1) {
-            val back = IconView(this, "back", pal.text, 24f)
+            val back = IconView(this, "back", pal.text, 22f)
+            back.background = Ui.rounded(this, pal.card, 18f, pal.border, 1f)
+            back.setPadding(dp(7), dp(7), dp(7), dp(7))
+            back.layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
             back.setOnClickListener { pop() }
             topbar.addView(back)
             topbar.addView(Ui.hspace(this, 10))
@@ -162,28 +175,29 @@ class MainActivity : Activity() {
             typeface = AppFonts.get(this@MainActivity, true)
             gravity = Gravity.CENTER
             includeFontPadding = false
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(pal.accent, pal.accentSoft)).apply { cornerRadius = dp(14).toFloat() }
-            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+            background = Ui.rounded(this@MainActivity, pal.accent, 12f)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
         }
         topbar.addView(logo)
         topbar.addView(Ui.hspace(this, 8))
-        val title = Ui.label(this, screenTitle(), 18f, pal.text, true)
+        val title = Ui.label(this, screenTitle(), 20f, pal.text, true)
         title.maxLines = 1
         title.ellipsize = android.text.TextUtils.TruncateAt.END
         title.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         topbar.addView(title)
-        val search = IconView(this, "search", pal.text, 23f)
-        search.setOnClickListener { if (stack.last() !is Scr.Search) push(Scr.Search) }
-        topbar.addView(search)
-        topbar.addView(Ui.hspace(this, 12))
-        val theme = Ui.button(this, if (store.isDark()) "浅色" else "深色", 12f, pal.text, pal.card2, 16f, 12, 7, false, pal.border)
+        if (stack.last() !is Scr.Search) {
+            val search = IconView(this, "search", pal.text, 23f)
+            search.setOnClickListener { push(Scr.Search) }
+            topbar.addView(search)
+            topbar.addView(Ui.hspace(this, 12))
+        }
+        val theme = Ui.button(this, if (store.isDark()) "浅色" else "深色", 12f, pal.text, pal.card, 18f, 13, 7, false, pal.border)
         theme.setOnClickListener { toggleTheme() }
         topbar.addView(theme)
         topbar.addView(Ui.hspace(this, 8))
-        val plus = IconView(this, "plus", Color.WHITE, 22f)
-        val pbg = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(14).toFloat(); setColor(pal.accent) }
-        plus.background = pbg
-        plus.layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+        val plus = IconView(this, "plus", Color.WHITE, 20f)
+        plus.background = Ui.rounded(this, pal.accent, 18f)
+        plus.layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
         plus.setPadding(dp(5), dp(5), dp(5), dp(5))
         plus.setOnClickListener { showCreateDialog() }
         topbar.addView(plus)
@@ -196,18 +210,19 @@ class MainActivity : Activity() {
         bottomnav.visibility = if (show) View.VISIBLE else View.GONE
         if (!show) return
         val cur = (s as Scr.Root).tab
-        bottomnav.setBackgroundColor(pal.bg)
+        bottomnav.setBackgroundColor(pal.sidebar)
         for (i in TABS.indices) {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(6), dp(5), dp(6), dp(5))
+                setPadding(dp(6), dp(6), dp(6), dp(6))
                 isClickable = true
-                background = if (i == cur) Ui.rounded(this@MainActivity, pal.accentSoft, 20f) else null
+                background = if (i == cur) Ui.rounded(this@MainActivity, pal.accentSoft, 18f) else null
             }
-            val ic = IconView(this, TAB_ICONS[i], if (i == cur) pal.accent else pal.text2, 22f)
+            val ic = IconView(this, TAB_ICONS[i], if (i == cur) pal.accent else pal.muted, 22f)
             item.addView(ic)
-            val tv = Ui.label(this, TABS[i], 11.5f, if (i == cur) pal.accent else pal.text2, i == cur)
+            item.addView(Ui.spacer(this@MainActivity, 2))
+            val tv = Ui.label(this, TABS[i], 11f, if (i == cur) pal.accent else pal.muted, i == cur)
             tv.gravity = Gravity.CENTER
             item.addView(tv)
             item.setOnClickListener { if (cur != i) openRoot(i) }
@@ -227,15 +242,16 @@ class MainActivity : Activity() {
     }
 
     fun loadingView(text: String = "正在加载…"): View {
-        val v = Ui.vbox(this, 20, 24)
+        val v = Ui.vbox(this, 20, 28)
+        v.gravity = Gravity.CENTER_HORIZONTAL
         val tv = Ui.label(this, "◌  $text", 13.5f, pal.fgMuted(), false)
         v.addView(tv)
         return v
     }
 
     fun errorView(msg: String, retry: () -> Unit): View {
-        val v = Ui.vbox(this, 14, 14)
-        v.background = Ui.rounded(this, 0xFFFFEBE9.toInt().let { if (pal.dark) 0xFF2D1214.toInt() else it }, 12f, pal.red, 1f)
+        val v = Ui.vbox(this, 16, 14)
+        v.background = Ui.rounded(this, 0xFFFFEBE9.toInt().let { if (pal.dark) 0xFF2D1214.toInt() else it }, 22f, pal.red, 1f)
         v.addView(Ui.label(this, msg, 13.5f, pal.red, false))
         v.addView(Ui.spacer(this, 8))
         val b = Ui.button(this, "重试", 12.5f, pal.red, pal.card, 8f, 12, 6, true, pal.red)
@@ -257,7 +273,7 @@ class MainActivity : Activity() {
         val sc = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(pal.bg) }
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(6), dp(14), dp(28))
+            setPadding(dp(16), dp(8), dp(16), dp(32))
         }
         wrap.addView(child, LinearLayout.LayoutParams(-1, -2))
         sc.addView(wrap)
@@ -313,7 +329,8 @@ class MainActivity : Activity() {
                     var login = ""; var name = ""; var err: String? = null
                     try {
                         val o = JSONObject(Net.request(store.apiBase + "/user", "GET", mapOf("Accept" to "application/vnd.github+json", "Authorization" to "token $tok")))
-                        login = o.optString("login"); name = o.optString("name")
+                        login = if (o.isNull("login")) "" else o.optString("login")
+                        name = if (o.isNull("name")) "" else o.optString("name")
                         if (login.isBlank()) err = "令牌无效：未返回用户信息"
                     } catch (e: Net.HttpError) {
                         err = if (e.code == 401) "令牌无效或已过期（401）" else "验证失败（HTTP ${e.code}）"
@@ -347,7 +364,7 @@ class MainActivity : Activity() {
             }
         }.create()
         dlg.show()
-        dlg.window?.setBackgroundDrawable(Ui.rounded(this, pal.card, 14f))
+        dlg.window?.setBackgroundDrawable(Ui.rounded(this, pal.card, 28f))
     }
 
     fun field(hint: String, multi: Boolean = false, password: Boolean = false): EditText = EditText(this).apply {

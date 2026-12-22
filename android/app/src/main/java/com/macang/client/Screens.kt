@@ -51,20 +51,20 @@ fun MainActivity.avatarView(seed: String, letter: String? = null, sizeDp: Int = 
     }
 }
 
-fun MainActivity.card(padH: Int = 12, padV: Int = 10): LinearLayout {
+fun MainActivity.card(padH: Int = 16, padV: Int = 14): LinearLayout {
     val l = Ui.vbox(this, padH, padV)
-    l.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
-    l.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+    l.background = Ui.rounded(this, pal.card, 24f, pal.border, 1f)
+    l.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
     return l
 }
 
 fun MainActivity.chip(text: String, active: Boolean, onClick: () -> Unit): TextView {
-    val t = Ui.label(this, text, 12.5f, if (active) Color.WHITE else pal.text, active)
-    t.setPadding(dp(12), dp(6), dp(12), dp(7))
-    t.background = Ui.rounded(this, if (active) pal.accent else pal.card, 18f, if (active) 0 else pal.border, 1f)
+    val t = Ui.label(this, text, 12.5f, if (active) pal.accent else pal.text2, active)
+    t.setPadding(dp(14), dp(7), dp(14), dp(8))
+    t.background = Ui.rounded(this, if (active) pal.accentSoft else pal.card, 100f, if (active) 0 else pal.border, 1f)
     t.isClickable = true
     t.setOnClickListener { onClick() }
-    t.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) }
+    t.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) }
     return t
 }
 
@@ -200,10 +200,10 @@ fun MainActivity.repoRow(r: JSONObject, onClick: () -> Unit): View {
     val full = r.s("full_name")
     val owner = r.ob("owner")?.s("avatar_url").orEmpty()
     val v = Ui.hbox(this)
-    v.setPadding(dp(12), dp(10), dp(12), dp(10))
-    v.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
-    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
-    v.addView(avatarView(full, r.s("name").take(1), 34))
+    v.setPadding(dp(14), dp(13), dp(14), dp(13))
+    v.background = Ui.rounded(this, pal.card, 22f, pal.border, 1f)
+    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+    v.addView(avatarView(full, r.s("name").take(1), 38, true))
     v.addView(Ui.hspace(this, 10))
     val c = Ui.vbox(this)
     c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
@@ -365,19 +365,22 @@ fun MainActivity.buildCloudTab(col: LinearLayout, g: Int) {
 }
 
 fun MainActivity.sectionTitle(t: String): View {
-    val tv = Ui.label(this, t, 12.5f, pal.fgMuted(), true)
-    tv.setPadding(0, dp(6), 0, dp(6))
+    val tv = Ui.label(this, t, 13.5f, pal.text, true)
+    tv.setPadding(dp(2), dp(10), 0, dp(8))
     return tv
 }
 
 fun MainActivity.groupRow(icon: String, title: String, sub: String, onClick: () -> Unit): View {
     val v = Ui.hbox(this)
-    v.setPadding(dp(12), dp(10), dp(12), dp(10))
-    v.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
-    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
-    val ic = IconView(this, icon, pal.accent, 22f)
+    v.setPadding(dp(14), dp(14), dp(14), dp(14))
+    v.background = Ui.rounded(this, pal.card, 22f, pal.border, 1f)
+    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+    val ic = IconView(this, icon, pal.accent, 21f)
+    ic.background = Ui.rounded(this, pal.accentSoft, 12f)
+    ic.setPadding(dp(9), dp(9), dp(9), dp(9))
+    ic.layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
     v.addView(ic)
-    v.addView(Ui.hspace(this, 10))
+    v.addView(Ui.hspace(this, 12))
     val c = Ui.vbox(this)
     c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
     c.addView(Ui.label(this, title, 14f, pal.text, true))
@@ -599,9 +602,9 @@ fun MainActivity.buildStoreTab(col: LinearLayout, g: Int) {
 
 fun MainActivity.storeRow(r: JSONObject, onClick: () -> Unit): View {
     val full = r.s("full_name")
-    val v = Ui.vbox(this, 12, 10)
-    v.background = Ui.rounded(this, pal.card, 16f, pal.border, 1f)
-    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
+    val v = Ui.vbox(this, 14, 13)
+    v.background = Ui.rounded(this, pal.card, 22f, pal.border, 1f)
+    v.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
     val top = Ui.hbox(this)
     top.addView(avatarView(full, r.s("name").take(1), 34, true))
     top.addView(Ui.hspace(this, 10))
@@ -760,7 +763,8 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
         row.addView(Ui.hspace(this, 12))
         val c = Ui.vbox(this)
         c.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-        c.addView(Ui.label(this, if (acc.name.isNotBlank()) acc.name else acc.login, 16f, pal.text, true))
+        val displayName = if (acc.name.isNotBlank() && acc.name != "null") acc.name else acc.login
+        c.addView(Ui.label(this, displayName, 16f, pal.text, true))
         c.addView(Ui.label(this, "@${acc.login} · 已登录", 12.5f, pal.fgMuted(), false))
         row.addView(c)
         row.addView(pillText("已登录", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()))
@@ -843,7 +847,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     // 关于
     col.addView(sectionTitle("关于"))
     val about = card(14, 12)
-    about.addView(Ui.label(this, "码仓 v5.29.0 · 原生安卓版", 14f, pal.text, true))
+    about.addView(Ui.label(this, "码仓 v5.30.0 · 原生安卓版", 14f, pal.text, true))
     about.addView(Ui.spacer(this, 3))
     about.addView(Ui.label(this, "Kotlin + Android Framework 视图自绘，不内嵌 WebView / 不使用 AndroidX / Compose。数据来自 GitHub REST API。界面与功能对标上游码仓（A-9420/zh-github，MIT 许可）；采用澎湃 4 骨架 + Material You 3 / M3 Expressive 圆角与色调，随包分发开源思源黑体 CN，并支持 Android 12+ 动态取色，并内置 GitHub 软件商店。", 12.3f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f); Ui.fills(it) })
     about.addView(Ui.spacer(this, 8))
@@ -857,7 +861,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     about.addView(brow)
     col.addView(about)
     col.addView(Ui.spacer(this, 8))
-    val foot = Ui.label(this, "码仓 v5.29.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
+    val foot = Ui.label(this, "码仓 v5.30.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
     foot.gravity = Gravity.CENTER_HORIZONTAL
     col.addView(foot)
 }
@@ -907,14 +911,16 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
         val name = repo.s("name")
         // 标题行
         val row = Ui.hbox(this)
-        row.addView(Ui.label(this, name, 20f, pal.text, true).also { it.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(8) } })
-        if (repo.optBoolean("private", false)) row.addView(pillText("私有仓库", pal.fgMuted(), if (pal.dark) 0xFF21262D.toInt() else 0xFFEFF1F3.toInt()))
+        val nameTv = Ui.label(this, name, 21f, pal.text, true)
+        nameTv.maxLines = 1; nameTv.ellipsize = TextUtils.TruncateAt.END
+        row.addView(nameTv, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        if (repo.optBoolean("private", false)) row.addView(pillText("私有仓库", pal.fgMuted(), pal.card2))
         else row.addView(pillText("公开仓库", pal.green, if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()))
-        if (repo.optBoolean("archived", false)) row.addView(Ui.hspace(this, 6))
-        if (repo.optBoolean("archived", false)) row.addView(pillText("已归档", pal.warn, if (pal.dark) 0xFF221D05.toInt() else 0xFFFFF8C5.toInt()))
-        row.addView(Ui.hspace(this, 8))
-        row.addView(Ui.label(this, s.full, 12.5f, pal.fgMuted(), false))
+        if (repo.optBoolean("archived", false)) { row.addView(Ui.hspace(this, 6)); row.addView(pillText("已归档", pal.warn, if (pal.dark) 0xFF221D05.toInt() else 0xFFFFF8C5.toInt())) }
         col.addView(row)
+        val ownerTv = Ui.label(this, s.full, 12.5f, pal.fgMuted(), false)
+        ownerTv.maxLines = 1; ownerTv.ellipsize = TextUtils.TruncateAt.END
+        col.addView(ownerTv)
         col.addView(Ui.spacer(this, 6))
         val desc = repo.s("description")
         if (desc.isNotBlank()) {
@@ -942,19 +948,19 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
                 }
             }
         }
-        brow.addView(starBtn); brow.addView(Ui.hspace(this, 6))
-        val forkBtn = Ui.button(this, "复刻", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+        brow.addView(starBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        val forkBtn = Ui.button(this, "复刻", 12.5f, pal.text, pal.card, 12f, 8, 7, true, pal.border)
         forkBtn.setOnClickListener {
             if (store.token().isBlank()) { showLoginDialog { render() }; return@setOnClickListener }
             bg({ Api.send(this, "POST", "/repos/${s.full}/forks"); true }) { _, e -> toast(e ?: "已发起复刻，稍后可在你的仓库中看到") }
         }
-        brow.addView(forkBtn); brow.addView(Ui.hspace(this, 6))
-        val shareBtn = Ui.button(this, "分享", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+        brow.addView(forkBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        val shareBtn = Ui.button(this, "分享", 12.5f, pal.text, pal.card, 12f, 8, 7, true, pal.border)
         shareBtn.setOnClickListener { shareDialog(s.full, repo.s("html_url", "https://github.com/${s.full}")) }
-        brow.addView(shareBtn); brow.addView(Ui.hspace(this, 6))
-        val refBtn = Ui.button(this, "刷新", 12.5f, pal.text, pal.card, 9f, 11, 7, true, pal.border)
+        brow.addView(shareBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+        val refBtn = Ui.button(this, "刷新", 12.5f, pal.text, pal.card, 12f, 8, 7, true, pal.border)
         refBtn.setOnClickListener { refreshAll() }
-        brow.addView(refBtn)
+        brow.addView(refBtn, LinearLayout.LayoutParams(0, -2, 1f))
         col.addView(brow)
         col.addView(Ui.spacer(this, 10))
         // tabs
@@ -987,6 +993,27 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
             "releases" -> releasesTab(body, s)
             "actions" -> actionsTab(body, s)
         }
+        // 危险操作：删除仓库（服务端校验管理员权限，需要 delete_repo 权限）
+        col.addView(Ui.spacer(this, 16))
+        val danger = Ui.button(this, "删除此仓库", 12.5f, pal.red, pal.card, 16f, 14, 9, true, pal.border)
+        danger.setOnClickListener {
+            if (store.token().isBlank()) { showLoginDialog { render() }; return@setOnClickListener }
+            android.app.AlertDialog.Builder(this).setTitle("删除仓库？")
+                .setMessage("将永久删除 ${s.full} 及其全部代码、Issue、Release，操作不可恢复。\n\n需要令牌具备 delete_repo 权限。")
+                .setNegativeButton("取消", null)
+                .setPositiveButton("永久删除") { _, _ ->
+                    val pd = android.app.ProgressDialog.show(this, "", "正在删除 ${s.full}…", true, false)
+                    bg({ Api.call(this, "DELETE", "/repos/${s.full}"); true }) { _, e ->
+                        try { pd.dismiss() } catch (_: Exception) {}
+                        if (e != null) toast(e) else {
+                            Api.clearCache(); toast("已删除 ${s.full}")
+                            stack.clear(); stack.add(Scr.Root(0)); render()
+                        }
+                    }
+                }.show()
+        }
+        col.addView(danger)
+        col.addView(Ui.label(this, "仅仓库管理员可删除；删除前请确认已备份。", 11.5f, pal.fgMuted(), false).also { it.setPadding(dp(2), dp(6), 0, 0) })
     }
     return page
 }
@@ -1412,11 +1439,16 @@ fun MainActivity.blobView(s: Scr.Blob, g: Int): View {
         val open = Ui.button(this, "在浏览器打开", 12.5f, pal.accent, pal.accentSoft, 9f, 11, 7, true)
         open.setOnClickListener { openBrowser(this, htmlUrl.ifBlank { o.s("download_url") }) }
         brow.addView(open); brow.addView(Ui.hspace(this, 8))
-        val edit = Ui.button(this, "编辑并提交", 12.5f, Color.WHITE, pal.accent, 9f, 11, 7, true)
+        val edit = Ui.button(this, "编辑并提交", 12.5f, Color.WHITE, pal.accent, 12f, 10, 7, true)
         edit.setOnClickListener {
             if (store.token().isBlank()) showLoginDialog { render() } else editFileDialog(s, o)
         }
-        if (!U.isImage(s.path)) brow.addView(edit)
+        if (!U.isImage(s.path)) brow.addView(edit, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+        val del = Ui.button(this, "删除文件", 12.5f, pal.red, pal.card, 12f, 10, 7, true, pal.border)
+        del.setOnClickListener {
+            if (store.token().isBlank()) showLoginDialog { render() } else deleteFileDialog(s, o)
+        }
+        brow.addView(del, LinearLayout.LayoutParams(0, -2, 1f))
         col.addView(brow)
         col.addView(Ui.spacer(this, 10))
         val content = o.s("content")
@@ -1466,6 +1498,36 @@ fun MainActivity.editFileDialog(s: Scr.Blob, file: JSONObject) {
             }) { _, e ->
                 try { pd.dismiss() } catch (_: Exception) {}
                 if (e != null) toast(e) else { toast("已提交修改"); Api.clearCache(); render() }
+            }
+        }
+    }
+    dlg.show()
+}
+
+fun MainActivity.deleteFileDialog(s: Scr.Blob, file: JSONObject) {
+    val sha = file.s("sha")
+    val box = Ui.vbox(this, 20, 10)
+    box.addView(Ui.label(this, "删除 ${s.path}？", 15.5f, pal.text, true)); box.addView(Ui.spacer(this, 6))
+    box.addView(Ui.label(this, "将从分支 ${s.ref} 删除该文件并生成一次提交，历史记录仍保留。", 12.5f, pal.fgMuted(), false)); box.addView(Ui.spacer(this, 10))
+    val msg = field("提交说明（可选）"); box.addView(msg)
+    val dlg = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("取消", null).setPositiveButton("删除", null).create()
+    dlg.setOnShowListener {
+        val btn = dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+        btn.setTextColor(pal.red)
+        btn.setOnClickListener {
+            dlg.dismiss()
+            val pd = android.app.ProgressDialog.show(this, "", "正在删除 ${s.path}…", true, false)
+            bg({
+                val b = JSONObject().put("message", msg.text.toString().ifBlank { "delete ${s.path} via Macang" })
+                    .put("sha", sha).put("branch", s.ref)
+                Api.call(this, "DELETE", "/repos/${s.full}/contents/${encPath(s.path)}", b.toString())
+                true
+            }) { _, e ->
+                try { pd.dismiss() } catch (_: Exception) {}
+                if (e != null) toast(e) else {
+                    toast("已删除 ${s.path}"); Api.clearCache()
+                    pop()
+                }
             }
         }
     }
@@ -1635,9 +1697,12 @@ fun MainActivity.issueView(s: Scr.Issue, g: Int): View {
         // 操作
         if (store.token().isNotBlank()) {
             val arow = Ui.hbox(this)
-            val commentBtn = Ui.button(this, "发表评论", 12.5f, pal.accent, pal.accentSoft, 9f, 11, 7, true)
+            val commentBtn = Ui.button(this, "发表评论", 12.5f, pal.accent, pal.accentSoft, 12f, 10, 7, true)
             commentBtn.setOnClickListener { commentDialog(s) }
-            arow.addView(commentBtn); arow.addView(Ui.hspace(this, 8))
+            arow.addView(commentBtn, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+            val editIssue = Ui.button(this, "编辑", 12.5f, pal.text, pal.card, 12f, 10, 7, true, pal.border)
+            editIssue.setOnClickListener { editIssueDialog(s, title, issue.s("body")) }
+            arow.addView(editIssue, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
             if (!merged) {
                 val toggle = Ui.button(this, if (state == "open") "关闭" else "重新开启", 12.5f, if (state == "open") pal.red else pal.green, pal.card, 9f, 11, 7, true, pal.border)
                 toggle.setOnClickListener {
@@ -1647,16 +1712,15 @@ fun MainActivity.issueView(s: Scr.Issue, g: Int): View {
                         if (e != null) toast(e) else { toast(if (ns == "closed") "已关闭" else "已重新开启"); Api.clearCache(); render() }
                     }
                 }
-                arow.addView(toggle)
+                arow.addView(toggle, LinearLayout.LayoutParams(0, -2, 1f).apply { if (s.isPull && state == "open") marginEnd = dp(8) })
                 if (s.isPull && state == "open") {
-                    arow.addView(Ui.hspace(this, 8))
-                    val merge = Ui.button(this, "合并", 12.5f, Color.WHITE, 0xFF8250DF.toInt(), 9f, 11, 7, true)
+                    val merge = Ui.button(this, "合并", 12.5f, Color.WHITE, 0xFF8250DF.toInt(), 12f, 10, 7, true)
                     merge.setOnClickListener {
                         bg({ Api.send(this, "PUT", "/repos/${s.full}/pulls/${s.num}/merge", JSONObject().put("merge_method", "merge")); true }) { _, e ->
                             if (e != null) toast(e) else { toast("已合并 #${s.num}"); Api.clearCache(); render() }
                         }
                     }
-                    arow.addView(merge)
+                    arow.addView(merge, LinearLayout.LayoutParams(0, -2, 1f))
                 }
             }
             col.addView(arow)
@@ -1678,6 +1742,22 @@ fun MainActivity.issueView(s: Scr.Issue, g: Int): View {
             val ct = Ui.label(this, U.mdToPlain(c.s("body")).take(6000), 13.3f, pal.text, false)
             ct.setLineSpacing(dp(2).toFloat(), 1.15f); ct.setTextIsSelectable(true); Ui.fills(ct)
             cc.addView(ct)
+            if (store.token().isNotBlank()) {
+                val cid = c.s("id")
+                val delRow = Ui.hbox(this); delRow.gravity = Gravity.END
+                val delBtn = Ui.label(this, "删除评论", 11.8f, pal.red, true)
+                delBtn.setPadding(dp(8), dp(6), dp(2), dp(2))
+                delBtn.setOnClickListener {
+                    android.app.AlertDialog.Builder(this).setTitle("删除这条评论？")
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("删除") { _, _ ->
+                            bg({ Api.call(this, "DELETE", "/repos/${s.full}/issues/comments/$cid"); true }) { _, e ->
+                                if (e != null) toast(e) else { toast("评论已删除"); Api.clearCache(); render() }
+                            }
+                        }.show()
+                }
+                delRow.addView(delBtn); cc.addView(delRow)
+            }
             col.addView(cc)
         }
     }
@@ -1698,6 +1778,27 @@ fun MainActivity.commentDialog(s: Scr.Issue) {
             bg({ Api.send(this, "POST", "/repos/${s.full}/issues/${s.num}/comments", JSONObject().put("body", txt)); true }) { _, e ->
                 try { pd.dismiss() } catch (_: Exception) {}
                 if (e != null) toast(e) else { toast("评论已发表"); Api.clearCache(); render() }
+            }
+        }
+    }
+    dlg.show()
+}
+
+fun MainActivity.editIssueDialog(s: Scr.Issue, oldTitle: String, oldBody: String) {
+    val box = Ui.vbox(this, 20, 10)
+    box.addView(Ui.label(this, "编辑 #${s.num}", 15.5f, pal.text, true)); box.addView(Ui.spacer(this, 8))
+    val title = field("标题（必填）"); title.setText(oldTitle); box.addView(title); box.addView(Ui.spacer(this, 8))
+    val body = field("内容（支持 Markdown）", true); body.setText(oldBody); box.addView(body)
+    val dlg = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("取消", null).setPositiveButton("保存", null).create()
+    dlg.setOnShowListener {
+        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val t = title.text.toString().trim()
+            if (t.isBlank()) { toast("标题不能为空"); return@setOnClickListener }
+            dlg.dismiss()
+            val pd = android.app.ProgressDialog.show(this, "", "正在保存修改…", true, false)
+            bg({ Api.send(this, "PATCH", "/repos/${s.full}/issues/${s.num}", JSONObject().put("title", t).put("body", body.text.toString())); true }) { _, e ->
+                try { pd.dismiss() } catch (_: Exception) {}
+                if (e != null) toast(e) else { toast("已保存修改"); Api.clearCache(); render() }
             }
         }
     }
@@ -1758,21 +1859,20 @@ fun MainActivity.searchView(g: Int): View {
     val input = EditText(this).apply {
         hint = "输入关键词，例如 rust egui、author:mcajun87…"
         setText(searchQuery); setTextSize(14.5f); setTextColor(pal.text); setHintTextColor(pal.fgMuted())
-        background = Ui.rounded(this@searchView, pal.card, 9f, pal.border, 1f)
+        background = Ui.rounded(this@searchView, pal.card, 16f, pal.border, 1f)
         setPadding(dp(10), dp(9), dp(10), dp(9))
         isSingleLine = true
         imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
-        setOnEditorActionListener { _, actionId, _ ->
-            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) { toast("点击右侧「搜索」开始"); true } else false
-        }
     }
     bar.addView(input, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
-    val typeBtn = Ui.button(this, searchTypeLabel(searchType) + " ▾", 12.5f, pal.text, pal.card, 9f, 9, 9, true, pal.border)
+    var runSearchRef: (() -> Unit)? = null
+    val typeBtn = Ui.button(this, searchTypeLabel(searchType) + " ▾", 12.5f, pal.text, pal.card, 12f, 9, 9, true, pal.border)
     typeBtn.setOnClickListener {
         val labels = arrayOf("仓库", "用户", "问题（Issue/PR）", "代码")
         val keys = arrayOf("repositories", "users", "issues", "code")
         android.app.AlertDialog.Builder(this).setTitle("搜索类型").setItems(labels) { _, i ->
             searchType = keys[i]; typeBtn.text = searchTypeLabel(searchType) + " ▾"
+            if (input.text.toString().trim().isNotEmpty()) runSearchRef?.invoke()
         }.show()
     }
     bar.addView(typeBtn)
@@ -1794,7 +1894,7 @@ fun MainActivity.searchView(g: Int): View {
                 "users" -> {
                     val row = Ui.hbox(this)
                     row.setPadding(dp(12), dp(10), dp(12), dp(10))
-                    row.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+                    row.background = Ui.rounded(this, pal.card, 22f, pal.border, 1f)
                     row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
                     row.addView(avatarView(it.s("login"), it.s("login").take(1), 38, true))
                     row.addView(Ui.hspace(this, 10))
@@ -1816,7 +1916,7 @@ fun MainActivity.searchView(g: Int): View {
                     val repo = it.ob("repository")?.s("full_name").orEmpty()
                     val row = Ui.hbox(this)
                     row.setPadding(dp(12), dp(10), dp(12), dp(10))
-                    row.background = Ui.rounded(this, pal.card, 12f, pal.border, 1f)
+                    row.background = Ui.rounded(this, pal.card, 22f, pal.border, 1f)
                     row.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) }
                     row.addView(IconView(this, "code", pal.accent, 22f))
                     row.addView(Ui.hspace(this, 10))
@@ -1861,6 +1961,7 @@ fun MainActivity.searchView(g: Int): View {
             }
         }.start()
     }
+    runSearchRef = { runSearch() }
     go.setOnClickListener { runSearch() }
     input.setOnEditorActionListener { _, actionId, _ ->
         if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) { runSearch(); true } else false
@@ -1948,7 +2049,22 @@ fun MainActivity.gistsView(g: Int): View {
             desc.layoutParams = LinearLayout.LayoutParams(0, -2, 1f); desc.maxLines = 1; desc.ellipsize = TextUtils.TruncateAt.END
             row.addView(desc)
             val pub = gz.optBoolean("public", false)
-            row.addView(pillText(if (pub) "公开" else "私密", if (pub) pal.green else pal.fgMuted(), if (pub) (if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()) else (if (pal.dark) 0xFF21262D.toInt() else 0xFFEFF1F3.toInt())))
+            row.addView(pillText(if (pub) "公开" else "私密", if (pub) pal.green else pal.fgMuted(), if (pub) (if (pal.dark) 0xFF0F2417.toInt() else 0xFFDAFBE1.toInt()) else pal.card2))
+            row.addView(Ui.hspace(this, 8))
+            val delG = pillText("删除", pal.red, pal.card2)
+            delG.setPadding(dp(10), dp(5), dp(10), dp(5))
+            delG.setOnClickListener {
+                val gid = gz.s("id")
+                android.app.AlertDialog.Builder(this).setTitle("删除代码片段？")
+                    .setMessage("将永久删除该 Gist，操作不可恢复。")
+                    .setNegativeButton("取消", null)
+                    .setPositiveButton("删除") { _, _ ->
+                        bg({ Api.call(this, "DELETE", "/gists/$gid"); true }) { _, e ->
+                            if (e != null) toast(e) else { toast("代码片段已删除"); Api.clearCache(); render() }
+                        }
+                    }.show()
+            }
+            row.addView(delG)
             c.addView(row)
             val files = gz.ob("files")
             val names = files?.keys()?.asSequence()?.joinToString(" · ").orEmpty()

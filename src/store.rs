@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-pub const APP_VER: &str = "5.29.0";
+pub const APP_VER: &str = "5.30.0";
 
 #[derive(Clone, Serialize, Deserialize, Default)]
 pub struct Account {
