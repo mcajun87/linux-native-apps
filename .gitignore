@@ -1,0 +1,7 @@
+/target/
+/windows/target/
+/android/.gradle/
+/android/gradle/
+/android/app/build/
+/dist/
+/android/app/build/
