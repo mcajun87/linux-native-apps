@@ -1,8 +1,8 @@
 [package]
 name = "doubao-desktop"
-version = "3.3.0"
+version = "3.4.0"
 edition = "2021"
-description = "豆包电脑版 Linux 原生桌面客户端（纯 Rust + GTK3，不内嵌网页；内置原生画布助手）"
+description = "豆包电脑版 Linux 原生桌面客户端（纯 Rust + GTK3，不内嵌网页；内置原生画布助手、豆包驿站）"
 
 [dependencies]
 gtk = "0.19"

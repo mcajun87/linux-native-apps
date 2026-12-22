@@ -1,4 +1,4 @@
-# 豆包电脑版 · Linux 原生桌面客户端 v3.3.0（纯 Rust + GTK3，不内嵌网页）
+# 豆包电脑版 · Linux 原生桌面客户端 v3.4.0（纯 Rust + GTK3，不内嵌网页）
 
 用 Rust + GTK3 编写的独立 Linux 桌面软件，不是网页壳（不使用 Electron / Tauri / WebView / Python），
 界面照 Windows 端豆包桌面客户端（工作模式）布局还原。**网页是网页、电脑版是电脑版、官方 Windows 版（Wine）是另一个独立软件，三者分开。**
@@ -45,6 +45,7 @@
 - 右侧「对话产物」面板：进度、产物列表（打开/复制路径）、技能快捷项、最近任务。
 - 设置弹窗 10 页签：账号/订阅/通用/插件/外观/通知/工作模式/快捷键/数据/关于；支持搜索过滤、浅色/深色主题、开机自启、API 配置、默认输出目录、清空历史。
 - 画布助手：侧栏「▷ 画布助手」入口 + 独立窗口 `--canvas-gui`，账号池 / 任务队列 / 豆包·画布·弹窗·即梦四模式 / 本地插件 HTTP API（v3.3.0 新增）。
+- 豆包驿站：侧栏「❖ 豆包驿站」入口 + 独立窗口 `--dock-gui`，多账号池 / 在线工作模型目录与偏好 / 额度与每日签到 / 工作模式流式对话（可见思考）/ 签名桥（官方客户端 CDP）与直连兼容 / 活动记录 / 备份导入导出（v3.4.0 新增）。
 - 桌面壁纸：右下角「壁纸」按钮 + 原版风格壁纸面板、Steam 创意工坊 431960 / 本地图片 / GIF / 视频 / theme.json、磨砂侧栏、轮播与恢复（v3.2.0 新增）。
 - 本地电脑任务（真实执行，无需登录）：由随包安装的 Rust 二进制 `doubao-worker`（`/usr/lib/doubao-desktop/bin/doubao-worker`）执行——Word / PPT / Excel / Markdown 生成、文件夹整理（移动前必须确认）、Makefile/CMake/Cargo/Go/npm 项目识别与编译、终端命令（先确认后执行）。
 - 原生 API 对话：通过原生 HTTPS 调用火山方舟或任意 OpenAI 兼容 `/chat/completions` 接口；API Key 只保存在本机 `~/.config/doubao-desktop/state.json`。
@@ -90,6 +91,23 @@
 
 > 已实测（mock 页面 + 本地插件接口）：chat / needsconfirm（8 秒后自动 nudge）/ canvas / jimeng 四模式全流程出片与重名去重；`quota` 失败并冷却 360 分钟、`moderation`、`login` 错误分类；双账号并发轮换同时派发；`--canvas-serve` 的 `/api/health`、`/api/settings`、`/api/generate` → 轮询 `done` 落盘；GTK 主界面、新建任务、设置、添加账号对话框实机截图。
 
+## v3.4.0 新增：豆包驿站（按 Jensen0925/dsh-doubao-dock 0.11.0 语义原生实现）
+
+上游是 TypeScript/Node 的 DeepSeek Harness 插件（独立 Chrome 资料目录登录采 Cookie + CDP 签名桥 + 工作模式 API 客户端）；本软件以纯 Rust + GTK3 原生并入主程序，**不内嵌网页、不使用 Node/Python**。侧栏新增「❖ 豆包驿站」入口，也可单独运行 `doubao-desktop --dock-gui`。
+
+- **账号池**：独立 Chromium 登录窗口自动采集 Cookie（必须含 `sessionid`）、请求身份 query（`aid` + `device_id` 等稳定参数，忽略带 token/secret 的字段）、UA、`sec-ch-ua`、referer；调用身份接口核验 userId/昵称；同一 userId 再次登录更新原会话。支持多账号、切换当前账号、检查账号、刷新额度、删除、上游 `dsh-doubao-dock.accounts` version 1 备份导出/导入（含明文 Cookie，文件权限 0600，UI 明确提示妥善保管）。
+- **在线工作模型目录**：调用 `/alice/slot/action_bar_v3/brief_list`，仅保留 `default_mode=3` 或名称以「工作任务」开头的模型，过滤下线模型与 `id=4`，解析思考档位（低/中/高）和徽标；出现 Seedream/生图模型时附加 `image-gen` 别名。模型偏好（启用 / 图片 / 思考能力 / 默认档位）按账号保存；CLI 与默认网络请求兼容上游 `model_item_key` 规则（`[A-Za-z0-9][\w-]{0,199}`）。
+- **额度与签到**：解析 `/alice/commerce/sale/subscription/quota/summary/` 的 5 小时 / 每周 / 活动赠送 / 套餐积分窗口与套餐名，统计可用积分与 7 天内到期积分；每日签到走 `pc_incentive_task_mvp_v3`（`daily_signin`）活动查询与领取，领取后再次回查确认，奖励发放失败（`reward_status=4`）标记 `failed` 且不计成功；支持手动一键签到全部账号与北京时间 09:00 后后台自动签到（每分钟检查，全部账号处理成功才写当天已执行日期）。
+- **工作模式对话（可见思考）**：按上游语义构造 `/chat/completion` 请求体（`option.need_deep_think=10001`、`model_config`、`conversation_init_ext`、`client_meta` 会话游标、`ext.agent_mode='1'`）；解析 SSE（`SSE_ACK` / `STREAM_CHUNK` / `CHUNK_DELTA` / `STREAM_MSG_NOTIFY` / `SSE_REPLY_END`），区分 `block_type=10040` 思考根与 10000 文本块，过滤占位标题并抑制思考标题回显，思考过程与正文分栏实时显示；保存会话游标（`conversation_id` / `section_id` / `message_index`）实现续聊，「新对话」清除游标；支持 `--dock-chat` 命令行流式输出（思考输出到 stderr）与 `--dock-test-model` 模型测试。
+- **风险与错误分类**：业务码 0/200 成功；`710022004` 且 `extra.decision.type=verify` 细分为 `RISK_CHALLENGE` / `REQUEST_RATE_LIMITED` / `REQUEST_RESTRICTED`；`710012001` 登录失效、`710010702` 工作运行时不可用、`710020202` 参数拒绝；提示含「涉嫌违反 / 内容审核 / 使用规范」→ `CONTENT_REFUSED`，含「额度 / 积分不足」→ `QUOTA_EXHAUSTED`；限流冷却 10/30/120 秒递进并记录在账号上，每条错误附中文处理建议并写入活动记录（最多 200 条）。
+- **签名桥（CDP）与传输模式**：`bridge.rs` 用纯 Rust WebSocket 实现 CDP 客户端，诊断 9222 端口状态（ready / client-not-running / debug-port-off / port-foreign / probe-failed），连接官方客户端豆包页面，通过页面上下文 `fetch` 发起 JSON 与流式请求（`Runtime.addBinding` 推送流分片），核验页面身份与预期账号一致；支持 `auto`（默认：探测到可用签名桥即走桥，否则直连兼容）、`bridge`（严格签名桥，不回退直连）、`direct`（仅直连）。
+- **界面**：侧栏「❖ 豆包驿站」原生 GTK3 窗口，6 个标签页——账号（添加账号 / 浏览器登录 / 检查 / 刷新额度 / 删除 / 导出导入备份）、模型（同步目录、启用/图片/思考/档位偏好、测试模型）、对话（账号与模型选择、思考档位/深度思考开关、新对话、思考与正文分栏实时流式显示）、签到（一键签到全部、只读查询、自动签到开关、逐账号查询/立即签到）、记录（活动记录）、传输（模式/端口/签名桥诊断）。
+- **CLI**：`--dock-help`、`--dock-open`、`--dock-gui`、`--dock-list`、`--dock-login NAME`、`--dock-add-account NAME --cookie C --query Q [--ua U] [--sec-chua S]`、`--dock-remove-account ID`、`--dock-select ID`、`--dock-check [--account ID]`、`--dock-models [--sync] [--account ID]`、`--dock-checkin --all|--account ID`、`--dock-chat PROMPT [--account ID --model ID --effort 5 --no-thinking --new]`、`--dock-test-model ID [--capability text|reasoning]`、`--dock-set-route auto|bridge|direct [--bridge-port --base-url]`、`--dock-export-backup PATH`、`--dock-import-backup PATH`、`--dock-status`。
+- **数据位置**：`~/.config/doubao-desktop/dock.json`（可用 `DOUBAO_DOCK_DIR` 覆盖），0600 权限，写入采用临时文件 + 原子改名；活动记录最多 200 条，备份最多 50 账号 / 2 MiB；`dock.log` 记录日志。
+- **与上游的差异（如实说明）**：① 上游所有业务请求默认强制走签名桥，本实现默认 `auto`（无官方客户端环境可直连兼容），严格模式可选 `bridge`；② 上游账号备份用 AES-GCM / DPAPI 密封，本实现按上游明文备份格式（0600 权限保存）；③ 尚未实现：子智能体异步任务流（`/chat/async/chunk_stream`）、图片上传与视觉输入、Seedream 生图、项目绑定/创建、本地工具交接（`doubao-tool` 围栏）、停止生成（`break_stream_msg`）、`FULL_MSG_NOTIFY` 完整消息通知、桌面官方账号联动切换（`account-menu`）与系统浏览器 Checkin 兜底；④ 模型列表/额度/签到解析按上游 0.11.0 协议实现，豆包上游改版后需同步更新。
+
+> 已实测（本地 mock 豆包服务端 + 系统 Chromium 独立登录 + 9222/19222 CDP 签名桥）：浏览器登录自动采集会话与 query、会话导入核验、账号检查（额度/套餐/签到状态）、模型目录同步与偏好、每日签到查询/领取/重复领取/奖励失败分类、直连与签名桥两种模式的流式对话（思考与正文分离、续聊游标）、模型测试、备份导出导入、活动记录；GTK3 界面 6 页实机截图（账号 / 模型 / 对话 / 签到 / 记录 / 传输）。
+
 ## 三个独立软件/入口
 | 名称 | 形态 | 入口 |
 |---|---|---|
@@ -101,5 +119,5 @@
 Ubuntu 22.04 / 24.04（或 Debian 12+ 等 GTK3 桌面发行版）。依赖：`libgtk-3-0 | libgtk-3-0t64`、`xdg-utils`、`fonts-noto-cjk`。
 建议：`ca-certificates`（HTTPS 根证书）、`ffmpeg`（视频壁纸解码）。启动：应用菜单搜索「豆包」，或终端执行 `doubao-desktop`。
 
-配置目录：`~/.config/doubao-desktop/state.json`（主程序）；`~/.config/doubao-desktop/canvas.json`（画布助手）；`~/.config/doubao-wallpaper/settings.json`（壁纸）；默认输出：`~/Documents/豆包工作任务/`、`~/Downloads/豆包画布助手/`。
-画布助手依赖：建议安装 `chromium`（或 `chromium-browser`）与 `libnotify-bin`；可通过 `DOUBAO_CHROME=/path/to/chrome` 指定浏览器。
+配置目录：`~/.config/doubao-desktop/state.json`（主程序）；`~/.config/doubao-desktop/canvas.json`（画布助手）；`~/.config/doubao-desktop/dock.json`（豆包驿站）；`~/.config/doubao-wallpaper/settings.json`（壁纸）；默认输出：`~/Documents/豆包工作任务/`、`~/Downloads/豆包画布助手/`。
+画布助手 / 豆包驿站浏览器登录依赖：建议安装 `chromium`（或 `chromium-browser`）与 `libnotify-bin`；可通过 `DOUBAO_CHROME=/path/to/chrome` 指定浏览器。

@@ -1,5 +1,6 @@
 mod app;
 mod canvas;
+mod dock;
 mod css;
 mod model;
 mod ui;
@@ -16,7 +17,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use ui::Ui;
 
-const APP_VERSION: &str = "3.3.0";
+const APP_VERSION: &str = "3.4.0";
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -33,6 +34,9 @@ fn main() {
     if args.iter().any(|a| a == "--list-wallpapers") {
         wallpaper::cli_list();
         return;
+    }
+    if args.len() > 1 && args[1].starts_with("--dock") {
+        if let Some(code) = dock::cli(&args) { std::process::exit(code); }
     }
     if args.len() > 1 && args[1].starts_with("--canvas") {
         if let Some(code) = canvas::cli(&args) { std::process::exit(code); }
@@ -69,6 +73,10 @@ fn main() {
     provider.load_from_data(css::CSS.as_bytes()).unwrap_or_else(|e| eprintln!("CSS 警告：{}", e.message()));
     if let Some(screen) = gdk::Screen::default() {
         gtk::StyleContext::add_provider_for_screen(&screen, &provider, STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
+    if args.iter().any(|a| a == "--dock-gui") {
+        dock::ui::run_standalone(dock::global());
+        return;
     }
     if args.iter().any(|a| a == "--canvas-gui") {
         canvas::ui::run_standalone(canvas::global());
@@ -133,6 +141,10 @@ fn main() {
     ui::bind_events(&ui, &state);
     ui.refresh_all(&state);
     canvas::boot_background();
+    dock::boot_background();
+    if args.iter().any(|a| a == "--dock-open") {
+        let _ = dock::ui::open_window(Some(&ui.window), dock::global());
+    }
     if args.iter().any(|a| a == "--canvas-open") {
         canvas::ui::open_window(Some(&ui.window), canvas::global());
     }
