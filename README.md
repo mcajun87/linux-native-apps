@@ -46,5 +46,6 @@
 | `bilisync-native` | Bili Sync 原生版 1.0.0 | Rust + GTK3 | 按 icezxf/bili-sync-cf 源码语义重做的 B 站视频同步到移动云盘 139 桌面客户端：UP 主投稿/收藏夹/稍后再看/合集/番剧五类源、关键词/时长/日期过滤与命名模板、B站渐进 MP4 与 DASH 音频下载、NFO/封面/弹幕 ASS、139 分片上传与删除、B站与139扫码登录、Webhook/企业微信通知、19 组 185 项设置动态表单、仪表盘/视频管理/视频详情/视频源/任务队列/日志/设置页面、深浅主题与 CLI；纯 Rust GTK3 原生无 WebView |
 
 | `lensing-native` | Lensing 下载管理器原生版 1.8.4 | Rust + GTK3 | 按 Northern001/Lensing 1.8.4 源码语义重做的 Linux 原生下载管理器：HTTP/HTTPS 多连接动态分段与断点续传、镜像轮转与 503 自动降连接、限速、HLS/DASH 与 ffmpeg 无损转 MP4、音视频配对、FTP/FTPS、网盘解析器与 Cookie 网盘文件窗、yt-dlp 外部提取器、站点抓取/通配批量/HuggingFace+ModelScope 仓库与 SHA-256、SQLite 任务持久化与计划/重复调度、自动分类/后处理/on-complete、本地 HTTP API 与浏览器扩展、HTTP/SOCKS5 代理、19 种语言、诊断包与系统通知，纯 Rust GTK3 原生无 WebView |
+| `rmmz-gpt-movement-native` | RMMZ NPC AI Movement 原生版 1.0.0 | Rust + GTK3 | 按 lemonhall/RMMZ_GPT_movement 源码语义重做的纯 Rust + GTK3 + Cairo 原生工作台：本地 HTTP 兼容服务 POST /v1/completions（与上游 server/main.py 同语义，返回 JSON 字符串字面量、system_prompt 仅注入一次）、豆包/火山方舟 Ark、Ollama、OpenAI 兼容与离线 Mock 提供方、原生 Cairo 场景预览、500ms×25 拍 NPC 朝事件 7 移动、jump、requestBalloon(1–10)、3 项 choices 与「没事了」结束回调、next_action 动作表现、设置对话框、导出上游 test.js 插件，含 CLI，沿用上游 MITNC-1.0 许可 |
 
 发行包与中文使用说明同步存放在本地 `D:\Linux系统软件\`。
