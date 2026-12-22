@@ -5,14 +5,14 @@ plugins {
 
 android {
     namespace = "com.macang.client"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.macang.client"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 70
-        versionName = "5.27.0"
+        targetSdk = 36
+        versionCode = 71
+        versionName = "5.28.0"
     }
 
     signingConfigs {

@@ -1,4 +1,5 @@
-//! 码仓配色（照抄上游 CSS 变量）与字体：思源黑体 CN Regular/Bold + egui 默认字体回退。
+//! 码仓配色：澎湃 4 骨架 + Material You 3 / M3 Expressive 色调与圆角规范；
+//! 字体使用随包分发的开源思源黑体 CN Regular/Bold，并以 DejaVuSans 做后备。
 use eframe::egui::{self, Color32, FontFamily, FontId, Stroke};
 
 #[derive(Clone, Copy)]
@@ -29,54 +30,58 @@ pub fn palette(dark: bool, accent_choice: &str) -> Palette {
     let mut p = if dark {
         Palette {
             dark: true,
-            bg: c((0x0d, 0x11, 0x17)),
-            canvas: c((0x01, 0x04, 0x09)),
-            border: c((0x30, 0x36, 0x3d)),
-            border_soft: c((0x21, 0x26, 0x2d)),
-            fg: c((0xe6, 0xed, 0xf3)),
-            fg_muted: c((0x8b, 0x94, 0x9e)),
-            accent: c((0x44, 0x93, 0xf8)),
-            accent_soft: c((0x12, 0x1d, 0x2f)),
-            green: c((0x3f, 0xb9, 0x50)),
-            green_soft: c((0x0f, 0x24, 0x17)),
-            red: c((0xf8, 0x51, 0x49)),
-            red_soft: c((0x2d, 0x12, 0x14)),
-            yellow_soft: c((0x22, 0x1d, 0x05)),
-            purple: c((0xa3, 0x71, 0xf7)),
-            card2: c((0x16, 0x1b, 0x22)),
+            bg: c((0x14, 0x12, 0x18)),
+            canvas: c((0x0f, 0x0d, 0x13)),
+            border: c((0x49, 0x45, 0x4f)),
+            border_soft: c((0x2b, 0x29, 0x30)),
+            fg: c((0xe6, 0xe0, 0xe9)),
+            fg_muted: c((0xca, 0xc4, 0xd0)),
+            accent: c((0x8a, 0x70, 0xd6)),
+            accent_soft: c((0x4f, 0x37, 0x8b)),
+            green: c((0x6d, 0xd5, 0x8c)),
+            green_soft: c((0x0a, 0x38, 0x18)),
+            red: c((0xff, 0xb4, 0xab)),
+            red_soft: c((0x69, 0x00, 0x05)),
+            yellow_soft: c((0x3b, 0x2f, 0x00)),
+            purple: c((0xef, 0xb8, 0xc8)),
+            card2: c((0x21, 0x1f, 0x26)),
         }
     } else {
         Palette {
             dark: false,
-            bg: c((0xff, 0xff, 0xff)),
-            canvas: c((0xf6, 0xf8, 0xfa)),
-            border: c((0xd0, 0xd7, 0xde)),
-            border_soft: c((0xe6, 0xea, 0xef)),
-            fg: c((0x1f, 0x23, 0x28)),
-            fg_muted: c((0x59, 0x63, 0x6e)),
-            accent: c((0x09, 0x69, 0xda)),
-            accent_soft: c((0xdd, 0xf4, 0xff)),
-            green: c((0x1a, 0x7f, 0x37)),
-            green_soft: c((0xda, 0xfb, 0xe1)),
-            red: c((0xcf, 0x22, 0x2e)),
-            red_soft: c((0xff, 0xeb, 0xe9)),
+            bg: c((0xfe, 0xf7, 0xff)),
+            canvas: c((0xf7, 0xf2, 0xfa)),
+            border: c((0xca, 0xc4, 0xd0)),
+            border_soft: c((0xe7, 0xe0, 0xec)),
+            fg: c((0x1d, 0x1b, 0x20)),
+            fg_muted: c((0x49, 0x45, 0x4f)),
+            accent: c((0x67, 0x50, 0xa4)),
+            accent_soft: c((0xea, 0xdd, 0xff)),
+            green: c((0x14, 0x6c, 0x2e)),
+            green_soft: c((0xc4, 0xee, 0xd0)),
+            red: c((0xba, 0x1a, 0x1a)),
+            red_soft: c((0xff, 0xda, 0xd6)),
             yellow_soft: c((0xff, 0xf8, 0xc5)),
-            purple: c((0x82, 0x50, 0xdf)),
-            card2: c((0xf3, 0xf5, 0xf8)),
+            purple: c((0x7d, 0x52, 0x60)),
+            card2: c((0xf3, 0xed, 0xf7)),
         }
     };
     match accent_choice {
         "green" => {
-            p.accent = if dark { c((0x3f, 0xb9, 0x50)) } else { c((0x1a, 0x7f, 0x37)) };
-            p.accent_soft = if dark { c((0x0f, 0x24, 0x17)) } else { c((0xda, 0xfb, 0xe1)) };
+            p.accent = if dark { c((0x6d, 0xd5, 0x8c)) } else { c((0x2e, 0x6d, 0x40)) };
+            p.accent_soft = if dark { c((0x0a, 0x38, 0x18)) } else { c((0xcc, 0xf2, 0xd8)) };
         }
         "purple" => {
-            p.accent = if dark { c((0xa3, 0x71, 0xf7)) } else { c((0x82, 0x50, 0xdf)) };
-            p.accent_soft = if dark { c((0x23, 0x1b, 0x36)) } else { c((0xf3, 0xee, 0xff)) };
+            p.accent = if dark { c((0x9a, 0x82, 0xdb)) } else { c((0x67, 0x50, 0xa4)) };
+            p.accent_soft = if dark { c((0x4f, 0x37, 0x8b)) } else { c((0xea, 0xdd, 0xff)) };
         }
         "orange" => {
-            p.accent = if dark { c((0xf0, 0x88, 0x3e)) } else { c((0xbc, 0x4c, 0x00)) };
-            p.accent_soft = if dark { c((0x2b, 0x1c, 0x10)) } else { c((0xff, 0xf1, 0xe0)) };
+            p.accent = if dark { c((0xd9, 0x8a, 0x4e)) } else { c((0x8b, 0x50, 0x00)) };
+            p.accent_soft = if dark { c((0x3b, 0x25, 0x08)) } else { c((0xff, 0xdc, 0xbe)) };
+        }
+        "blue" => {
+            p.accent = if dark { c((0x9e, 0xc3, 0xff)) } else { c((0x2f, 0x5f, 0x9e)) };
+            p.accent_soft = if dark { c((0x1b, 0x2d, 0x4a)) } else { c((0xd6, 0xe4, 0xff)) };
         }
         _ => {}
     }
@@ -126,11 +131,11 @@ pub fn apply_visuals(ctx: &egui::Context, p: &Palette) {
     v.extreme_bg_color = p.canvas;
     v.faint_bg_color = p.card2;
     v.window_stroke = Stroke::new(1.0, p.border);
-    v.window_rounding = egui::Rounding::same(12.0);
+    v.window_rounding = egui::Rounding::same(24.0);
     v.selection.bg_fill = p.accent_soft;
     v.selection.stroke = Stroke::new(1.0, p.accent);
     v.hyperlink_color = p.accent;
-    let r = egui::Rounding::same(8.0);
+    let r = egui::Rounding::same(16.0);
     v.widgets.noninteractive.bg_fill = p.card();
     v.widgets.noninteractive.weak_bg_fill = p.card();
     v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, p.border);
@@ -160,8 +165,8 @@ pub fn apply_visuals(ctx: &egui::Context, p: &Palette) {
     v.window_shadow = egui::epaint::Shadow::NONE;
     ctx.set_visuals(v);
     let mut style = (*ctx.style()).clone();
-    style.spacing.item_spacing = egui::vec2(8.0, 8.0);
-    style.spacing.button_padding = egui::vec2(10.0, 5.0);
+    style.spacing.item_spacing = egui::vec2(10.0, 10.0);
+    style.spacing.button_padding = egui::vec2(14.0, 7.0);
     style.spacing.scroll.bar_width = 8.0;
     ctx.set_style(style);
 }

@@ -15,6 +15,10 @@ class Store(private val ctx: Context) {
         get() = prefs.getString("theme", "system") ?: "system"
         set(v) { prefs.edit().putString("theme", v).apply() }
 
+    var dynamicColor: Boolean
+        get() = prefs.getBoolean("dynamic_color", true)
+        set(v) { prefs.edit().putBoolean("dynamic_color", v).apply() }
+
     var apiBase: String
         get() = prefs.getString("api_base", "https://api.github.com") ?: "https://api.github.com"
         set(v) { prefs.edit().putString("api_base", v.trim().trimEnd('/')).apply() }

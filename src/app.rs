@@ -589,20 +589,20 @@ impl App {
 
     fn nav_click(&self, ui: &mut egui::Ui, label: &str, active: bool) -> bool {
         let pal = self.pal;
-        let fill = if active { pal.accent_soft } else { Color32::TRANSPARENT };
-        let resp = Frame::none().fill(fill).rounding(Rounding::same(8.0)).inner_margin(Margin::symmetric(14.0, 6.0)).show(ui, |ui| {
-            ui.label(theme::txt(label, 14.0, if active { pal.accent } else { pal.fg_muted }, active));
+        let fill = if active { pal.accent } else { Color32::TRANSPARENT };
+        let resp = Frame::none().fill(fill).rounding(Rounding::same(20.0)).inner_margin(Margin::symmetric(16.0, 8.0)).show(ui, |ui| {
+            ui.label(theme::txt(label, 14.0, if active { Color32::WHITE } else { pal.fg_muted }, active));
         }).response;
         let inter = ui.interact(resp.rect, ui.make_persistent_id(("nav", label)), Sense::click());
         if inter.hovered() && !active {
-            ui.painter().rect_stroke(resp.rect, Rounding::same(8.0), Stroke::new(1.0, pal.border));
+            ui.painter().rect_stroke(resp.rect, Rounding::same(20.0), Stroke::new(1.0, pal.border_soft));
         }
         inter.clicked()
     }
 
     fn render_top(&mut self, ctx: &egui::Context) {
         let pal = self.pal;
-        let frame = Frame::none().fill(pal.bg).inner_margin(Margin { left: 16.0, right: 16.0, top: 9.0, bottom: 7.0 });
+        let frame = Frame::none().fill(pal.canvas).inner_margin(Margin { left: 16.0, right: 16.0, top: 12.0, bottom: 10.0 });
         egui::TopBottomPanel::top("topbar").frame(frame).show(ctx, |ui| {
             let full = ui.available_width();
             let w = full.min(1180.0);
@@ -647,7 +647,7 @@ impl App {
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     // 新建
-                    let plus = egui::Button::new(theme::txt("＋", 16.0, Color32::WHITE, true)).fill(pal.accent).stroke(Stroke::new(1.0, pal.accent)).rounding(Rounding::same(8.0)).min_size(egui::vec2(32.0, 30.0));
+                    let plus = egui::Button::new(theme::txt("＋", 16.0, Color32::WHITE, true)).fill(pal.accent).stroke(Stroke::new(1.0, pal.accent)).rounding(Rounding::same(18.0)).min_size(egui::vec2(38.0, 34.0));
                     if ui.add(plus).on_hover_text("新建云端仓库").clicked() {
                         if self.logged() {
                             self.form.repo_name.clear();
@@ -709,14 +709,14 @@ impl App {
     fn render_bottom(&mut self, ctx: &egui::Context) {
         let pal = self.pal;
         let root = self.root_of();
-        let frame = Frame::none().fill(pal.bg).inner_margin(Margin::symmetric(8.0, 6.0));
+        let frame = Frame::none().fill(pal.canvas).inner_margin(Margin::symmetric(10.0, 8.0));
         egui::TopBottomPanel::bottom("bottomnav").frame(frame).show(ctx, |ui| {
             ui.horizontal(|ui| {
                 let items = [("仓库", 0u8, View::Home), ("云端", 1, View::Cloud), ("热门", 2, View::Hot), ("我的", 3, View::Me)];
                 let w = ui.available_width() / 4.0;
                 for (label, idx, v) in items {
                     let active = root == idx;
-                    let b = egui::Button::new(theme::txt(label, 13.0, if active { pal.accent } else { pal.fg_muted }, active)).fill(if active { pal.accent_soft } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).rounding(Rounding::same(8.0)).min_size(egui::vec2(w - 6.0, 34.0));
+                    let b = egui::Button::new(theme::txt(label, 13.0, if active { pal.accent } else { pal.fg_muted }, active)).fill(if active { pal.accent_soft } else { Color32::TRANSPARENT }).stroke(Stroke::NONE).rounding(Rounding::same(22.0)).min_size(egui::vec2(w - 8.0, 42.0));
                     if ui.add(b).clicked() {
                         self.go(v);
                     }
@@ -733,7 +733,7 @@ impl App {
             .resizable(false)
             .anchor(Align2::CENTER_CENTER, [0.0, 0.0])
             .title_bar(false)
-            .frame(Frame::none().fill(pal.bg).stroke(Stroke::new(1.0, pal.border)).rounding(Rounding::same(14.0)).inner_margin(Margin::symmetric(20.0, 16.0)))
+            .frame(Frame::none().fill(pal.bg).stroke(Stroke::new(1.0, pal.border)).rounding(Rounding::same(26.0)).inner_margin(Margin::symmetric(22.0, 18.0)))
     }
 
     fn render_modals(&mut self, ctx: &egui::Context) {
@@ -1083,7 +1083,7 @@ impl App {
                         "· 全站热门 / 我的星标 / 我的仓库排行榜",
                         "· 搜索仓库、用户、问题与代码；查看用户主页与代码片段（Gist）",
                         "· 新建仓库、Issue、Pull Request；在线编辑并提交文件",
-                        "· 深浅色模式、字号、显示密度、强调色、代码高亮",
+                        "· 澎湃 4 骨架 + Material You 3 / M3 Expressive 色调与圆角、思源黑体、深浅色、字号、密度、代码高亮",
                     ] {
                         ui.label(theme::txt(line, 12.8, pal.fg_muted, false));
                     }

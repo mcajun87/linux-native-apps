@@ -68,7 +68,7 @@ fn grow(ui: &mut Ui, pal: &Palette, id: impl std::hash::Hash, ch: &str, color: C
 }
 
 fn stat_cell(ui: &mut Ui, pal: &Palette, value: &str, label: &str) {
-    Frame::none().fill(pal.canvas).stroke(Stroke::new(1.0, pal.border_soft)).rounding(Rounding::same(8.0)).inner_margin(Margin::symmetric(6.0, 8.0)).show(ui, |ui| {
+    Frame::none().fill(pal.canvas).stroke(Stroke::new(1.0, pal.border_soft)).rounding(Rounding::same(16.0)).inner_margin(Margin::symmetric(6.0, 9.0)).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.vertical_centered(|ui| {
             ui.spacing_mut().item_spacing.y = 1.0;
@@ -101,8 +101,8 @@ fn seg(ui: &mut Ui, pal: &Palette, label: &str, active: bool) -> bool {
     let b = egui::Button::new(theme::txt(label, 13.0, if active { Color32::WHITE } else { pal.fg }, active))
         .fill(if active { pal.accent } else { pal.bg })
         .stroke(Stroke::new(1.0, if active { pal.accent } else { pal.border }))
-        .rounding(Rounding::same(7.0))
-        .min_size(egui::vec2(0.0, 28.0));
+        .rounding(Rounding::same(16.0))
+        .min_size(egui::vec2(0.0, 32.0));
     ui.add(b).clicked()
 }
 
@@ -774,9 +774,9 @@ fn view_me(app: &mut App, ui: &mut Ui, pal: &Palette) {
         app.store.save();
     }
     ui.add_space(4.0);
-    let acc_label = match app.store.s.accent.as_str() { "green" => "绿色", "purple" => "紫色", "orange" => "橙色", _ => "蓝色（默认）" };
-    if grow(ui, pal, "me-accent", "彩", pal.accent, "强调色", &format!("当前：{}（点击切换）", acc_label)) {
-        app.store.s.accent = match app.store.s.accent.as_str() { "" => "green".into(), "green" => "purple".into(), "purple" => "orange".into(), _ => String::new() };
+    let acc_label = match app.store.s.accent.as_str() { "green" => "青绿", "purple" => "紫韵（M3 默认）", "orange" => "琥珀", "blue" => "晴蓝", _ => "紫韵（M3 默认）" };
+    if grow(ui, pal, "me-accent", "彩", pal.accent, "Material You 色调", &format!("当前：{}（点击切换）", acc_label)) {
+        app.store.s.accent = match app.store.s.accent.as_str() { "" => "green".into(), "green" => "blue".into(), "blue" => "orange".into(), _ => String::new() };
         app.store.save();
     }
     ui.add_space(4.0);
@@ -834,6 +834,10 @@ fn view_me(app: &mut App, ui: &mut Ui, pal: &Palette) {
         );
         ui.ctx().copy_text(txt);
         app.toast_ok("诊断信息已复制到剪贴板");
+    }
+    ui.add_space(10.0);
+    if grow(ui, pal, "me-exit", "退", pal.red, "退出软件", "仅关闭码仓窗口，不执行任何系统关机、重启、睡眠或锁屏操作") {
+        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
     }
     ui.add_space(18.0);
     ui.vertical_centered(|ui| {

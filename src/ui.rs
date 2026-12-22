@@ -147,8 +147,8 @@ pub fn card(ui: &mut Ui, pal: &Palette, add: impl FnOnce(&mut Ui)) -> egui::Inne
     Frame::none()
         .fill(pal.bg)
         .stroke(Stroke::new(1.0, pal.border_soft))
-        .rounding(Rounding::same(10.0))
-        .inner_margin(Margin::symmetric(14.0, 12.0))
+        .rounding(Rounding::same(22.0))
+        .inner_margin(Margin::symmetric(16.0, 14.0))
         .show(ui, add)
 }
 
@@ -156,8 +156,8 @@ pub fn panel(ui: &mut Ui, pal: &Palette, add: impl FnOnce(&mut Ui)) -> egui::Inn
     Frame::none()
         .fill(pal.canvas)
         .stroke(Stroke::new(1.0, pal.border))
-        .rounding(Rounding::same(10.0))
-        .inner_margin(Margin::symmetric(14.0, 12.0))
+        .rounding(Rounding::same(22.0))
+        .inner_margin(Margin::symmetric(16.0, 14.0))
         .show(ui, add)
 }
 
@@ -167,8 +167,8 @@ pub fn click_row(ui: &mut Ui, pal: &Palette, id: impl std::hash::Hash, add: impl
     let bg = ui.painter().add(egui::Shape::Noop);
     let ir = Frame::none()
         .fill(Color32::TRANSPARENT)
-        .rounding(Rounding::same(10.0))
-        .inner_margin(Margin::symmetric(12.0, 10.0))
+        .rounding(Rounding::same(20.0))
+        .inner_margin(Margin::symmetric(14.0, 12.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui);
@@ -176,8 +176,8 @@ pub fn click_row(ui: &mut Ui, pal: &Palette, id: impl std::hash::Hash, add: impl
     let rect = ir.response.rect;
     let inter = ui.interact(rect, pid, Sense::click());
     let (fill, stroke) = if inter.hovered() { (pal.card2, pal.accent) } else { (pal.bg, pal.border_soft) };
-    ui.painter().set(bg, egui::Shape::rect_filled(rect, Rounding::same(10.0), fill));
-    ui.painter().rect_stroke(rect, Rounding::same(10.0), Stroke::new(1.0, stroke));
+    ui.painter().set(bg, egui::Shape::rect_filled(rect, Rounding::same(20.0), fill));
+    ui.painter().rect_stroke(rect, Rounding::same(20.0), Stroke::new(1.0, stroke));
     inter
 }
 
@@ -190,8 +190,8 @@ pub fn btn(ui: &mut Ui, pal: &Palette, label: &str, primary: bool) -> Response {
     let b = egui::Button::new(theme::txt(label, 13.5, fg, primary))
         .fill(fill)
         .stroke(stroke)
-        .rounding(Rounding::same(6.0))
-        .min_size(egui::vec2(0.0, 30.0));
+        .rounding(Rounding::same(18.0))
+        .min_size(egui::vec2(0.0, 34.0));
     ui.add(b)
 }
 
@@ -204,8 +204,8 @@ pub fn btn_sm(ui: &mut Ui, pal: &Palette, label: &str, primary: bool) -> Respons
     let b = egui::Button::new(theme::txt(label, 12.5, fg, primary))
         .fill(fill)
         .stroke(stroke)
-        .rounding(Rounding::same(6.0))
-        .min_size(egui::vec2(0.0, 26.0));
+        .rounding(Rounding::same(16.0))
+        .min_size(egui::vec2(0.0, 28.0));
     ui.add(b)
 }
 
@@ -241,7 +241,7 @@ pub fn error_box(ui: &mut Ui, pal: &Palette, msg: &str, retry_label: Option<&str
     Frame::none()
         .fill(pal.red_soft)
         .stroke(Stroke::new(1.0, pal.red.gamma_multiply(0.4)))
-        .rounding(Rounding::same(8.0))
+        .rounding(Rounding::same(18.0))
         .inner_margin(Margin::symmetric(12.0, 10.0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
@@ -284,7 +284,7 @@ pub fn text_input(ui: &mut Ui, pal: &Palette, id: &str, value: &mut String, hint
         .text_color(pal.fg)
         .margin(Margin::symmetric(10.0, 8.0));
     ui.push_id(id, |ui| {
-        Frame::none().fill(pal.bg).stroke(Stroke::new(1.0, pal.border)).rounding(Rounding::same(8.0)).show(ui, |ui| ui.add(te)).inner
+        Frame::none().fill(pal.card2).stroke(Stroke::new(1.0, pal.border_soft)).rounding(Rounding::same(16.0)).show(ui, |ui| ui.add(te)).inner
     })
     .inner
 }
@@ -298,7 +298,7 @@ pub fn multi_input(ui: &mut Ui, pal: &Palette, id: &str, value: &mut String, hin
         .text_color(pal.fg)
         .margin(Margin::symmetric(10.0, 8.0));
     ui.push_id(id, |ui| {
-        Frame::none().fill(pal.bg).stroke(Stroke::new(1.0, pal.border)).rounding(Rounding::same(8.0)).show(ui, |ui| ui.add(te)).inner
+        Frame::none().fill(pal.card2).stroke(Stroke::new(1.0, pal.border_soft)).rounding(Rounding::same(16.0)).show(ui, |ui| ui.add(te)).inner
     })
     .inner
 }

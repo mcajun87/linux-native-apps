@@ -57,7 +57,7 @@ Maintainer: mcajun87 <mcajun87@users.noreply.github.com>
 Installed-Size: $(du -sk "$STAGE/usr" | cut -f1)
 Homepage: https://github.com/mcajun87/linux-native-apps
 Description: Macang native GitHub client for Ubuntu (Rust + egui, no WebView)
- Pure Rust native desktop client that rebuilds Macang 5.27.0 (zh-github): all-Chinese GitHub
+ Pure Rust native desktop client that rebuilds Macang 5.28.0 (zh-github): all-Chinese GitHub
  client with repositories, cloud dashboard, trending, repo code/commits/issues/pulls/releases/
  actions, README rendering, file editing, diff, search, notifications, gists, profiles,
  command palette, light/dark themes and multi-account switching. Not a web wrapper: the UI

@@ -52,7 +52,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         store = Store(this)
-        pal = palette(store.isDark())
+        pal = palette(store.isDark(), if (store.dynamicColor) dynamicSeed(this) else null)
         window.statusBarColor = pal.bg
         window.navigationBarColor = pal.sidebar
         val rootLayout = LinearLayout(this).apply {
@@ -108,7 +108,7 @@ class MainActivity : Activity() {
 
     fun render() {
         gen++
-        pal = palette(store.isDark())
+        pal = palette(store.isDark(), if (store.dynamicColor) dynamicSeed(this) else null)
         window.statusBarColor = pal.bg
         window.navigationBarColor = pal.sidebar
         buildTopbar()
@@ -154,10 +154,10 @@ class MainActivity : Activity() {
             text = "码"
             setTextColor(Color.WHITE)
             textSize = 17f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+            typeface = AppFonts.get(this@MainActivity, true)
             gravity = Gravity.CENTER
             includeFontPadding = false
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xFF0969DA.toInt(), 0xFF8250DF.toInt())).apply { cornerRadius = dp(8).toFloat() }
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(pal.accent, pal.accentSoft)).apply { cornerRadius = dp(14).toFloat() }
             layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         }
         topbar.addView(logo)
@@ -171,12 +171,12 @@ class MainActivity : Activity() {
         search.setOnClickListener { if (stack.last() !is Scr.Search) push(Scr.Search) }
         topbar.addView(search)
         topbar.addView(Ui.hspace(this, 12))
-        val theme = Ui.button(this, if (store.isDark()) "浅色" else "深色", 12f, pal.text, pal.card, 8f, 10, 6, false, pal.border)
+        val theme = Ui.button(this, if (store.isDark()) "浅色" else "深色", 12f, pal.text, pal.card2, 16f, 12, 7, false, pal.border)
         theme.setOnClickListener { toggleTheme() }
         topbar.addView(theme)
         topbar.addView(Ui.hspace(this, 8))
         val plus = IconView(this, "plus", Color.WHITE, 22f)
-        val pbg = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(8).toFloat(); setColor(pal.accent) }
+        val pbg = GradientDrawable().apply { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(14).toFloat(); setColor(pal.accent) }
         plus.background = pbg
         plus.layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         plus.setPadding(dp(5), dp(5), dp(5), dp(5))
@@ -198,7 +198,7 @@ class MainActivity : Activity() {
                 gravity = Gravity.CENTER
                 setPadding(dp(6), dp(5), dp(6), dp(5))
                 isClickable = true
-                background = if (i == cur) Ui.rounded(this@MainActivity, pal.accentSoft, 14f) else null
+                background = if (i == cur) Ui.rounded(this@MainActivity, pal.accentSoft, 20f) else null
             }
             val ic = IconView(this, TAB_ICONS[i], if (i == cur) pal.accent else pal.text2, 22f)
             item.addView(ic)
@@ -206,7 +206,7 @@ class MainActivity : Activity() {
             tv.gravity = Gravity.CENTER
             item.addView(tv)
             item.setOnClickListener { if (cur != i) openRoot(i) }
-            bottomnav.addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
+            bottomnav.addView(item, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(3), dp(3), dp(4)) })
         }
     }
 

@@ -41,7 +41,7 @@ fun MainActivity.avatarView(seed: String, letter: String? = null, sizeDp: Int = 
         text = ch
         setTextColor(Color.WHITE)
         textSize = sizeDp * 0.42f
-        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        typeface = AppFonts.get(this@avatarView, true)
         gravity = Gravity.CENTER
         includeFontPadding = false
         background = Ui.rounded(this@avatarView, U.avatarColor(seed), if (circle) sizeDp / 2f else sizeDp * 0.24f)
@@ -524,6 +524,12 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
         row.setOnClickListener { store.theme = k; recreate() }
         tcard.addView(row)
     }
+    val dynrow = Ui.hbox(this)
+    dynrow.setPadding(0, dp(10), 0, dp(10))
+    dynrow.addView(Ui.label(this, "Material You 动态取色（Android 12+）", 13.5f, pal.text, false).also { it.layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
+    dynrow.addView(Ui.label(this, if (store.dynamicColor) "已开启" else "已关闭", 12.5f, if (store.dynamicColor) pal.accent else pal.fgMuted(), true))
+    dynrow.setOnClickListener { store.dynamicColor = !store.dynamicColor; recreate() }
+    tcard.addView(dynrow)
     col.addView(tcard)
 
     // 接口与网络
@@ -549,12 +555,22 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     scard.addView(clr, LinearLayout.LayoutParams(-1, -2))
     col.addView(scard)
 
+    // 退出软件（仅关闭应用，不包含任何系统电源动作）
+    col.addView(sectionTitle("应用"))
+    val exit = Ui.button(this, "退出软件", 13.5f, pal.red, pal.card, 18f, 14, 10, true, pal.border)
+    exit.setOnClickListener {
+        Api.clearCache()
+        finishAffinity()
+    }
+    col.addView(exit)
+    col.addView(Ui.label(this, "仅关闭码仓；不会执行关机、重启、睡眠或锁屏。", 11.8f, pal.fgMuted(), false).also { it.setPadding(0, dp(6), 0, 0) })
+
     // 关于
     col.addView(sectionTitle("关于"))
     val about = card(14, 12)
-    about.addView(Ui.label(this, "码仓 v5.27.0 · 原生安卓版", 14f, pal.text, true))
+    about.addView(Ui.label(this, "码仓 v5.28.0 · 原生安卓版", 14f, pal.text, true))
     about.addView(Ui.spacer(this, 3))
-    about.addView(Ui.label(this, "Kotlin + Android Framework 视图自绘，不内嵌 WebView / 不使用 AndroidX / Compose。数据来自 GitHub REST API。界面与功能对标上游码仓（A-9420/zh-github，MIT 许可）。", 12.3f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f); Ui.fills(it) })
+    about.addView(Ui.label(this, "Kotlin + Android Framework 视图自绘，不内嵌 WebView / 不使用 AndroidX / Compose。数据来自 GitHub REST API。界面与功能对标上游码仓（A-9420/zh-github，MIT 许可）；采用澎湃 4 骨架 + Material You 3 / M3 Expressive 圆角与色调，随包分发开源思源黑体 CN，并支持 Android 12+ 动态取色。", 12.3f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f); Ui.fills(it) })
     about.addView(Ui.spacer(this, 8))
     val brow = Ui.hbox(this)
     val b1 = Ui.button(this, "上游项目", 12f, pal.accent, pal.accentSoft, 8f, 10, 6, true)
@@ -566,7 +582,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     about.addView(brow)
     col.addView(about)
     col.addView(Ui.spacer(this, 8))
-    val foot = Ui.label(this, "码仓 v5.27.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
+    val foot = Ui.label(this, "码仓 v5.28.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
     foot.gravity = Gravity.CENTER_HORIZONTAL
     col.addView(foot)
 }

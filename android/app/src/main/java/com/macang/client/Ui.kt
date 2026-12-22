@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
@@ -23,17 +24,52 @@ class Palette(
     val red: Int, val green: Int, val warn: Int,
 )
 
-fun palette(dark: Boolean): Palette = if (dark) Palette(
-    dark = true,
-    bg = 0xFF0D1117.toInt(), sidebar = 0xFF010409.toInt(), card = 0xFF161B22.toInt(), card2 = 0xFF21262D.toInt(),
-    border = 0xFF30363D.toInt(), text = 0xFFE6EDF3.toInt(), text2 = 0xFFB1BAC4.toInt(), muted = 0xFF8B949E.toInt(),
-    accent = 0xFF4493F8.toInt(), accentSoft = 0xFF121D2F.toInt(), red = 0xFFF85149.toInt(), green = 0xFF3FB950.toInt(), warn = 0xFFD29922.toInt(),
-) else Palette(
-    dark = false,
-    bg = 0xFFFFFFFF.toInt(), sidebar = 0xFFF6F8FA.toInt(), card = 0xFFFFFFFF.toInt(), card2 = 0xFFF6F8FA.toInt(),
-    border = 0xFFD0D7DE.toInt(), text = 0xFF1F2328.toInt(), text2 = 0xFF59636E.toInt(), muted = 0xFF6E7781.toInt(),
-    accent = 0xFF0969DA.toInt(), accentSoft = 0xFFDDF4FF.toInt(), red = 0xFFCF222E.toInt(), green = 0xFF1A7F37.toInt(), warn = 0xFF9A6700.toInt(),
-)
+fun dynamicSeed(ctx: Context): Int? {
+    if (Build.VERSION.SDK_INT < 31) return null
+    return try {
+        ctx.resources.getColor(android.R.color.system_accent1_500, ctx.theme)
+    } catch (_: Throwable) { null }
+}
+
+fun palette(dark: Boolean, dynamic: Int? = null): Palette {
+    if (dark) {
+        val bg = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.88f) } ?: 0xFF141218.toInt()
+        val card = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.82f) } ?: 0xFF1D1B20.toInt()
+        val acc = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.18f) } ?: 0xFF8A70D6.toInt()
+        return Palette(
+            dark = true, bg = bg, sidebar = mix(bg, 0xFF000000.toInt(), 0.35f),
+            card = card, card2 = mix(card, 0xFFFFFFFF.toInt(), 0.08f),
+            border = mix(bg, 0xFFFFFFFF.toInt(), 0.20f), text = 0xFFE6E0E9.toInt(), text2 = 0xFFCAC4D0.toInt(), muted = 0xFFA8A2B0.toInt(),
+            accent = acc, accentSoft = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.62f) } ?: 0xFF4F378B.toInt(),
+            red = 0xFFFFB4AB.toInt(), green = 0xFF6DD58C.toInt(), warn = 0xFFFFD8A0.toInt(),
+        )
+    } else {
+        val bg = dynamic?.let { mix(it, 0xFFFFFFFF.toInt(), 0.94f) } ?: 0xFFFEF7FF.toInt()
+        val card = dynamic?.let { mix(it, 0xFFFFFFFF.toInt(), 0.985f) } ?: 0xFFFFFFFF.toInt()
+        val acc = dynamic?.let { mix(it, 0xFF000000.toInt(), 0.28f) } ?: 0xFF6750A4.toInt()
+        return Palette(
+            dark = false, bg = bg, sidebar = mix(bg, acc, 0.05f),
+            card = card, card2 = mix(bg, acc, 0.09f),
+            border = mix(bg, 0xFF000000.toInt(), 0.16f), text = 0xFF1D1B20.toInt(), text2 = 0xFF49454F.toInt(), muted = 0xFF625E6A.toInt(),
+            accent = acc, accentSoft = dynamic?.let { mix(it, 0xFFFFFFFF.toInt(), 0.78f) } ?: 0xFFEADDFF.toInt(),
+            red = 0xFFBA1A1A.toInt(), green = 0xFF146C2E.toInt(), warn = 0xFF7A5900.toInt(),
+        )
+    }
+}
+
+object AppFonts {
+    private var regular: Typeface? = null
+    private var bold: Typeface? = null
+    fun init(ctx: Context) {
+        if (regular != null) return
+        regular = try { Typeface.createFromAsset(ctx.assets, "fonts/SourceHanSansCN-Regular.otf") } catch (_: Throwable) { Typeface.DEFAULT }
+        bold = try { Typeface.createFromAsset(ctx.assets, "fonts/SourceHanSansCN-Bold.otf") } catch (_: Throwable) { Typeface.DEFAULT_BOLD }
+    }
+    fun get(ctx: Context, isBold: Boolean): Typeface {
+        init(ctx)
+        return if (isBold) (bold ?: Typeface.DEFAULT_BOLD) else (regular ?: Typeface.DEFAULT)
+    }
+}
 
 fun mix(c1: Int, c2: Int, t: Float): Int {
     val f = { a: Int, b: Int -> (a * (1 - t) + b * t + 0.5f).toInt().coerceIn(0, 255) }
@@ -60,7 +96,7 @@ object Ui {
         t.text = text
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         t.setTextColor(color)
-        t.typeface = if (bold) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
+        t.typeface = AppFonts.get(ctx, bold)
         t.setLineSpacing(0f, 1.12f)
         t.includeFontPadding = false
         return t
@@ -79,7 +115,7 @@ object Ui {
         t.text = text
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
         t.setTextColor(fg)
-        t.typeface = if (bold) Typeface.create(Typeface.DEFAULT, Typeface.BOLD) else Typeface.DEFAULT
+        t.typeface = AppFonts.get(ctx, bold)
         t.gravity = Gravity.CENTER
         t.includeFontPadding = false
         t.setPadding(ctx.dp(padH), ctx.dp(padV), ctx.dp(padH), ctx.dp(padV))
@@ -110,7 +146,7 @@ object Ui {
         return l
     }
 
-    fun card(ctx: Context, pal: Palette, radiusDp: Float = 14f): LinearLayout {
+    fun card(ctx: Context, pal: Palette, radiusDp: Float = 22f): LinearLayout {
         val l = vbox(ctx, 14, 12)
         l.background = rounded(ctx, pal.card, radiusDp, pal.border, 1f)
         l.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
