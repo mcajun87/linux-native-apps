@@ -19,7 +19,7 @@
 | `foobar2000-plus-native` | foobar2000 Plus 1.0.0 | Rust + GTK3 + ffmpeg/ffplay | 深色现代界面：播放列表、标签编辑、FLAC/MP3/WAV/OGG/Opus/AAC 转换、EBU R128 响度分析 |
 | `thinkpad-native` | ThinkPad 电脑管家 2.0.1 | Rust + GTK3 | 电池养护、散热与性能、硬件信息、启动项、设置；常驻约 15–17 MB |
 | `sogou-ime` | 搜狗风格输入法 1.2.0 | Fcitx5 + GTK3 | 150 万词大词库（22.04 兼容 v1 格式）、全拼/7 套双拼、云拼音/预测/模糊音、深浅圆角皮肤、新版设置面板 |
-| `huorong-native` | 火绒安全软件 1.0.0 | Rust + GTK3 | 病毒查杀、隔离区、文件粉碎、启动项管理、系统基线检查 |
+| `huorong-native` | 火绒安全软件 2.0.0 | Rust + GTK3 | 在 1.0 病毒查杀/隔离/粉碎/启动项基础上并入 QWGuard 功能语义：硬件检测（CPU/内存/磁盘/温度/GPU）、系统清理（勾选/预演/二次确认/系统目录护栏）、启动项与持久化只读查杀（autostart/systemd/cron/Shell）、内置特征+PE/脚本启发式、可选 VirusTotal 云查（仅 SHA-256）、信任区/隔离区、防御体检（ASLR/防火墙/kptr_restrict/dmesg_restrict/perf_event_paranoid/AppArmor/Secure Boot）、严格模式密码逐项验密、deb + AppImage；无任何关机/重启/睡眠/锁屏动作 |
 | `daily-checkin-native` | 每日签到 Linux 原生版 1.0.0 | Rust + GTK3 | 按 kgwl886/daily-checkin 源码语义重做：多站点自动签到、自定义规则编辑、运行日志与定时执行 |
 | `jvideo-native` | Jvideo 影音中心 0.13.0 | Rust + GTK3 + Cairo | 以 deepfry666/jvideo 六模式为底座，合并 margbug01/MyDouyin 与 yuchen0x1/HongGuo-PC：B站/网易云/番茄/微信读书 + 抖音匿名推荐流(a_bogus+SM3)与原生播放 + 红果六标签真实目录/双源搜索/详情选集/分集解析播放与后台下载管理；原 `mydouyin-native`、`hongguo-native` 已合并并删除 |
 | `openhands-native` | OpenHands Agent Canvas 原生版 1.0.0 | Rust + GTK3 | 按 OpenHands Agent Canvas 重做的开发控制中心：仓库/会话/自动化任务管理，无 WebView |
