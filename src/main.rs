@@ -1,6 +1,8 @@
 mod app;
 mod canvas;
 mod dock;
+mod checkin;
+mod invite;
 mod connect;
 mod css;
 mod model;
@@ -18,7 +20,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use ui::Ui;
 
-const APP_VERSION: &str = "3.5.0";
+const APP_VERSION: &str = "3.6.0";
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -35,6 +37,12 @@ fn main() {
     if args.iter().any(|a| a == "--list-wallpapers") {
         wallpaper::cli_list();
         return;
+    }
+    if args.len() > 1 && args[1].starts_with("--checkin") {
+        if let Some(code) = checkin::cli(&args) { std::process::exit(code); }
+    }
+    if args.len() > 1 && args[1].starts_with("--invite") {
+        if let Some(code) = invite::cli(&args) { std::process::exit(code); }
     }
     if args.len() > 1 && args[1].starts_with("--connect") {
         if let Some(code) = connect::cli(&args) { std::process::exit(code); }
@@ -77,6 +85,14 @@ fn main() {
     provider.load_from_data(css::CSS.as_bytes()).unwrap_or_else(|e| eprintln!("CSS 警告：{}", e.message()));
     if let Some(screen) = gdk::Screen::default() {
         gtk::StyleContext::add_provider_for_screen(&screen, &provider, STYLE_PROVIDER_PRIORITY_APPLICATION);
+    }
+    if args.iter().any(|a| a == "--checkin-gui") {
+        checkin::ui::run_standalone();
+        return;
+    }
+    if args.iter().any(|a| a == "--invite-gui") {
+        invite::ui::run_standalone();
+        return;
     }
     if args.iter().any(|a| a == "--connect-gui") {
         connect::ui::run_standalone();
@@ -151,6 +167,12 @@ fn main() {
     canvas::boot_background();
     dock::boot_background();
     connect::boot_background();
+    if args.iter().any(|a| a == "--checkin-open") {
+        checkin::ui::open_window(Some(&ui.window));
+    }
+    if args.iter().any(|a| a == "--invite-open") {
+        invite::ui::open_window(Some(&ui.window));
+    }
     if args.iter().any(|a| a == "--connect-open") {
         connect::ui::open_window(Some(&ui.window));
     }

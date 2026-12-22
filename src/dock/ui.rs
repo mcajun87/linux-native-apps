@@ -17,6 +17,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 const CSS: &str = r#"
+* { font-family: "Source Han Sans CN","Source Han Sans SC","Noto Sans CJK SC","DejaVu Sans",sans-serif; }
 .dc-win { background-color: #0d1017; }
 .dc-win label { color: #e6ebf5; }
 .dc-head { background-color: #111623; border-bottom: 1px solid #232b3d; padding: 10px 14px; }
