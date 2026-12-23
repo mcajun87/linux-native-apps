@@ -43,7 +43,7 @@ export LD_LIBRARY_PATH="$HERE/usr/lib:${LD_LIBRARY_PATH:-}"
 exec "$HERE/usr/bin/huorong-security-native" "$@"
 EOF
 chmod +x "$APPDIR/AppRun"
-TOOL="${APPIMAGETOOL:-/tmp/squashfs-root/AppRun}"
+TOOL="${APPIMAGETOOL:-/home/user/.local/lib/squashfs-root/AppRun}"
 mkdir -p dist
 ARCH=x86_64 "$TOOL" "$APPDIR" "dist/huorong-security-native_${VER}_x86_64.AppImage"
 chmod +x "dist/huorong-security-native_${VER}_x86_64.AppImage"
