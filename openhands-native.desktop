@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=OpenHands Agent Canvas
+Comment=OpenHands Agent Canvas 原生版（纯 Rust + GTK3）
+Exec=openhands-native
+Icon=openhands-native
+Terminal=false
+Categories=Development;Utility;
+StartupWMClass=openhands-native
