@@ -37,10 +37,10 @@ class GlyphView(ctx: Context, private val name: String, private val tint: Int, p
                 val path = Path(); path.moveTo(l + iw * .08f, b - ih * .2f); path.lineTo(l + iw * .38f, t + ih * .5f); path.lineTo(l + iw * .58f, t + ih * .72f); path.lineTo(l + iw * .74f, t + ih * .54f); path.lineTo(r - iw * .06f, b - ih * .24f); canvas.drawPath(path, p)
             }
             "private" -> {
-                canvas.drawLine(l + iw * .12f, t + ih * .44f, r - iw * .12f, t + ih * .44f, p)
-                val path = Path(); path.moveTo(l + iw * .3f, t + ih * .44f); path.lineTo(l + iw * .34f, t + ih * .12f); path.lineTo(r - iw * .34f, t + ih * .12f); path.lineTo(r - iw * .3f, t + ih * .44f); canvas.drawPath(path, p)
-                canvas.drawCircle(l + iw * .32f, t + ih * .72f, iw * .13f, p); canvas.drawCircle(r - iw * .32f, t + ih * .72f, iw * .13f, p)
-                canvas.drawLine(l + iw * .45f, t + ih * .72f, r - iw * .45f, t + ih * .72f, p)
+                val brim = Path(); brim.moveTo(l + iw * .04f, t + ih * .46f); brim.quadTo(l + iw * .5f, t + ih * .56f, r - iw * .04f, t + ih * .46f); canvas.drawPath(brim, p)
+                val crown = Path(); crown.moveTo(l + iw * .26f, t + ih * .46f); crown.lineTo(l + iw * .32f, t + ih * .12f); crown.lineTo(r - iw * .32f, t + ih * .12f); crown.lineTo(r - iw * .26f, t + ih * .46f); canvas.drawPath(crown, p)
+                canvas.drawCircle(l + iw * .32f, t + ih * .72f, iw * .14f, p); canvas.drawCircle(r - iw * .32f, t + ih * .72f, iw * .14f, p)
+                canvas.drawLine(l + iw * .46f, t + ih * .72f, r - iw * .46f, t + ih * .72f, p)
             }
             "speaker" -> {
                 val path = Path(); path.moveTo(l + iw * .08f, t + ih * .38f); path.lineTo(l + iw * .32f, t + ih * .38f); path.lineTo(l + iw * .58f, t + ih * .14f); path.lineTo(l + iw * .58f, b - ih * .14f); path.lineTo(l + iw * .32f, t + ih * .62f); path.lineTo(l + iw * .08f, t + ih * .62f); path.close(); canvas.drawPath(path, p)
@@ -83,7 +83,11 @@ class GlyphView(ctx: Context, private val name: String, private val tint: Int, p
             "grid" -> { for (i in 0..1) for (j in 0..1) { val x = l + iw * (.08f + .52f * i); val y = t + ih * (.08f + .52f * j); canvas.drawRoundRect(RectF(x, y, x + iw * .32f, y + ih * .32f), iw * .09f, iw * .09f, p) } }
             "clock" -> { canvas.drawCircle(l + iw * .5f, t + ih * .5f, iw * .4f, p); canvas.drawLine(l + iw * .5f, t + ih * .5f, l + iw * .5f, t + ih * .26f, p); canvas.drawLine(l + iw * .5f, t + ih * .5f, l + iw * .68f, t + ih * .6f, p) }
             "chart" -> { canvas.drawLine(l + iw * .1f, b, r - iw * .1f, b, p); for (i in 0..2) { val x = l + iw * (.24f + .26f * i); val hh = ih * (.3f + .2f * i); canvas.drawRoundRect(RectF(x - iw * .06f, b - hh, x + iw * .06f, b), iw * .04f, iw * .04f, p) } }
-            "wand" -> { val cx = l + iw * .42f; val cy = t + ih * .42f; canvas.drawCircle(cx, cy, iw * .26f, p); canvas.drawLine(cx + iw * .18f, cy + ih * .18f, r, b, p); canvas.drawCircle(l + iw * .08f, t + ih * .1f, iw * .06f, p) }
+            "wand" -> {
+                canvas.drawLine(l + iw * .1f, b - ih * .08f, r - iw * .16f, t + ih * .16f, p)
+                val sx = l + iw * .3f; val sy = t + ih * .22f; val sp = Path(); sp.moveTo(sx, sy - ih * .15f); sp.quadTo(sx, sy, sx + iw * .15f, sy); sp.quadTo(sx, sy, sx, sy + ih * .15f); sp.quadTo(sx, sy, sx - iw * .15f, sy); sp.quadTo(sx, sy, sx, sy - ih * .15f); canvas.drawPath(sp, p)
+                p.style = Paint.Style.FILL; canvas.drawCircle(r - iw * .16f, t + ih * .24f, iw * .055f, p); canvas.drawCircle(l + iw * .2f, t + ih * .64f, iw * .045f, p); p.style = Paint.Style.STROKE
+            }
             "code" -> { val a = Path(); a.moveTo(l + iw * .32f, t + ih * .22f); a.lineTo(l + iw * .08f, t + ih * .5f); a.lineTo(l + iw * .32f, b - ih * .22f); canvas.drawPath(a, p); val b1 = Path(); b1.moveTo(r - iw * .32f, t + ih * .22f); b1.lineTo(r - iw * .08f, t + ih * .5f); b1.lineTo(r - iw * .32f, b - ih * .22f); canvas.drawPath(b1, p); canvas.drawLine(l + iw * .56f, t + ih * .14f, l + iw * .44f, b - ih * .14f, p) }
             "edit" -> { canvas.drawLine(l + iw * .12f, b - ih * .12f, l + iw * .2f, b - ih * .38f, p); canvas.drawLine(l + iw * .2f, b - ih * .38f, r - iw * .22f, t + ih * .14f, p); canvas.drawLine(r - iw * .22f, t + ih * .14f, r - iw * .08f, t + ih * .28f, p); canvas.drawLine(r - iw * .08f, t + ih * .28f, l + iw * .38f, b - ih * .24f, p); canvas.drawLine(l + iw * .12f, b - ih * .12f, r - iw * .08f, b - ih * .12f, p) }
             "star" -> { val path = Path(); val cx = l + iw * .5f; val cy = t + ih * .52f; for (i in 0 until 10) { val ang = Math.toRadians((-90 + i * 36).toDouble()); val rad = if (i % 2 == 0) iw * .42f else iw * .19f; val x = cx + Math.cos(ang).toFloat() * rad; val y = cy + Math.sin(ang).toFloat() * rad; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }; path.close(); canvas.drawPath(path, p) }
