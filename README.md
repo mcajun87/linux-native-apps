@@ -237,3 +237,8 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.1.0_amd64.d
 - **插件市场**：切换为官方 format 1 社区索引 `awesome-dsh-plugin.com/index.json`（实测 8980 条、23 个分类），支持搜索、分类胶囊、综合/星标/下载/最近排序与分页加载；修复 gzip 二次读流问题，备用源 jsDelivr `dsh-plugin-catalog`。
 - **圆角与尺寸收紧（样式语言不变）**：卡片 22→18、输入框 28→20~22、底部导航 30→24、按钮 16→14、弹层 26→22；顶栏按钮 40→36dp，欢迎页标题 22→20，更多页/设置页/抽屉/模型弹层行高与图标整体缩小，参考千问 / Grok / Gemini / 纳米AI 的紧凑比例。
 - 构建：`versionCode 720 / versionName 6.12.0`，`aapt` 与 `apksigner` 校验通过。
+
+## Android v6.13.0（2026-12-23）
+- **按官方 ui-radius / web-styling 继续收敛**：卡片统一 R16（原 18/20），边框改 0.75dp 低对比中性线，分区标题间距收紧。
+- **减少满屏蓝色**：更多页图标改中性色 + 中性 Tonal 底；提示卡、技能中枢、内置版徽章、社区市场标题改中性灰阶；强调色只留在选中态、主按钮与发送键。
+- 构建：`versionCode 730 / versionName 6.13.0`，`aapt` 与 `apksigner` 校验通过。

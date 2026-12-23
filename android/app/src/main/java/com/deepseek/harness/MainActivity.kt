@@ -45,7 +45,7 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.12.0"; const val TOKEN_LIMIT = 1_000_000L
+        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.13.0"; const val TOKEN_LIMIT = 1_000_000L
         val MODELS = listOf("deepseek-chat" to "DeepSeek V4.1 通用对话", "deepseek-reasoner" to "DeepSeek V4.1 深度思考", "deepseek-v4-1-flash-261017" to "DeepSeek V4.1 Flash")
         val NAV = listOf("插件" to "grid", "自动化任务" to "clock", "上下文洞察" to "chart", "技能中枢" to "wand", "记忆系统" to "sparkle", "更多" to "more")
         // 官方仓库 deepseek-ai/deepseek-harness 的真实组合包（packages/util/official-bundles/src/bundles.ts + 各包 locale/zh.json）
@@ -98,7 +98,7 @@ class MainActivity : Activity() {
     data class SkillItem(val name: String, val desc: String, val cat: String)
 
     private var dark = false; private var accent = Color.parseColor("#4D6BFE"); private var soft = Color.parseColor("#E4E9FF")
-    private var bg = Color.parseColor("#F6F7FB"); private var card = Color.WHITE; private var text = Color.parseColor("#181A20"); private var muted = Color.parseColor("#6C7280"); private var stroke = Color.parseColor("#E4E7EF")
+    private var bg = Color.parseColor("#F6F7FB"); private var card = Color.WHITE; private var text = Color.parseColor("#181A20"); private var muted = Color.parseColor("#6C7280"); private var stroke = Color.parseColor("#E4E7EF"); private var tint = Color.parseColor("#F0F1F5")
     private var page = 0 // 0 对话/会话, 1 插件, 2 自动化, 3 上下文洞察, 4 技能, 5 记忆, 6 更多, 7 设置
     private var chatTab = 0 // 0 对话 1 轨迹
     private var drawerOpen = false; private var sending = false; private var modelIdx = 0
@@ -207,15 +207,15 @@ class MainActivity : Activity() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE); val dyn = p.getBoolean("dynamic", true) && Build.VERSION.SDK_INT >= 31
         if (dark) { bg = Color.parseColor("#0E1015"); card = Color.parseColor("#1A1C22"); text = Color.parseColor("#F2F4F8"); muted = Color.parseColor("#9AA1B0"); stroke = Color.parseColor("#2A2D36") } else { bg = Color.parseColor("#F4F5F9"); card = Color.WHITE; text = Color.parseColor("#181A20"); muted = Color.parseColor("#6C7280"); stroke = Color.parseColor("#ECEDF2") }
         if (dyn) { accent = runCatching { getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_500) }.getOrDefault(Color.parseColor(if (dark) "#A8B8FF" else "#4D6BFE")) } else { accent = Color.parseColor(if (dark) "#A8B8FF" else "#4D6BFE") }
-        soft = blend(accent, card, if (dark) 0.22f else 0.14f)
+        soft = blend(accent, card, if (dark) 0.22f else 0.14f); tint = blend(muted, card, if (dark) 0.18f else 0.10f)
         runCatching { window.statusBarColor = bg; window.navigationBarColor = bg; if (Build.VERSION.SDK_INT >= 23) { var fl = window.decorView.systemUiVisibility; fl = if (dark) fl and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() else fl or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; if (Build.VERSION.SDK_INT >= 26) fl = if (dark) fl and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv() else fl or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR; window.decorView.systemUiVisibility = fl } }
     }
     private fun blend(a: Int, b: Int, f: Float): Int { val r = (Color.red(a) * f + Color.red(b) * (1 - f)).toInt(); val g = (Color.green(a) * f + Color.green(b) * (1 - f)).toInt(); val bl = (Color.blue(a) * f + Color.blue(b) * (1 - f)).toInt(); return Color.rgb(r, g, bl) }
     private fun dfmt(p: String, t: Long): String = android.text.format.DateFormat.format(p, t).toString()
     private fun dp(v: Int) = (v * resources.displayMetrics.density + .5f).toInt()
-    private fun round(c: Int, r: Int, sc: Int? = null): GradientDrawable { val g = GradientDrawable(); g.cornerRadius = dp(r).toFloat(); g.setColor(c); if (sc != null) g.setStroke(dp(1), sc); return g }
+    private fun round(c: Int, r: Int, sc: Int? = null): GradientDrawable { val g = GradientDrawable(); g.cornerRadius = dp(r).toFloat(); g.setColor(c); if (sc != null) g.setStroke((0.75f * resources.displayMetrics.density + .5f).toInt().coerceAtLeast(1), sc); return g }
     private fun tv(s: String, sz: Float = 14f, bold: Boolean = false, c: Int = text): TextView { val v = TextView(this); v.text = s; v.textSize = sz * fontScale; v.setTextColor(c); v.setLineSpacing(0f, 1.15f); val f = if (bold) fBold else fReg; if (f != null) v.typeface = f; return v }
-    private fun cardView(pad: Int = 13): LinearLayout { val l = LinearLayout(this); l.orientation = LinearLayout.VERTICAL; l.setPadding(dp(pad), dp(pad), dp(pad), dp(pad)); l.background = round(card, 18, stroke); return l }
+    private fun cardView(pad: Int = 13): LinearLayout { val l = LinearLayout(this); l.orientation = LinearLayout.VERTICAL; l.setPadding(dp(pad), dp(pad), dp(pad), dp(pad)); l.background = round(card, 16, stroke); return l }
     private fun pill(s: String, sel: Boolean, fn: () -> Unit): TextView { val v = tv(s, 11.5f, true, if (sel) accent else muted); v.gravity = Gravity.CENTER; v.setPadding(dp(10), dp(6), dp(10), dp(6)); v.background = round(if (sel) soft else card, 100, if (sel) soft else stroke); v.setOnClickListener { haptic(it); fn() }; return v }
     private fun btn(s: String, primary: Boolean, fn: () -> Unit): TextView { val v = tv(s, 13.5f, true, if (primary) Color.WHITE else text); v.gravity = Gravity.CENTER; v.setPadding(dp(12), dp(10), dp(12), dp(10)); v.background = round(if (primary) accent else card, 14, if (primary) accent else stroke); v.setOnClickListener { haptic(it); fn() }; return v }
     private fun icon(name: String, sizeDp: Int = 20, c: Int = text, boxColor: Int = 0, fn: ((View) -> Unit)? = null): GlyphView {
@@ -392,9 +392,9 @@ class MainActivity : Activity() {
             body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         }
         val insp = LinearLayout(this); insp.orientation = LinearLayout.HORIZONTAL; insp.gravity = Gravity.CENTER_VERTICAL; insp.setPadding(dp(10), dp(7), dp(8), dp(7)); insp.background = round(soft, 14)
-        insp.addView(icon("shuffle", 17, accent), LinearLayout.LayoutParams(dp(22), dp(22)))
+        insp.addView(icon("shuffle", 16, muted), LinearLayout.LayoutParams(dp(22), dp(22)))
         val curQ = welcomeSuggestions[(System.currentTimeMillis() / 1000L % welcomeSuggestions.size).toInt()]
-        insp.addView(tv("随机灵感：$curQ", 12f, true, accent).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(8), 0, dp(6), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        insp.addView(tv("随机灵感：$curQ", 12f, true, text).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(dp(8), 0, dp(6), 0) }, LinearLayout.LayoutParams(0, -2, 1f))
         insp.addView(tv("换一个", 11f, true, accent).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); background = round(card, 100, stroke); setOnClickListener { val list = welcomeSuggestions.filter { !it.contains(curQ) }; val q = list.randomOrNull() ?: welcomeSuggestions.random(); inputBox?.setText(q); inputBox?.setSelection(q.length); toast("已填入一条随机灵感") } })
         body.addView(insp, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
     }
@@ -561,7 +561,7 @@ class MainActivity : Activity() {
         return row
     }
     private fun sectionLabel(body: LinearLayout, title: String, sub: String = "") {
-        val h = LinearLayout(this); h.orientation = LinearLayout.VERTICAL; h.setPadding(dp(3), dp(10), dp(4), dp(5))
+        val h = LinearLayout(this); h.orientation = LinearLayout.VERTICAL; h.setPadding(dp(3), dp(8), dp(4), dp(4))
         h.addView(tv(title, 12f, true, muted)); if (sub.isNotBlank()) h.addView(tv(sub, 10.5f, false, muted).apply { setPadding(0, dp(2), 0, 0) })
         body.addView(h, LinearLayout.LayoutParams(-1, -2))
     }
@@ -593,7 +593,7 @@ class MainActivity : Activity() {
         val mr = LinearLayout(this); mr.orientation = LinearLayout.HORIZONTAL; mr.gravity = Gravity.CENTER_VERTICAL
         mr.addView(icon("grid", 17, accent, card), LinearLayout.LayoutParams(dp(34), dp(34)))
         val mc = LinearLayout(this); mc.orientation = LinearLayout.VERTICAL; mc.setPadding(dp(9), 0, 0, 0)
-        mc.addView(tv("社区插件市场 · awesome-dsh-plugin", 13.5f, true, accent)); mc.addView(tv("官方 format 1 索引 · 8980 个真实社区插件 · GitHub / npm 来源", 11f, false, muted).apply { setPadding(0, dp(2), 0, 0) })
+        mc.addView(tv("社区插件市场 · awesome-dsh-plugin", 13.5f, true, text)); mc.addView(tv("官方 format 1 索引 · 8980 个真实社区插件 · GitHub / npm 来源", 11f, false, muted).apply { setPadding(0, dp(2), 0, 0) })
         mr.addView(mc, LinearLayout.LayoutParams(0, -2, 1f)); mr.addView(icon("chevron", 13, accent), LinearLayout.LayoutParams(dp(17), dp(17))); marketCard.addView(mr)
         marketCard.setOnClickListener { haptic(it); pluginMarketOpen = true; render() }; body.addView(marketCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
         sectionLabel(body, "官方可选组合包 · ${PLG_OFFICIAL.size}", "随桌面端安装、默认关闭；点按查看包名与桌面端启用命令（Android 不执行插件进程）")
@@ -739,7 +739,7 @@ class MainActivity : Activity() {
     private fun renderContext(body: LinearLayout) {
         val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL; head.setPadding(dp(2), dp(10), dp(2), dp(4))
         head.addView(tv("上下文洞察", 21f, true, text)); head.addView(tv("⚙ 插件设置", 11.5f, true, text).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = round(card, 100, stroke); setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("上下文洞察设置").setMessage("统计口径：基于本机会话消息估算 token（中文约 0.62/字，英文约 0.28/词）；费用按 DeepSeek 参考价估算，仅作展示。").setPositiveButton("知道了", null).show() } }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
-        head.addView(tv("内置版 v0.99.1", 11.5f, true, accent).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = round(soft, 100); setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("上下文洞察").setMessage("上下文洞察为应用内置统计模块，随 DeepSeek Harness 应用版本一起更新，无需单独下载插件。").setPositiveButton("知道了", null).show() } }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }); body.addView(head)
+        head.addView(tv("内置版 v0.99.1", 11.5f, true, muted).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = round(tint, 100); setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("上下文洞察").setMessage("上下文洞察为应用内置统计模块，随 DeepSeek Harness 应用版本一起更新，无需单独下载插件。").setPositiveButton("知道了", null).show() } }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }); body.addView(head)
         val liveRow = LinearLayout(this); liveRow.orientation = LinearLayout.HORIZONTAL; liveRow.gravity = Gravity.CENTER_VERTICAL
         val dot = View(this); dot.background = round(accent, 100); liveRow.addView(dot, LinearLayout.LayoutParams(dp(6), dp(6)).apply { rightMargin = dp(6) })
         liveRow.addView(tv("本机估算 · 随会话实时统计", 11.5f, false, muted)); body.addView(liveRow, LinearLayout.LayoutParams(-2, -2))
@@ -759,7 +759,7 @@ class MainActivity : Activity() {
         val cost = (totalT * 0.55 * 2.0 + (thinkT + replyT) * 8.0) / 1_000_000.0
         val rounds = ss.sumOf { it.msgs.count { m -> m.role == "user" } }; var activeMs = 0L; ss.forEach { se -> val ts = se.msgs.map { it.ts }; if (ts.size >= 2) activeMs += (ts.maxOrNull()!! - ts.minOrNull()!!) }
         val activeMin = activeMs / 60000L; val durTxt = if (activeMin >= 60) "${activeMin / 60}小时${activeMin % 60}分钟" else "${activeMin}分钟"
-        fun kpi(title: String, value: String, sub: String): LinearLayout { val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL; c.gravity = Gravity.CENTER; c.minimumHeight = dp(94); c.setPadding(dp(8), dp(10), dp(8), dp(10)); c.background = round(card, 18, stroke); c.addView(tv(title, 11f, false, muted).apply { gravity = Gravity.CENTER }); c.addView(tv(value, 20f, true, text).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(3)); maxLines = 1 }); c.addView(tv(sub, 10.5f, false, muted).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); return c }
+        fun kpi(title: String, value: String, sub: String): LinearLayout { val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL; c.gravity = Gravity.CENTER; c.minimumHeight = dp(94); c.setPadding(dp(8), dp(10), dp(8), dp(10)); c.background = round(card, 16, stroke); c.addView(tv(title, 11f, false, muted).apply { gravity = Gravity.CENTER }); c.addView(tv(value, 20f, true, text).apply { gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(3)); maxLines = 1 }); c.addView(tv(sub, 10.5f, false, muted).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); return c }
         fun kpiRow(a: LinearLayout, b: LinearLayout) { val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.setPadding(0, dp(8), 0, 0); r.addView(a, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) }); r.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5) }); body.addView(r) }
         kpiRow(kpi("全部会话", "${ss.size}", "其中已归档 0 个"), kpi("Token 消耗", fmtTok(totalRaw), "轮次 $rounds"))
         kpiRow(kpi("预估费用", "¥${"%.2f".format(cost)}", "已计价 ${ss.size}/${ss.size} 个会话"), kpi("缓存命中", "0.00%", "含 0 个会话"))
@@ -882,7 +882,7 @@ class MainActivity : Activity() {
     }
     private fun renderSkills(body: LinearLayout) {
         val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL; head.setPadding(dp(2), dp(12), dp(2), dp(4))
-        head.addView(tv("✧", 20f, true, accent)); head.addView(tv(" 技能中枢", 19f, true, text)); head.addView(tv(" v0.3.41", 10.5f, false, muted).apply { setPadding(dp(6), dp(6), dp(6), 0) }); head.addView(tv("共 ${allSkillItems().size} 个技能", 11.5f, false, muted).apply { setPadding(dp(10), dp(5), dp(10), dp(5)); background = round(if (dark) 0xFF2A3040.toInt() else 0xFFF0F2F7.toInt(), 100) }); body.addView(head)
+        head.addView(tv("✧", 19f, true, muted)); head.addView(tv(" 技能中枢", 19f, true, text)); head.addView(tv(" v0.3.41", 10.5f, false, muted).apply { setPadding(dp(6), dp(6), dp(6), 0) }); head.addView(tv("共 ${allSkillItems().size} 个技能", 11.5f, false, muted).apply { setPadding(dp(10), dp(5), dp(10), dp(5)); background = round(if (dark) 0xFF2A3040.toInt() else 0xFFF0F2F7.toInt(), 100) }); body.addView(head)
         val act = LinearLayout(this); act.orientation = LinearLayout.HORIZONTAL; act.gravity = Gravity.CENTER_VERTICAL; act.setPadding(0, dp(8), 0, dp(8))
         fun actionPill(label: String, primary: Boolean, fn: () -> Unit): TextView { val v = tv(label, 12.5f, true, if (primary) Color.WHITE else text); v.gravity = Gravity.CENTER; v.setPadding(dp(12), 0, dp(12), 0); v.background = round(if (primary) accent else card, 100, if (primary) accent else stroke); v.setOnClickListener { haptic(it); fn() }; return v }
         act.addView(actionPill("编辑", false) { toast("技能清单已启用 ${skills.size} 项") }, LinearLayout.LayoutParams(-2, dp(36)))
@@ -936,7 +936,7 @@ class MainActivity : Activity() {
             items.forEachIndexed { i, (t, d, icfn) ->
                 val (ic, fn) = icfn
                 val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(dp(10), dp(8), dp(10), dp(8))
-                r.addView(icon(ic, 15, accent, soft), LinearLayout.LayoutParams(dp(30), dp(30)))
+                r.addView(icon(ic, 15, text, tint), LinearLayout.LayoutParams(dp(30), dp(30)))
                 val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(10), 0, dp(6), 0)
                 col.addView(tv(t, 13.5f, true, text)); col.addView(tv(d, 11f, false, muted).apply { setPadding(0, dp(1), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
                 r.addView(col, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(icon("chevron", 12, muted), LinearLayout.LayoutParams(dp(17), dp(17)))
@@ -1116,7 +1116,7 @@ class MainActivity : Activity() {
         settingRow(ab, "功能改进建议", "通过邮件发送建议或问题反馈") { feedback() }
         settingRow(ab, "开源许可证", "Kotlin · Android SDK · 思源黑体") { infoDialog("开源许可证", "DeepSeek Harness Android 原生版使用以下组件：\n\n· Kotlin / kotlin-stdlib — Apache License 2.0\n· Android SDK / org.json — Android Open Source Project\n· 思源黑体 Source Han Sans — SIL Open Font License 1.1\n\n本应用不包含 WebView、React Native 或网页壳。") }
         settingRow(ab, "使用条款与隐私政策", "本机存储与请求说明") { infoDialog("使用条款与隐私政策", "· 本应用为 DeepSeek Harness 的 Android 原生客户端，不提供模型服务本身\n· 你的 API Key、Base URL 与系统提示词保存在本机私有存储\n· 对话内容仅发送到你配置的模型接口；照片仅在附加发送时以 Base64 随请求发送\n· 私密聊天只保存在内存中，退出即销毁，不写入历史与长期记忆\n· 清除全部会话只删除本机记录，不会删除模型服务商侧的记录") }
-        settingRow(ab, "版本更新记录", "6.12.0 接入官方真实插件目录与 8980 条社区索引，整体圆角与尺寸收紧") { infoDialog("版本更新记录", "6.12.0（当前）\n· 插件页数据改为官方仓库真实清单：18 个官方可选组合包、7 个连接器、2 个按需子智能体（标题与中文说明取自官方 locale），每项给出真实 npm 包名与 `dsh plugin --profile web add <包>` 命令，取消旧版静态假开关\n· 社区插件市场切换为官方 format 1 索引 awesome-dsh-plugin（实测 8980 条 / 23 分类），支持搜索、分类胶囊、综合/星标/下载/最近排序与分页加载\n· 参考千问 / Grok / Gemini / 纳米AI 等紧凑型界面，全局减小圆角与控件尺寸：卡片 22→18、输入框 28→20~22、底部导航 30→24、按钮 16→14、弹层 26→22；顶栏图标 40→36、欢迎页标题 22→20、更多页行高与设置行高进一步收紧；配色、分组卡片、胶囊与动态取色样式不变\n\n" + "6.11.0\n· 插件页重做：紧凑分组卡片 + 自绘 M3 开关；更多页改为分组列表；模型选择弹层与设置行高收紧") }
+        settingRow(ab, "版本更新记录", "6.13.0 延续官方 ui-radius / web-styling：更细描边、更克制用色、统一 16 圆角") { infoDialog("版本更新记录", "6.13.0（当前）\n· 参考官方 ui-radius / web-styling 规范继续收敛：卡片统一为 R16（原 18/20），描边改为 0.75dp 低对比线，分隔区标题间距收紧\n· 减少满屏蓝色：更多页分组图标由强调色改为中性色 + 中性 Tonal 底，提示卡、技能中枢、内置版徽章、社区市场标题改为中性灰阶；强调色只保留在选中态、主按钮与发送键\n· 插件目录与 8980 条社区索引、紧凑圆角与尺寸保持 6.12.0 行为\n\n" + "6.12.0\n· 插件目录切换官方真实组合包/连接器/子智能体清单；社区插件市场切换 awesome-dsh-plugin format 1 索引\n· 全局圆角与控件尺寸收紧") }
         settingRow(ab, "关于 DeepSeek Harness", "Android 原生版 $VERSION") { infoDialog("关于", "DeepSeek Harness Android 原生版\n版本 $VERSION（versionCode 710）\n\n纯 Android View + Kotlin 实现，无网页壳。\n界面遵循大圆角分组卡片、低对比描边、Tonal 胶囊筛选与胶囊底部导航，支持浅色/深色主题与 Android 12+ 动态取色。") }
         body.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         val foot = LinearLayout(this); foot.orientation = LinearLayout.HORIZONTAL; foot.setPadding(dp(4), dp(8), dp(4), 0); foot.addView(tv("版本 $VERSION · 思源黑体随包内置", 10.5f, false, muted)); body.addView(foot)
