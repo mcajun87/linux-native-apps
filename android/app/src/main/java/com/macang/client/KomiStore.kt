@@ -221,12 +221,12 @@ private fun MainActivity.ksStoreQuery(): String {
 private fun MainActivity.loadStoreCards(body: LinearLayout, g: Int, cols: Int) {
     val q = ksStoreQuery()
     body.addView(ksText(kt("正在发现应用…", "正在發現應用…", "Discovering apps…"), 13f, K_MUTED, false).also { it.setPadding(0, dp(16), 0, dp(16)) })
-    bg({ Api.obj(this, "/search/repositories?q=${Net.urlEnc(q)}&sort=stars&order=desc&per_page=24") }) { obj, err ->
+    bg({ Api.obj(this, "/search/repositories?q=${Net.urlEnc(q)}&sort=stars&order=desc&per_page=16") }) { obj, err ->
         body.removeAllViews()
         if (err != null || obj == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         val items = obj.ar("items")?.objs() ?: emptyList()
         if (items.isEmpty()) { body.addView(ksText(kt("没有找到应用，换个分类或平台试试", "沒有找到應用，換個分類或平台試試", "No apps found. Try another category or platform."), 14f, K_MUTED, false).also { it.setPadding(0, dp(24), 0, dp(24)) }); return@bg }
-        fillCards(body, items, cols, false)
+        fillCards(body, items.take(16), cols, false)
     }
 }
 private fun MainActivity.loadRankCards(body: LinearLayout, g: Int, cols: Int) {

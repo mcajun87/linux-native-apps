@@ -29,7 +29,10 @@ object Api {
         } catch (e: Exception) {
             throw RuntimeException("网络错误：${e.message ?: e.javaClass.simpleName}")
         }
-        if (method == "GET") cache[key] = text
+        if (method == "GET") {
+            if (cache.size > 120) cache.clear()
+            cache[key] = text
+        }
         return text
     }
 

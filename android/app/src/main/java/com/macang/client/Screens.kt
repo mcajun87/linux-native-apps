@@ -142,7 +142,7 @@ fun MainActivity.rootView(s: Scr.Root, g: Int): View {
 fun MainActivity.buildReposTab(col: LinearLayout, g: Int) {
     if (store.token().isBlank()) { loginPrompt(col, "登录 GitHub 后查看你的仓库"); return }
     col.addView(loadingView("正在加载仓库列表…"))
-    bg({ Api.arr(this, "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member") }) { arr, err ->
+    bg({ Api.arr(this, "/user/repos?per_page=30&sort=updated&affiliation=owner,collaborator,organization_member") }) { arr, err ->
         col.removeAllViews()
         if (err != null || arr == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         val all = arr.objs()
@@ -246,7 +246,7 @@ fun MainActivity.buildCloudTab(col: LinearLayout, g: Int) {
         val rate = Api.obj(this, "/rate_limit").ob("resources")?.ob("core")
         var unread = 0
         try {
-            val ns = Api.arr(this, "/notifications?per_page=50")
+            val ns = Api.arr(this, "/notifications?per_page=25")
             unread = ns.objs().count { it.optBoolean("unread", true) }
         } catch (_: Exception) {}
         var events = JSONArray()
@@ -436,8 +436,8 @@ fun MainActivity.buildHotTab(col: LinearLayout, g: Int) {
         try {
             list = when (hotTab) {
                 0 -> Api.obj(this, "/search/repositories?q=stars:%3E10000&sort=stars&order=desc&per_page=30").ar("items")?.objs() ?: emptyList()
-                1 -> Api.arr(this, "/user/starred?per_page=100").objs()
-                else -> Api.arr(this, "/user/repos?per_page=100&sort=updated").objs()
+                1 -> Api.arr(this, "/user/starred?per_page=30").objs()
+                else -> Api.arr(this, "/user/repos?per_page=30&sort=updated").objs()
             }
         } catch (e: Exception) { err = e.message }
         runOnUiThread {
@@ -1463,7 +1463,7 @@ fun MainActivity.issuesTab(col: LinearLayout, s: Scr.Repo) {
     Thread {
         var list: List<JSONObject>? = null; var err: String? = null
         try {
-            list = Api.arr(this, "/repos/${s.full}/issues?state=${s.issueState}&per_page=40&sort=updated").objs().filter { !it.has("pull_request") }
+            list = Api.arr(this, "/repos/${s.full}/issues?state=${s.issueState}&per_page=20&sort=updated").objs().filter { !it.has("pull_request") }
         } catch (e: Exception) { err = e.message }
         runOnUiThread {
             if (g2 != gen) return@runOnUiThread
@@ -1546,7 +1546,7 @@ fun MainActivity.pullsTab(col: LinearLayout, s: Scr.Repo) {
     val g2 = gen
     Thread {
         var list: List<JSONObject>? = null; var err: String? = null
-        try { list = Api.arr(this, "/repos/${s.full}/pulls?state=${s.pullState}&per_page=40&sort=updated").objs() } catch (e: Exception) { err = e.message }
+        try { list = Api.arr(this, "/repos/${s.full}/pulls?state=${s.pullState}&per_page=20&sort=updated").objs() } catch (e: Exception) { err = e.message }
         runOnUiThread {
             if (g2 != gen) return@runOnUiThread
             body.removeAllViews()
@@ -1867,7 +1867,7 @@ fun MainActivity.issueView(s: Scr.Issue, g: Int): View {
     val page = scrollPage(col)
     bg({
         val issue = Api.obj(this, "/repos/${s.full}/issues/${s.num}")
-        val comments = try { Api.arr(this, "/repos/${s.full}/issues/${s.num}/comments?per_page=50").objs() } catch (_: Exception) { emptyList<JSONObject>() }
+        val comments = try { Api.arr(this, "/repos/${s.full}/issues/${s.num}/comments?per_page=25").objs() } catch (_: Exception) { emptyList<JSONObject>() }
         val pr = if (s.isPull) try { Api.obj(this, "/repos/${s.full}/pulls/${s.num}") } catch (_: Exception) { null } else null
         Triple(issue, comments, pr)
     }) { res, err ->
@@ -2218,7 +2218,7 @@ fun MainActivity.notifsView(g: Int): View {
     top.addView(rf)
     col.addView(top); col.addView(Ui.spacer(this, 10))
     col.addView(loadingView("正在加载通知…"))
-    bg({ Api.arr(this, "/notifications?per_page=50").objs() }) { list, err ->
+    bg({ Api.arr(this, "/notifications?per_page=25").objs() }) { list, err ->
         col.removeAllViews()
         col.addView(top)
         if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
@@ -2267,7 +2267,7 @@ fun MainActivity.gistsView(g: Int): View {
     }
     val col = Ui.vbox(this, 0, 0)
     col.addView(loadingView("正在加载代码片段…"))
-    bg({ Api.arr(this, "/gists?per_page=50").objs() }) { list, err ->
+    bg({ Api.arr(this, "/gists?per_page=25").objs() }) { list, err ->
         col.removeAllViews()
         if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         if (list.isEmpty()) { col.addView(emptyView("还没有代码片段", "点击右上角 + 新建一个私密 Gist")); return@bg }
@@ -2454,7 +2454,7 @@ fun MainActivity.commitsView(s: Scr.Commits, g: Int): View {
     bg({
         val repo = Api.obj(this, "/repos/${s.full}", fresh = false)
         val ref = s.branch ?: repo.s("default_branch", "main")
-        Api.arr(this, "/repos/${s.full}/commits?sha=${Net.urlEnc(ref)}&per_page=50").objs()
+        Api.arr(this, "/repos/${s.full}/commits?sha=${Net.urlEnc(ref)}&per_page=25").objs()
     }) { list, err ->
         col.removeAllViews()
         if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { render() }); return@bg }
@@ -2496,7 +2496,7 @@ fun MainActivity.issuesScreen(s: Scr.Issues, g: Int): View {
     val body = Ui.vbox(this, 14, 8); root.addView(body)
     body.addView(loadingView("正在加载…"))
     bg({
-        val arr = Api.arr(this, "/repos/${s.full}/issues?state=open&per_page=50").objs()
+        val arr = Api.arr(this, "/repos/${s.full}/issues?state=open&per_page=25").objs()
         arr.filter { if (s.isPull) it.ob("pull_request") != null else it.ob("pull_request") == null }
     }) { list, err ->
         body.removeAllViews()
@@ -3193,7 +3193,7 @@ fun MainActivity.releasesListView(s: Scr.Releases, g: Int): View {
     val page = scrollPage(col)
     col.addView(loadingView("正在加载发行版…"))
     bg({
-        val all = Api.arr(this, "/repos/${s.full}/releases?per_page=50", true).objs().filter { !it.optBoolean("draft", false) }
+        val all = Api.arr(this, "/repos/${s.full}/releases?per_page=25", true).objs().filter { !it.optBoolean("draft", false) }
         val latest = try { Api.obj(this, "/repos/${s.full}/releases/latest", true) } catch (_: Exception) { JSONObject() }
         val latestObj = if (!latest.isNull("id")) latest else all.firstOrNull { !it.optBoolean("prerelease", false) } ?: all.firstOrNull()
         Pair(all, latestObj)

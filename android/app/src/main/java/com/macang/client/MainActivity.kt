@@ -92,7 +92,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(8), dp(12), dp(10))
             setBackgroundColor(pal.sidebar)
-            elevation = dp(8).toFloat()
+            elevation = dp(3).toFloat()
         }
         rootLayout.addView(bottomnav, LinearLayout.LayoutParams(-1, -2))
         setContentView(rootLayout)
@@ -111,11 +111,17 @@ class MainActivity : Activity() {
 
     fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
-    fun push(s: Scr) { stack.add(s); render() }
+    private var lastNav = 0L
+    private fun navAllowed(): Boolean {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastNav < 320L) return false
+        lastNav = now; return true
+    }
+    fun push(s: Scr) { if (!navAllowed()) return; stack.add(s); render() }
 
-    fun pop() { if (stack.size > 1) { stack.removeAt(stack.size - 1); render() } }
+    fun pop() { if (!navAllowed()) return; if (stack.size > 1) { stack.removeAt(stack.size - 1); render() } }
 
-    fun openRoot(tab: Int) { stack.clear(); stack.add(Scr.Root(tab)); render() }
+    fun openRoot(tab: Int) { if (!navAllowed()) return; stack.clear(); stack.add(Scr.Root(tab)); render() }
 
     fun toggleTheme() {
         val dark = !store.isDark()
@@ -143,6 +149,7 @@ class MainActivity : Activity() {
         buildTopbar()
         buildBottomnav()
         content.removeAllViews()
+        if (isFinishing || isDestroyed) return
         val g = gen
         val view = when (val s = stack.last()) {
             is Scr.Root -> rootView(s, g)
@@ -358,15 +365,21 @@ class MainActivity : Activity() {
     }
 
     // ================= 通用后台加载 =================
+    private val bgPool: java.util.concurrent.ExecutorService by lazy {
+        java.util.concurrent.Executors.newFixedThreadPool(4) { r -> Thread(r, "macang-net").apply { isDaemon = true } }
+    }
     fun <T> bg(load: () -> T, done: (T?, String?) -> Unit) {
         val g = gen
-        Thread {
+        bgPool.execute {
+            // 页面已切换或重复触发时，直接丢弃排队任务，避免堆积线程拖死界面
+            if (g != gen || isFinishing || isDestroyed) return@execute
             var res: T? = null
             var err: String? = null
             try { res = load() } catch (e: Exception) { err = e.message ?: "加载失败" }
-            runOnUiThread { if (g == gen) done(res, err) }
-        }.start()
+            runOnUiThread { if (g == gen && !isFinishing && !isDestroyed) done(res, err) }
+        }
     }
+    override fun onDestroy() { gen++; super.onDestroy() }
 
     fun loadingView(text: String = "正在加载…"): View {
         val v = Ui.vbox(this, 20, 28)

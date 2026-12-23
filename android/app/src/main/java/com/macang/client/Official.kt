@@ -133,7 +133,7 @@ fun MainActivity.officialExploreTab(col: LinearLayout, g: Int) {
     col.addView(ogSection("活动"))
     val body = Ui.vbox(this, 0, 0); col.addView(body)
     val load = loadingView("正在加载活动…"); col.addView(load)
-    bg({ Api.arr(this, "/events?per_page=30") }) { arr, err ->
+    bg({ Api.arr(this, "/events?per_page=20") }) { arr, err ->
         col.removeView(load); body.removeAllViews()
         if (err != null || arr == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         val evs = arr.objs()
@@ -323,7 +323,7 @@ private fun MainActivity.ogRepos(body: LinearLayout, g: Int) {
     chips.addView(ogChip(repoOwnSort) { showOwnSortSheet() })
     body.addView(chipsScroll(chips)); body.addView(Ui.spacer(this, 10))
     val listBox = Ui.vbox(this, 0, 0); body.addView(listBox); listBox.addView(loadingView("正在加载仓库…"))
-    bg({ Api.arr(this, "/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member") }) { arr, err ->
+    bg({ Api.arr(this, "/user/repos?per_page=30&sort=updated&affiliation=owner,collaborator,organization_member") }) { arr, err ->
         listBox.removeAllViews()
         if (err != null || arr == null) { listBox.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         var list = arr.objs()
@@ -358,7 +358,7 @@ private fun MainActivity.ogProfile(body: LinearLayout, g: Int) {
     if (acc == null || store.token().isBlank()) { body.addView(loginPromptView("登录后查看 GitHub 个人主页")); return }
     val login = acc.login
     val load = loadingView("正在加载个人资料…"); body.addView(load)
-    bg({ Triple(Api.obj(this, "/user"), try { Api.obj(this, "/users/$login") } catch (_: Exception) { null }, Api.arr(this, "/user/repos?per_page=100&sort=pushed&affiliation=owner")) }) { tr, err ->
+    bg({ Triple(Api.obj(this, "/user"), try { Api.obj(this, "/users/$login") } catch (_: Exception) { null }, Api.arr(this, "/user/repos?per_page=30&sort=pushed&affiliation=owner")) }) { tr, err ->
         body.removeView(load)
         if (err != null || tr == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         val (user, _, repos) = tr
@@ -437,7 +437,7 @@ private fun MainActivity.ogLicenses(body: LinearLayout) {
 private fun MainActivity.ogStarred(body: LinearLayout, g: Int) {
     if (store.token().isBlank()) { body.addView(loginPromptView("登录后查看已加星标")); return }
     val load = loadingView("正在加载已加星标…"); body.addView(load)
-    bg({ Api.arr(this, "/user/starred?per_page=100") }) { arr, err ->
+    bg({ Api.arr(this, "/user/starred?per_page=30") }) { arr, err ->
         body.removeView(load)
         if (err != null || arr == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         val items = arr.objs()
@@ -607,13 +607,13 @@ private fun MainActivity.ogIssueSearch(body: LinearLayout, pull: Boolean) {
     body.addView(chips)
     val load = loadingView("正在加载…"); body.addView(load)
     val q = "is:${if (pull) "pr" else "issue"} ${ogIssueScope}" + if (ogIssueState != "all") " state:$ogIssueState" else ""
-    bg({ Api.obj(this, "/search/issues?q=${Net.urlEnc(q)}&sort=$ogIssueSort&order=desc&per_page=30") }) { obj, err ->
+    bg({ Api.obj(this, "/search/issues?q=${Net.urlEnc(q)}&sort=$ogIssueSort&order=desc&per_page=20") }) { obj, err ->
         body.removeView(load)
         if (err != null || obj == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         val items = obj.ar("items")?.objs() ?: emptyList()
         body.addView(ogText("${obj.lg("total_count")} 个结果", 12.5f, pal.fgMuted(), false).also { it.setPadding(dp(2), dp(12), 0, dp(4)) })
         if (items.isEmpty()) { body.addView(emptyView("暂无$typeWord", "换个筛选条件试试")); return@bg }
-        for (item in items) {
+        for (item in items.take(20)) {
             val c = ogCard(0)
             val cc = Ui.vbox(this)
             val repo = item.s("repository_url").substringAfter("/repos/", "")
@@ -682,7 +682,7 @@ fun MainActivity.officialInboxTab(col: LinearLayout, g: Int) {
         return
     }
     val load = loadingView("正在加载 Inbox 通知…"); col.addView(load)
-    bg({ Api.arr(this, "/notifications?all=true&per_page=50").objs() }) { list, err ->
+    bg({ Api.arr(this, "/notifications?all=true&per_page=30").objs() }) { list, err ->
         col.removeView(load)
         if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { ogInboxCache = null; render() }); return@bg }
         ogInboxCache = list
