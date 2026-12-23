@@ -50,3 +50,32 @@ class DonutView(ctx: Context, private val parts: List<Float>, private val colors
         p.style = Paint.Style.FILL; p.textAlign = Paint.Align.CENTER; p.color = Color.parseColor("#181A20"); p.isFakeBoldText = true; p.textSize = 14 * dens; canvas.drawText(center, cx, cy + 3 * dens, p); p.isFakeBoldText = false; p.color = Color.parseColor("#8A91A0"); p.textSize = 9.5f * dens; canvas.drawText(sub, cx, cy + 17 * dens, p)
     }
 }
+
+class WhaleView(ctx: Context, private val color: Int) : View(ctx) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val dens = resources.displayMetrics.density
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas); val w = width.toFloat(); val h = height.toFloat()
+        p.style = Paint.Style.FILL; p.color = color
+        canvas.drawOval(RectF(w * 0.08f, h * 0.38f, w * 0.78f, h * 0.82f), p)
+        val path = android.graphics.Path(); path.moveTo(w * 0.70f, h * 0.58f); path.lineTo(w * 0.92f, h * 0.34f); path.lineTo(w * 0.86f, h * 0.60f); path.lineTo(w * 0.98f, h * 0.68f); path.lineTo(w * 0.74f, h * 0.72f); path.close(); canvas.drawPath(path, p)
+        p.color = Color.WHITE; canvas.drawOval(RectF(w * 0.16f, h * 0.62f, w * 0.62f, h * 0.80f), p)
+        p.color = Color.parseColor("#22364A"); canvas.drawCircle(w * 0.24f, h * 0.54f, 1.8f * dens, p)
+        p.color = Color.parseColor("#7CC6F2"); p.strokeWidth = 2.2f * dens; p.strokeCap = Paint.Cap.ROUND; p.style = Paint.Style.STROKE
+        canvas.drawLine(w * 0.36f, h * 0.34f, w * 0.36f, h * 0.16f, p); canvas.drawLine(w * 0.36f, h * 0.22f, w * 0.26f, h * 0.12f, p); canvas.drawLine(w * 0.36f, h * 0.22f, w * 0.46f, h * 0.12f, p)
+    }
+}
+
+class EmptyAutoArtView(ctx: Context) : View(ctx) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val dens = resources.displayMetrics.density
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas); val w = width.toFloat(); val h = height.toFloat(); val cx = w / 2f
+        val bg = Color.parseColor("#EEF1F6"); val sheet = Color.parseColor("#F7F9FC"); val line = Color.parseColor("#D5DCE8"); val accent = Color.parseColor("#AFC6F5")
+        p.style = Paint.Style.FILL; p.color = bg; canvas.drawRoundRect(RectF(cx - 44 * dens, h * 0.16f, cx + 32 * dens, h * 0.84f), 14 * dens, 14 * dens, p)
+        p.color = sheet; canvas.drawRoundRect(RectF(cx - 26 * dens, h * 0.10f, cx + 26 * dens, h * 0.72f), 8 * dens, 8 * dens, p)
+        p.color = line; for (i in 0..2) { val y = h * 0.28f + i * 9 * dens; canvas.drawRoundRect(RectF(cx - 16 * dens, y, cx + 10 * dens, y + 3 * dens), 1.5f * dens, 1.5f * dens, p) }
+        p.color = Color.WHITE; p.style = Paint.Style.FILL; canvas.drawCircle(cx + 20 * dens, h * 0.68f, 15 * dens, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f * dens; p.color = accent; canvas.drawCircle(cx + 20 * dens, h * 0.68f, 12 * dens, p)
+        p.strokeCap = Paint.Cap.ROUND; canvas.drawLine(cx + 20 * dens, h * 0.68f, cx + 20 * dens, h * 0.68f - 7 * dens, p); canvas.drawLine(cx + 20 * dens, h * 0.68f, cx + 26 * dens, h * 0.68f + 3 * dens, p)
+        p.color = line; canvas.drawLine(cx - 22 * dens, h * 0.86f, cx + 16 * dens, h * 0.86f, p)
+    }
+}

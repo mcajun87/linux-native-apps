@@ -33,7 +33,7 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.5.0"; const val TOKEN_LIMIT = 1_000_000L
+        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.6.0"; const val TOKEN_LIMIT = 1_000_000L
         val MODELS = listOf("deepseek-chat" to "DeepSeek V4.1 通用对话", "deepseek-reasoner" to "DeepSeek V4.1 深度思考", "deepseek-v4-1-flash-261017" to "DeepSeek V4.1 Flash")
         val NAV = listOf("插件" to "✦", "自动化任务" to "◷", "上下文洞察" to "▤", "技能中枢" to "✧", "记忆系统" to "◎", "更多" to "⋯")
         val PLG_BUILTIN = listOf(Triple("子智能体", "设置子智能体的递归层级、数量和模型。", "▣"), Triple("网页搜索与获取", "选择网页搜索与网页获取使用的提供方。", "◎"), Triple("代理循环", "控制 Agent 派发工具调用的方式。", "✧"), Triple("终端", "限制每条命令最多能跑多久、最多输出多少内容。", "›_"), Triple("自动电脑操作", "允许智能体直接操作电脑上的应用程序。", "✦"))
@@ -141,8 +141,9 @@ class MainActivity : Activity() {
         val wrap = LinearLayout(this); wrap.orientation = LinearLayout.VERTICAL; wrap.setBackgroundColor(bg); wrap.setPadding(dp(10), dp(10), dp(10), dp(4))
         if (page == 0 && cur().msgs.isEmpty() && chatTab == 0) {
             val ht = LinearLayout(this); ht.orientation = LinearLayout.HORIZONTAL; ht.gravity = Gravity.CENTER_VERTICAL
-            ht.addView(tv("▯", 20f, true, text).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(4), dp(8), dp(4)); setOnClickListener { drawerOpen = !drawerOpen; render() } }, LinearLayout.LayoutParams(0, dp(40), 1f))
-            ht.addView(tv("◫", 19f, true, muted).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(4), dp(8), dp(4)); setOnClickListener { showOverflow(it) } }, LinearLayout.LayoutParams(dp(40), dp(40)))
+            ht.addView(tv("☰", 20f, true, text).apply { gravity = Gravity.CENTER; setOnClickListener { drawerOpen = !drawerOpen; render() } }, LinearLayout.LayoutParams(dp(44), dp(40)))
+            ht.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            ht.addView(tv("◫", 19f, true, muted).apply { gravity = Gravity.CENTER; setOnClickListener { showOverflow(it) } }, LinearLayout.LayoutParams(dp(44), dp(40)))
             wrap.addView(ht); return wrap
         }
         val top = LinearLayout(this); top.orientation = LinearLayout.HORIZONTAL; top.gravity = Gravity.CENTER_VERTICAL
@@ -195,7 +196,7 @@ class MainActivity : Activity() {
         if (s.msgs.isEmpty()) {
             val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.gravity = Gravity.CENTER; col.setPadding(dp(6), dp(48), dp(6), dp(10))
             val logo = LinearLayout(this); logo.orientation = LinearLayout.HORIZONTAL; logo.gravity = Gravity.CENTER_VERTICAL
-            logo.addView(tv("🐳", 34f, false, text)); logo.addView(tv("探索未至之境", 26f, true, text).apply { setPadding(dp(6), 0, dp(6), 0) }); logo.addView(tv("预览版", 11.5f, true, accent).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); background = round(soft, 100) })
+            logo.addView(WhaleView(this, Color.parseColor("#3F9BE0")), LinearLayout.LayoutParams(dp(48), dp(42))); logo.addView(tv("探索未至之境", 23f, true, text).apply { setPadding(dp(4), 0, dp(6), 0); isSingleLine = true }); logo.addView(tv("预览版", 11f, true, accent).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); background = round(soft, 100) })
             col.addView(logo)
             val sel = LinearLayout(this); sel.orientation = LinearLayout.HORIZONTAL; sel.gravity = Gravity.CENTER
             val ws = tv("▱ $wsName ▾", 13.5f, false, text).apply { setPadding(dp(8), dp(8), dp(8), dp(8)); setOnClickListener { pickChoice("选择工作区", listOf("联想", "默认工作区", "crDroid", "SUSFS 2.4"), wsName) { wsName = it; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("ws", it).apply(); render() } } }
@@ -357,10 +358,10 @@ class MainActivity : Activity() {
         val all = autos.map { runCatching { JSONObject(it) }.getOrElse { JSONObject() } }.filter { o -> autoQuery.isBlank() || o.optString("name").contains(autoQuery, true) || o.optString("prompt").contains(autoQuery, true) }
         val filtered = all.filter { o -> val en = o.optBoolean("enabled", true); when (autoTab) { 0 -> en; 1 -> !en; 2 -> false; else -> true } }
         if (filtered.isEmpty()) {
-            val empty = LinearLayout(this); empty.orientation = LinearLayout.VERTICAL; empty.gravity = Gravity.CENTER; empty.setPadding(0, dp(36), 0, dp(20))
-            empty.addView(tv("▤", 54f, false, Color.parseColor(if (dark) "#39435A" else "#D7DEEA"))); empty.addView(tv("◷", 24f, false, Color.parseColor(if (dark) "#4E5B76" else "#B7C3D6")).apply { setPadding(dp(34), 0, 0, dp(4)) })
-            empty.addView(tv("没有${listOf("已开启", "已暂停", "已结束", "全部")[autoTab]}的自动化任务", 14f, false, muted).apply { setPadding(0, dp(12), 0, dp(18)) })
-            empty.addView(tv("新建自动化任务", 13.5f, true, text).apply { setPadding(dp(22), dp(12), dp(22), dp(12)); background = round(card, 14, stroke); setOnClickListener { addAutoDialog() } }); body.addView(empty, LinearLayout.LayoutParams(-1, -2))
+            val empty = LinearLayout(this); empty.orientation = LinearLayout.VERTICAL; empty.gravity = Gravity.CENTER_HORIZONTAL; empty.setPadding(0, dp(28), 0, dp(18))
+            empty.addView(EmptyAutoArtView(this), LinearLayout.LayoutParams(dp(160), dp(110)))
+            empty.addView(tv("没有${listOf("已开启", "已暂停", "已结束", "全部")[autoTab]}的自动化任务", 14f, false, muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(16)) })
+            empty.addView(tv("新建自动化任务", 13.5f, true, text).apply { gravity = Gravity.CENTER; setPadding(dp(26), dp(12), dp(26), dp(12)); background = round(card, 16, stroke); setOnClickListener { addAutoDialog() } }); body.addView(empty, LinearLayout.LayoutParams(-1, -2))
         } else {
             filtered.forEach { o -> val idx = autos.indexOfFirst { runCatching { JSONObject(it).optString("name") == o.optString("name") }.getOrDefault(false) }; val en = o.optBoolean("enabled", true); val item = cardView(14)
                 val h = LinearLayout(this); h.orientation = LinearLayout.HORIZONTAL; h.gravity = Gravity.CENTER_VERTICAL; h.addView(tv(o.optString("name", "任务"), 15f, true), LinearLayout.LayoutParams(0, -2, 1f)); h.addView(tv(if (en) "已开启" else "已暂停", 11f, true, if (en) accent else muted).apply { setPadding(dp(8), dp(5), dp(8), dp(5)); background = round(if (en) soft else (if (dark) 0xFF2A3040 else 0xFFF0F2F7).toInt(), 100); setOnClickListener { val oo = JSONObject(autos[idx]); oo.put("enabled", !en); autos[idx] = oo.toString(); saveAll(); render() } }); item.addView(h)
@@ -390,15 +391,15 @@ class MainActivity : Activity() {
         val ss = sessions.filter { it.updated >= startMs }
         val sysBase = 120.0; val enabledSkills = SKILLS.filter { skills.contains(it.first) }; val skillChars = enabledSkills.sumOf { it.first.length + it.second.length }; val memChars = memories.sumOf { it.length }
         var sysT = 0.0; var skillT = 0.0; var injectT = 0.0; var userT = 0.0; var thinkT = 0.0; var replyT = 0.0
-        ss.forEach { se -> val rounds = se.msgs.count { it.role == "user" } + (if (se.msgs.isEmpty()) 1 else 0); sysT += rounds * (sysBase + 60); skillT += rounds * estTokens(enabledSkills.joinToString { it.second }); injectT += rounds * estTokens(memories.joinToString { it }); userT += se.msgs.filter { it.role == "user" }.sumOf { estTokens(it.content) }; thinkT += se.msgs.sumOf { estTokens(it.reasoning) }; replyT += se.msgs.filter { it.role == "assistant" }.sumOf { estTokens(it.content) } }
+        ss.forEach { se -> val ur = se.msgs.count { it.role == "user" }; if (ur > 0) { sysT += ur * (sysBase + 60); skillT += ur * estTokens(enabledSkills.joinToString { it.second }); injectT += ur * estTokens(memories.joinToString { it }) }; userT += se.msgs.filter { it.role == "user" }.sumOf { estTokens(it.content) }; thinkT += se.msgs.sumOf { estTokens(it.reasoning) }; replyT += se.msgs.filter { it.role == "assistant" }.sumOf { estTokens(it.content) } }
         val toolDefT = 0.0; val toolCallT = 0.0
-        val totalT = (sysT + toolDefT + userT + injectT + skillT + toolCallT + thinkT + replyT).coerceAtLeast(1.0)
+        val totalRaw = sysT + toolDefT + userT + injectT + skillT + toolCallT + thinkT + replyT; val totalT = totalRaw.coerceAtLeast(1.0)
         val cost = (totalT * 0.55 * 2.0 + (thinkT + replyT) * 8.0) / 1_000_000.0
         val rounds = ss.sumOf { it.msgs.count { m -> m.role == "user" } }; var activeMs = 0L; ss.forEach { se -> val ts = se.msgs.map { it.ts }; if (ts.size >= 2) activeMs += (ts.maxOrNull()!! - ts.minOrNull()!!) }
         val activeMin = activeMs / 60000L; val durTxt = if (activeMin >= 60) "${activeMin / 60}小时${activeMin % 60}分钟" else "${activeMin}分钟"
-        fun kpi(title: String, value: String, sub: String): LinearLayout { val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL; c.gravity = Gravity.CENTER; c.setPadding(dp(8), dp(16), dp(8), dp(14)); c.background = round(card, 16, stroke); c.addView(tv(title, 12f, false, muted).apply { gravity = Gravity.CENTER }); c.addView(tv(value, 22f, true, text).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(8)) }); c.addView(tv(sub, 11f, false, muted).apply { gravity = Gravity.CENTER }); return c }
-        fun kpiRow(a: LinearLayout, b: LinearLayout) { val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.setPadding(0, dp(10), 0, 0); r.addView(a, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(5) }); r.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5) }); body.addView(r) }
-        kpiRow(kpi("全部会话", "${ss.size}", "其中已归档 0 个"), kpi("Token 消耗", fmtTok(totalT), "轮次 $rounds"))
+        fun kpi(title: String, value: String, sub: String): LinearLayout { val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL; c.gravity = Gravity.CENTER; c.setPadding(dp(8), dp(9), dp(8), dp(8)); c.background = round(card, 18, stroke); c.addView(tv(title, 11f, false, muted).apply { gravity = Gravity.CENTER }); c.addView(tv(value, 20f, true, text).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, dp(3)); maxLines = 1 }); c.addView(tv(sub, 10.5f, false, muted).apply { gravity = Gravity.CENTER; maxLines = 1 }); return c }
+        fun kpiRow(a: LinearLayout, b: LinearLayout) { val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.setPadding(0, dp(8), 0, 0); r.addView(a, LinearLayout.LayoutParams(0, dp(92), 1f).apply { rightMargin = dp(5) }); r.addView(b, LinearLayout.LayoutParams(0, dp(92), 1f).apply { leftMargin = dp(5) }); body.addView(r) }
+        kpiRow(kpi("全部会话", "${ss.size}", "其中已归档 0 个"), kpi("Token 消耗", fmtTok(totalRaw), "轮次 $rounds"))
         kpiRow(kpi("预估费用", "¥${"%.2f".format(cost)}", "已计价 ${ss.size}/${ss.size} 个会话"), kpi("缓存命中", "0.00%", "含 0 个会话"))
         kpiRow(kpi("工具调用", "0", "工具执行 0 分钟"), kpi("活跃时长", durTxt, "模型调用 ${rounds} 次"))
         // 7 day bar chart
@@ -415,7 +416,7 @@ class MainActivity : Activity() {
         val names = listOf("系统提示词", "工具定义", "用户消息", "注入内容", "技能注入", "工具调用", "模型思考", "模型回复")
         val tc = cardView(14); tc.addView(tv("◉ Token 统计", 14.5f, true))
         val tbody = LinearLayout(this); tbody.orientation = LinearLayout.HORIZONTAL; tbody.gravity = Gravity.CENTER_VERTICAL; tbody.setPadding(0, dp(8), 0, 0)
-        tbody.addView(DonutView(this, parts.map { it.toFloat() }, cols, fmtTok(totalT), "总用量"), LinearLayout.LayoutParams(0, dp(190), 0.42f))
+        tbody.addView(DonutView(this, parts.map { it.toFloat() }, cols, fmtTok(totalRaw), "总用量"), LinearLayout.LayoutParams(0, dp(190), 0.42f))
         val tleg = LinearLayout(this); tleg.orientation = LinearLayout.VERTICAL; tleg.setPadding(dp(8), 0, 0, 0)
         names.forEachIndexed { i, n -> val pct = parts[i] / totalT * 100.0; val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(0, dp(2), 0, dp(2)); r.addView(tv("■", 10f, false, cols[i])); val cc = LinearLayout(this); cc.orientation = LinearLayout.VERTICAL; cc.addView(tv(n, 11.5f, true)); cc.addView(tv("≈${fmtTok(parts[i])}", 9.5f, false, muted)); r.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(tv("${"%.1f".format(pct)}%", 11.5f, true)); tleg.addView(r) }
         tbody.addView(tleg, LinearLayout.LayoutParams(0, -2, 0.58f)); tc.addView(tbody); body.addView(tc, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -522,11 +523,11 @@ class MainActivity : Activity() {
         head.addView(tv("✧", 20f, true, accent)); head.addView(tv(" 技能中枢", 21f, true, text)); head.addView(tv(" v0.3.41", 10.5f, false, muted).apply { setPadding(dp(6), dp(6), dp(6), 0) }); head.addView(tv("共 ${SKILLS.size} 个技能", 11.5f, false, muted).apply { setPadding(dp(10), dp(5), dp(10), dp(5)); background = round(if (dark) 0xFF2A3040.toInt() else 0xFFF0F2F7.toInt(), 100) }); body.addView(head)
         val act = LinearLayout(this); act.orientation = LinearLayout.HORIZONTAL; act.gravity = Gravity.CENTER_VERTICAL; act.setPadding(0, dp(8), 0, dp(8))
         act.addView(pill("编辑", false) { toast("技能清单已启用 ${skills.size} 项") }, LinearLayout.LayoutParams(-2, -2)); act.addView(tv("新版本 v0.3.42", 12f, true, text).apply { setPadding(dp(8), dp(8), dp(8), dp(8)); setOnClickListener { toast("当前已是 Android 内置最新技能中枢实现") } }, LinearLayout.LayoutParams.WRAP_CONTENT)
-        act.addView(btn("新建技能", true) { createSkillDialog() }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) }); act.addView(pill("?", false) { AlertDialog.Builder(this@MainActivity).setTitle("技能中枢帮助").setMessage("技能启用后，其说明会注入系统提示词，帮助模型了解可用能力。桌面端支持完整技能执行（文件/终端/Office 等），Android 端提供清单管理与提示词注入。").setPositiveButton("知道了", null).show() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(4) }); act.addView(pill("⋯", false) { toast("技能中枢 v0.3.41 · 清单 ${SKILLS.size} 项 · 已启用 ${skills.size} 项") }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(4) }); body.addView(act)
+        act.addView(btn("新建技能", true) { createSkillDialog() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(4) }); act.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); act.addView(pill("?", false) { AlertDialog.Builder(this@MainActivity).setTitle("技能中枢帮助").setMessage("技能启用后，其说明会注入系统提示词，帮助模型了解可用能力。桌面端支持完整技能执行（文件/终端/Office 等），Android 端提供清单管理与提示词注入。").setPositiveButton("知道了", null).show() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(4) }); act.addView(pill("⋯", false) { toast("技能中枢 v0.3.41 · 清单 ${SKILLS.size} 项 · 已启用 ${skills.size} 项") }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(4) }); body.addView(act)
         hTabs(body, listOf("通用", "工作区", "市场", "回收站"), skillHubTab) { skillHubTab = it; render() }
         if (skillHubTab != 0) { val c = cardView(); c.addView(tv(listOf("通用", "工作区", "市场", "回收站")[skillHubTab], 16f, true)); c.addView(tv(when (skillHubTab) { 1 -> "当前工作区：${cur().workspace} · 工作区技能来自桌面端项目目录。"; 2 -> "技能市场需在桌面端 skill-hub 插件中浏览安装；Android 端可在「插件 → 社区插件市场」搜索插件。"; else -> "回收站为空，没有已删除技能。" }, 12.5f, false, muted).apply { setPadding(0, dp(6), 0, 0) }); body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }); return }
         val chips = LinearLayout(this); chips.orientation = LinearLayout.HORIZONTAL; chips.setPadding(0, dp(4), 0, dp(6))
-        listOf("全部", "按来源", "按目录", "按角色").forEachIndexed { i, n -> val sel = skillFilterMode == i; chips.addView(tv(n, 12f, sel, if (sel) text else muted).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = if (sel) round(card, 150, stroke) else null; setOnClickListener { skillFilterMode = i; render() } }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(4) }) }
+        listOf("全部", "按来源", "按目录", "按角色").forEachIndexed { i, n -> val sel = skillFilterMode == i; chips.addView(tv(n, 12f, sel, if (sel) accent else muted).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = if (sel) round(soft, 150) else null; setOnClickListener { skillFilterMode = i; render() } }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(4) }) }
         chips.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); chips.addView(tv("搜", 12f, false, muted).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = round(if (dark) 0xFF2A3040.toInt() else 0xFFF0F2F7.toInt(), 100); setOnClickListener { val e = edit("搜索技能名称或说明"); val w = LinearLayout(this@MainActivity).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(e, LinearLayout.LayoutParams(-1, -2)) }; AlertDialog.Builder(this@MainActivity).setTitle("搜索技能").setView(w).setPositiveButton("搜索") { _, _ -> skillQuery = e.text.toString().trim(); render() }.setNegativeButton("清除") { _, _ -> skillQuery = ""; render() }.show() } }); chips.addView(tv(" 筛选", 12f, false, muted).apply { setPadding(dp(8), dp(7), dp(8), dp(7)); background = round(if (dark) 0xFF2A3040.toInt() else 0xFFF0F2F7.toInt(), 100); setOnClickListener { pickChoice("筛选技能", listOf("全部技能", "已启用", "未启用"), "全部技能") { v -> skillFilter = when (v) { "已启用" -> 1; "未启用" -> 2; else -> 0 }; render() } } }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }); body.addView(chips)
         if (skillFilterMode == 3) {
             val roleCard = LinearLayout(this); roleCard.orientation = LinearLayout.HORIZONTAL; roleCard.gravity = Gravity.CENTER_VERTICAL; roleCard.setPadding(dp(16), dp(14), dp(12), dp(14)); roleCard.background = round((if (dark) 0xFF222836 else 0xFFF3F5F9).toInt(), 18, stroke)
