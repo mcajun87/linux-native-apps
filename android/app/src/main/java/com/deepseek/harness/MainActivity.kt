@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
@@ -44,17 +45,26 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.7.0"; const val TOKEN_LIMIT = 1_000_000L
+        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.8.0"; const val TOKEN_LIMIT = 1_000_000L
         val MODELS = listOf("deepseek-chat" to "DeepSeek V4.1 通用对话", "deepseek-reasoner" to "DeepSeek V4.1 深度思考", "deepseek-v4-1-flash-261017" to "DeepSeek V4.1 Flash")
         val NAV = listOf("插件" to "grid", "自动化任务" to "clock", "上下文洞察" to "chart", "技能中枢" to "wand", "记忆系统" to "sparkle", "更多" to "more")
         val PLG_BUILTIN = listOf(Triple("子智能体", "设置子智能体的递归层级、数量和模型。", "▣"), Triple("网页搜索与获取", "选择网页搜索与网页获取使用的提供方。", "◎"), Triple("代理循环", "控制 Agent 派发工具调用的方式。", "✧"), Triple("终端", "限制每条命令最多能跑多久、最多输出多少内容。", "›_"), Triple("自动电脑操作", "允许智能体直接操作电脑上的应用程序。", "✦"))
         val PLG_EXP = listOf(Triple("语音输入", "登录 DeepSeek 账号或配置 API Key 后启用。", "≋"), Triple("语音朗读", "登录 DeepSeek 账号或配置 API Key 后启用。", "♪"), Triple("自定义插件索引", "在插件页添加“发现”标签页，从你添加的源安装插件。", "⊞"), Triple("自动授权审查", "提供“自动审查”访问模式：每次工具调用前审查。", "⛨"), Triple("变更请求与工作树", "在会话侧栏集中跟踪关联的代码变更。", "⑂"), Triple("连接器", "在“插件”页新增“连接器”标签，可查看与连接外部服务。", "↗"))
         val PLG_INSTALLED = listOf(Triple("更好的侧边栏", "更好用的右侧边栏——文件树、编辑器与预览。", "▥"), Triple("dsh-code-index", "DeepSeek Harness（DSH）的本地代码索引。", "⌘"), Triple("上下文（dsh-context）", "DeepSeek Harness 官方推荐的上下文管理。", "▤"), Triple("dsh-diff-stat", "编辑/写入工具行上的内联 +N -M 统计。", "±"), Triple("故障降级", "为模型请求配置命名降级链：失败时自动切换。", "⇄"), Triple("跨会话记忆", "一个类型安全的 ctx.memory 接缝 + 跨会话记忆。", "Ⓜ"), Triple("DSH Mnemon", "面向 DeepSeek Harness 的可组合记忆系统。", "◈"), Triple("dsh-pocket", "把 DeepSeek Harness 装进你的口袋。", "▯"), Triple("dsh-skill-hub", "DSH Web GUI 技能中心：浏览/搜索/安装技能。", "✧"))
         val SKILLS = listOf("联网搜索" to "检索实时网页信息并汇总来源", "文件读写" to "读取与生成工作区文件", "代码执行" to "运行代码片段与命令", "长期记忆" to "跨会话记住用户偏好与项目上下文", "定时自动化" to "按计划触发任务并通知", "插件市场" to "从 cordis.run 搜索与安装插件", "多模型协作" to "Fusion 节点派发与额度路由")
+        val AGENTS = listOf(
+            AgentItem("通用助手", "均衡处理问答、写作与日常任务，适合不确定选什么时直接用。", "你是一个可靠、直接的中文 AI 助手。先给结论，再给必要的解释与步骤。", "推荐", "sparkle", listOf("帮我总结这段内容的核心观点", "把这段文字改得简洁清楚")),
+            AgentItem("代码助手", "定位问题、解释代码，并给出可以直接执行的修改方案。", "你是一名资深软件工程师。回答代码问题时先定位根因，再给出最小修改与验证步骤；不确定时明确说明。", "编程", "code", listOf("帮我排查这段代码的错误", "解释一下这个函数在做什么")),
+            AgentItem("写作助手", "起草、润色、改写周报、邮件、文案等中文内容。", "你是一名中文写作编辑。先明确受众和目的，再输出可直接使用的文本，保留事实不编造。", "写作", "edit", listOf("帮我写一份项目周报", "把这封邮件润色得更专业")),
+            AgentItem("研究分析", "拆解问题、对比方案，并列出依据、风险与结论。", "你是一名严谨的研究分析助手。区分事实、推断与未知，给出结构化对比和可核验的来源线索。", "研究", "chart", listOf("对比这两个技术方案的优缺点", "用要点梳理这个问题的研究现状")),
+            AgentItem("办公整理", "整理会议纪要、待办清单、计划与文档结构。", "你是一名办公效率助手。把零散信息整理成清晰的结论、待办、负责人和时间点，缺失信息明确标注。", "办公", "folder", listOf("把这段会议记录整理成待办", "帮我制定本周工作计划")),
+            AgentItem("翻译助手", "中英互译并保留术语、语气和格式。", "你是一名专业翻译。先给自然译文，再在必要时解释术语或歧义，不擅自增删原意。", "语言", "chat", listOf("把这段话翻译成英文", "翻译这段英文并解释生词"))
+        )
     }
-    data class Msg(val role: String, var content: String, var reasoning: String = "", var errorCode: String = "", var errorMsg: String = "", var ts: Long = System.currentTimeMillis(), var like: Int = 0, var image: String = "")
-    data class Session(val id: String, var title: String, var workspace: String, val msgs: MutableList<Msg> = mutableListOf(), var updated: Long = System.currentTimeMillis(), var isPrivate: Boolean = false)
+    data class Msg(val role: String, var content: String, var reasoning: String = "", var errorCode: String = "", var errorMsg: String = "", var ts: Long = System.currentTimeMillis(), var like: Int = 0, var image: String = "", var fav: Boolean = false)
+    data class Session(val id: String, var title: String, var workspace: String, val msgs: MutableList<Msg> = mutableListOf(), var updated: Long = System.currentTimeMillis(), var isPrivate: Boolean = false, var agentName: String = "", var agentPrompt: String = "")
     data class PluginItem(val name: String, val desc: String, val author: String, val stars: Int, val pkg: String)
+    data class AgentItem(val name: String, val desc: String, val prompt: String, val cat: String, val icon: String, val examples: List<String>, val custom: Boolean = false)
 
     private var dark = false; private var accent = Color.parseColor("#4D6BFE"); private var soft = Color.parseColor("#E4E9FF")
     private var bg = Color.parseColor("#F6F7FB"); private var card = Color.WHITE; private var text = Color.parseColor("#181A20"); private var muted = Color.parseColor("#6C7280"); private var stroke = Color.parseColor("#E4E7EF")
@@ -82,6 +92,9 @@ class MainActivity : Activity() {
     private var tts: TextToSpeech? = null; private var ttsReady = false; private var speakingKey = ""; private var pendingSpeech: Pair<String, String>? = null
     private var voiceStatus: TextView? = null; private var voiceText: TextView? = null; private var voiceStopBtn: TextView? = null
     private val welcomeSuggestions = listOf("帮我总结一段长文的核心观点", "把这段代码改得更可靠", "制定本周的工作与学习计划", "对比两个技术方案并给出建议", "帮我把这段文字改得简洁清楚")
+    // 6.8.0：智能体、收藏、字号、昵称与朗读语速
+    private var customAgents = ArrayList<AgentItem>(); private var agentQuery = ""; private var agentCat = "全部"
+    private var fontScale = 1.0f; private var profileName = "本机用户"; private var ttsRate = 1.0f
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -94,7 +107,8 @@ class MainActivity : Activity() {
         runCatching { pluginCfg = HashSet(p.getStringSet("plugin_cfg", defaultPluginCfg()) ?: defaultPluginCfg()) }
         modeName = p.getString("mode_name", "创造模式") ?: "创造模式"
         autoModel = p.getBoolean("auto_model", false); autoTts = p.getBoolean("auto_tts", false)
-        loadAll(); loadProjects(); applyColors(); root = FrameLayout(this).apply { setBackgroundColor(bg) }; setContentView(root); render()
+        fontScale = p.getFloat("font_scale", 1.0f).coerceIn(0.85f, 1.3f); profileName = p.getString("profile_name", "本机用户") ?: "本机用户"; ttsRate = p.getFloat("tts_rate", 1.0f).coerceIn(0.6f, 1.6f)
+        loadAll(); loadAgents(); loadProjects(); applyColors(); root = FrameLayout(this).apply { setBackgroundColor(bg) }; setContentView(root); render()
     }
     private fun defaultPluginCfg(): Set<String> { val h = HashSet<String>(); h.add("b:自动电脑操作"); PLG_INSTALLED.forEach { h.add("i:${it.first}") }; return h }
     private fun cur(): Session {
@@ -109,6 +123,15 @@ class MainActivity : Activity() {
         currentProject = p.getString("project", "联想") ?: "联想"; if (!projects.contains(currentProject)) currentProject = projects[0]
         runCatching { sharedIds = HashSet(p.getStringSet("shared_ids", emptySet()) ?: emptySet()) }
     }
+    private fun loadAgents() {
+        customAgents.clear()
+        runCatching { val a = JSONArray(getSharedPreferences(PREFS, MODE_PRIVATE).getString("custom_agents", "[]") ?: "[]"); for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; val ex = ArrayList<String>(); val ea = o.optJSONArray("examples") ?: JSONArray(); for (j in 0 until ea.length()) ex.add(ea.optString(j)); customAgents.add(AgentItem(o.optString("name"), o.optString("desc"), o.optString("prompt"), "自定义", o.optString("icon", "sparkle"), ex, true)) } }
+    }
+    private fun saveAgents() {
+        val a = JSONArray(); customAgents.forEach { g -> val o = JSONObject().put("name", g.name).put("desc", g.desc).put("prompt", g.prompt).put("icon", g.icon); val ex = JSONArray(); g.examples.forEach { ex.put(it) }; o.put("examples", ex); a.put(o) }
+        getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("custom_agents", a.toString()).apply()
+    }
+    private fun allAgents(): List<AgentItem> = AGENTS + customAgents
     private fun saveProjects() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE); val a = JSONArray(); projects.forEach { a.put(it) }
         p.edit().putString("projects", a.toString()).putString("project", currentProject).apply()
@@ -132,7 +155,7 @@ class MainActivity : Activity() {
     private fun dfmt(p: String, t: Long): String = android.text.format.DateFormat.format(p, t).toString()
     private fun dp(v: Int) = (v * resources.displayMetrics.density + .5f).toInt()
     private fun round(c: Int, r: Int, sc: Int? = null): GradientDrawable { val g = GradientDrawable(); g.cornerRadius = dp(r).toFloat(); g.setColor(c); if (sc != null) g.setStroke(dp(1), sc); return g }
-    private fun tv(s: String, sz: Float = 14f, bold: Boolean = false, c: Int = text): TextView { val v = TextView(this); v.text = s; v.textSize = sz; v.setTextColor(c); v.setLineSpacing(0f, 1.15f); val f = if (bold) fBold else fReg; if (f != null) v.typeface = f; return v }
+    private fun tv(s: String, sz: Float = 14f, bold: Boolean = false, c: Int = text): TextView { val v = TextView(this); v.text = s; v.textSize = sz * fontScale; v.setTextColor(c); v.setLineSpacing(0f, 1.15f); val f = if (bold) fBold else fReg; if (f != null) v.typeface = f; return v }
     private fun cardView(pad: Int = 16): LinearLayout { val l = LinearLayout(this); l.orientation = LinearLayout.VERTICAL; l.setPadding(dp(pad), dp(pad), dp(pad), dp(pad)); l.background = round(card, 22, stroke); return l }
     private fun pill(s: String, sel: Boolean, fn: () -> Unit): TextView { val v = tv(s, 12f, true, if (sel) accent else muted); v.gravity = Gravity.CENTER; v.setPadding(dp(11), dp(7), dp(11), dp(7)); v.background = round(if (sel) soft else card, 100, if (sel) soft else stroke); v.setOnClickListener { haptic(it); fn() }; return v }
     private fun btn(s: String, primary: Boolean, fn: () -> Unit): TextView { val v = tv(s, 14f, true, if (primary) Color.WHITE else text); v.gravity = Gravity.CENTER; v.setPadding(dp(14), dp(12), dp(14), dp(12)); v.background = round(if (primary) accent else card, 16, if (primary) accent else stroke); v.setOnClickListener { haptic(it); fn() }; return v }
@@ -144,7 +167,7 @@ class MainActivity : Activity() {
     }
     private fun edit(hint: String, value: String = "", multi: Boolean = false): EditText {
         val e = EditText(this)
-        e.hint = hint; e.setText(value); e.textSize = 13.5f
+        e.hint = hint; e.setText(value); e.textSize = 13.5f * fontScale
         if (fReg != null) { e.typeface = fReg }
         e.setTextColor(text); e.setHintTextColor(muted)
         e.setBackground(round(card, 14, stroke)); e.setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -155,7 +178,7 @@ class MainActivity : Activity() {
     // ---------- persistence ----------
     private fun saveAll() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val arr = JSONArray(); sessions.filter { !it.isPrivate }.forEach { s -> val o = JSONObject().put("id", s.id).put("title", s.title).put("workspace", s.workspace).put("updated", s.updated); val ms = JSONArray(); s.msgs.forEach { m -> ms.put(JSONObject().put("role", m.role).put("content", m.content).put("reasoning", m.reasoning).put("errorCode", m.errorCode).put("errorMsg", m.errorMsg).put("ts", m.ts).put("like", m.like).put("image", m.image)) }; o.put("msgs", ms); arr.put(o) }
+        val arr = JSONArray(); sessions.filter { !it.isPrivate }.forEach { s -> val o = JSONObject().put("id", s.id).put("title", s.title).put("workspace", s.workspace).put("updated", s.updated).put("agentName", s.agentName).put("agentPrompt", s.agentPrompt); val ms = JSONArray(); s.msgs.forEach { m -> ms.put(JSONObject().put("role", m.role).put("content", m.content).put("reasoning", m.reasoning).put("errorCode", m.errorCode).put("errorMsg", m.errorMsg).put("ts", m.ts).put("like", m.like).put("image", m.image).put("fav", m.fav)) }; o.put("msgs", ms); arr.put(o) }
         val mm = JSONArray(); memories.forEach { mm.put(it) }; val aa = JSONArray(); autos.forEach { aa.put(it) }
         val persistCurrent = if (sessions.any { it.id == currentId }) currentId else sessions.firstOrNull()?.id.orEmpty()
         p.edit().putString("sessions", arr.toString()).putString("current", persistCurrent).putString("memories", mm.toString()).putString("autos", aa.toString()).apply()
@@ -163,13 +186,13 @@ class MainActivity : Activity() {
     }
     private fun loadAll() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
-        runCatching { val a = JSONArray(p.getString("sessions", "[]")); for (i in 0 until a.length()) { val o = a.getJSONObject(i); val s = Session(o.optString("id", UUID.randomUUID().toString()), o.optString("title", "新会话"), o.optString("workspace", "联想")); s.updated = o.optLong("updated", System.currentTimeMillis()); val ms = o.optJSONArray("msgs") ?: JSONArray(); for (j in 0 until ms.length()) { val m = ms.getJSONObject(j); s.msgs.add(Msg(m.optString("role"), m.optString("content"), m.optString("reasoning"), m.optString("errorCode"), m.optString("errorMsg"), m.optLong("ts", System.currentTimeMillis()), m.optInt("like", 0), m.optString("image", ""))) }; sessions.add(s) } }
+        runCatching { val a = JSONArray(p.getString("sessions", "[]")); for (i in 0 until a.length()) { val o = a.getJSONObject(i); val s = Session(o.optString("id", UUID.randomUUID().toString()), o.optString("title", "新会话"), o.optString("workspace", "联想"), agentName = o.optString("agentName", ""), agentPrompt = o.optString("agentPrompt", "")); s.updated = o.optLong("updated", System.currentTimeMillis()); val ms = o.optJSONArray("msgs") ?: JSONArray(); for (j in 0 until ms.length()) { val m = ms.getJSONObject(j); s.msgs.add(Msg(m.optString("role"), m.optString("content"), m.optString("reasoning"), m.optString("errorCode"), m.optString("errorMsg"), m.optLong("ts", System.currentTimeMillis()), m.optInt("like", 0), m.optString("image", ""), m.optBoolean("fav", false))) }; sessions.add(s) } }
         runCatching { val m = JSONArray(p.getString("memories", "[]")); for (i in 0 until m.length()) memories.add(m.getString(i)) }
         runCatching { val a = JSONArray(p.getString("autos", "[]")); for (i in 0 until a.length()) autos.add(a.getString(i)) }
         currentId = p.getString("current", "") ?: ""
         if (sessions.none { it.id == currentId }) { if (sessions.isEmpty()) { val s = Session(UUID.randomUUID().toString(), "新会话", currentProject); sessions.add(s); currentId = s.id } else currentId = sessions[0].id }
     }
-    private fun newSession(ws: String = currentProject): Session { val s = Session(UUID.randomUUID().toString(), "新会话", ws); sessions.add(0, s); currentId = s.id; privateMode = false; privateSession = null; saveAll(); return s }
+    private fun newSession(ws: String = currentProject, title: String = "新会话", agentName: String = "", agentPrompt: String = ""): Session { val s = Session(UUID.randomUUID().toString(), title, ws, agentName = agentName, agentPrompt = agentPrompt); sessions.add(0, s); currentId = s.id; privateMode = false; privateSession = null; saveAll(); return s }
     private fun addMsg(s: Session, m: Msg) { s.msgs.add(m); s.updated = System.currentTimeMillis(); saveAll() }
     private fun estTokens(s: String): Long { if (s.isBlank()) return 0; var zh = 0; var other = 0; for (c in s) { if (c.code > 0x2E80) zh++ else other++ }; return (zh * 0.62 + other / 3.6).toLong().coerceAtLeast(1) }
     private fun sessionTokens(s: Session): Long = s.msgs.sumOf { estTokens(it.content) + estTokens(it.reasoning) }
@@ -183,7 +206,7 @@ class MainActivity : Activity() {
         val sv = ScrollView(this); sv.isFillViewport = true; scroll = sv
         val body = LinearLayout(this); body.orientation = LinearLayout.VERTICAL; body.setPadding(dp(14), dp(4), dp(14), dp(18)); body.setBackgroundColor(bg)
         sv.addView(body, ViewGroup.LayoutParams(-1, -2)); main.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
-        when (page) { 0 -> renderChat(body); 1 -> { if (pluginMarketOpen) renderPluginMarket(body) else renderPlugins(body) }; 2 -> renderAutomations(body); 3 -> renderContext(body); 4 -> renderSkills(body); 5 -> renderMemory(body); 6 -> renderMore(body); 7 -> renderSettings(body); else -> renderPhotos(body) }
+        when (page) { 0 -> renderChat(body); 1 -> { if (pluginMarketOpen) renderPluginMarket(body) else renderPlugins(body) }; 2 -> renderAutomations(body); 3 -> renderContext(body); 4 -> renderSkills(body); 5 -> renderMemory(body); 6 -> renderMore(body); 7 -> renderSettings(body); 8 -> renderPhotos(body); 9 -> renderAgents(body); else -> renderFavorites(body) }
         if (page == 0 && !sending && !(cur().msgs.isEmpty() && chatTab == 0)) main.addView(buildInputBar())
         if (!privateMode) main.addView(buildBottomNav())
         if (drawerOpen) buildDrawer(r)
@@ -214,7 +237,7 @@ class MainActivity : Activity() {
         val ham = icon("menu", 20, text, 0) { drawerOpen = !drawerOpen; render() }
         top.addView(ham, LinearLayout.LayoutParams(dp(40), dp(40)))
         if (page == 1 && pluginMarketOpen) top.addView(tv("‹", 24f, true, text).apply { setPadding(dp(6), 0, dp(6), dp(4)); setOnClickListener { pluginMarketOpen = false; render() } }, LinearLayout.LayoutParams(-2, dp(40)))
-        val title = when (page) { 0 -> cur().title; 1 -> if (pluginMarketOpen) "插件市场" else "插件"; 2 -> "自动化任务"; 3 -> "上下文洞察"; 4 -> "技能中枢"; 5 -> "记忆系统"; 6 -> "更多"; 7 -> "设置"; else -> "照片库" }
+        val title = when (page) { 0 -> cur().title; 1 -> if (pluginMarketOpen) "插件市场" else "插件"; 2 -> "自动化任务"; 3 -> "上下文洞察"; 4 -> "技能中枢"; 5 -> "记忆系统"; 6 -> "更多"; 7 -> "设置"; 8 -> "照片库"; 9 -> "智能体"; else -> "收藏" }
         top.addView(tv(title, 16.5f, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) })
         if (page == 0) {
             val tk = sessionTokens(cur()); val pct = (tk * 100 / TOKEN_LIMIT).coerceIn(0, 100)
@@ -230,6 +253,13 @@ class MainActivity : Activity() {
             val tabs = LinearLayout(this); tabs.orientation = LinearLayout.HORIZONTAL; tabs.setPadding(dp(6), dp(2), 0, dp(4))
             listOf("对话", "轨迹").forEachIndexed { i, t -> val sel = chatTab == i; val tab = tv(t, 13.5f, sel, if (sel) accent else muted).apply { setPadding(dp(6), dp(6), dp(6), dp(6)); setOnClickListener { chatTab = i; render() } }
                 val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.addView(tab); val line = View(this); line.setBackgroundColor(if (sel) accent else Color.TRANSPARENT); col.addView(line, LinearLayout.LayoutParams(-1, dp(2))); tabs.addView(col, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(14) }) }
+            tabs.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            val modeSeg = LinearLayout(this); modeSeg.orientation = LinearLayout.HORIZONTAL; modeSeg.setPadding(dp(3), dp(3), dp(3), dp(3)); modeSeg.background = round(card, 100, stroke)
+            val quickSel = !autoModel && modelIdx != 1
+            modeSeg.addView(tv("快速", 12f, true, if (quickSel) accent else muted).apply { setPadding(dp(14), dp(6), dp(14), dp(6)); background = if (quickSel) round(soft, 100) else null; setOnClickListener { autoModel = false; if (modelIdx == 1) modelIdx = 0; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("auto_model", false).putInt("model", modelIdx).apply(); render(); toast("已切换为快速回复") } })
+            val deepSel = !autoModel && modelIdx == 1
+            modeSeg.addView(tv("深度", 12f, true, if (deepSel) accent else muted).apply { setPadding(dp(14), dp(6), dp(14), dp(6)); background = if (deepSel) round(soft, 100) else null; setOnClickListener { autoModel = false; modelIdx = 1; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("auto_model", false).putInt("model", 1).apply(); render(); toast("已切换为深度思考") } })
+            tabs.addView(modeSeg, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(10) })
             wrap.addView(tabs)
             val div = View(this); div.setBackgroundColor(stroke); wrap.addView(div, LinearLayout.LayoutParams(-1, dp(1)))
         }
@@ -274,7 +304,7 @@ class MainActivity : Activity() {
         val outer = LinearLayout(this); outer.orientation = LinearLayout.VERTICAL; outer.setPadding(dp(10), dp(4), dp(10), dp(10)); outer.setBackgroundColor(bg)
         val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL; box.setPadding(dp(12), dp(8), dp(8), dp(8)); box.background = round(card, 24, stroke)
         attachmentChip()?.let { box.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) }) }
-        val inp = EditText(this); inputBox = inp; inp.hint = if (privateMode) "临时对话" else "发消息或创建任务，/ 调用指令，@ 文件或对话"; inp.textSize = 14.5f; if (fReg != null) inp.typeface = fReg; inp.setTextColor(text); inp.setHintTextColor(muted); inp.background = null; inp.minLines = 1; inp.maxLines = 5; inp.setPadding(dp(4), dp(6), dp(4), dp(6))
+        val inp = EditText(this); inputBox = inp; inp.hint = if (privateMode) "临时对话" else "发消息或创建任务，/ 调用指令，@ 文件或对话"; inp.textSize = 14.5f * fontScale; if (fReg != null) inp.typeface = fReg; inp.setTextColor(text); inp.setHintTextColor(muted); inp.background = null; inp.minLines = 1; inp.maxLines = 5; inp.setPadding(dp(4), dp(6), dp(4), dp(6))
         box.addView(inp, LinearLayout.LayoutParams(-1, -2))
         val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
         val plus = icon("plus", 18, text, soft) { showPlusMenu(it, inp) }
@@ -311,7 +341,7 @@ class MainActivity : Activity() {
     private fun quickEntries(body: LinearLayout) {
         val sc = HorizontalScrollView(this); sc.isHorizontalScrollBarEnabled = false; val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
         listOf("深度思考" to { autoModel = false; modelIdx = 1; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("auto_model", false).putInt("model", 1).apply(); toast("已切换为深度思考模型"); render() },
-            "照片库" to { page = 8; render() }, "自动化任务" to { page = 2; render() }, "技能中枢" to { page = 4; render() }, "记忆系统" to { page = 5; render() }).forEach { (label, fn) ->
+            "智能体" to { page = 9; render() }, "照片库" to { page = 8; render() }, "自动化任务" to { page = 2; render() }, "技能中枢" to { page = 4; render() }, "记忆系统" to { page = 5; render() }).forEach { (label, fn) ->
             val chip = tv(label, 12f, true, text).apply { setPadding(dp(12), dp(8), dp(12), dp(8)); background = round(card, 100, stroke); setOnClickListener { haptic(it); fn() } }
             row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(7) })
         }
@@ -320,7 +350,7 @@ class MainActivity : Activity() {
     private fun composerCard(placeholder: String, rows: Int = 3): Pair<LinearLayout, EditText> {
         val composer = LinearLayout(this); composer.orientation = LinearLayout.VERTICAL; composer.setPadding(dp(14), dp(12), dp(12), dp(10)); composer.background = round(card, 28, stroke)
         attachmentChip()?.let { composer.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) }) }
-        val inp = EditText(this); inputBox = inp; inp.hint = placeholder; inp.textSize = 16f; if (fReg != null) inp.typeface = fReg; inp.setTextColor(text); inp.setHintTextColor(muted); inp.background = null; inp.minLines = rows; inp.maxLines = 6; inp.setPadding(dp(2), dp(4), dp(2), dp(4))
+        val inp = EditText(this); inputBox = inp; inp.hint = placeholder; inp.textSize = 16f * fontScale; if (fReg != null) inp.typeface = fReg; inp.setTextColor(text); inp.setHintTextColor(muted); inp.background = null; inp.minLines = rows; inp.maxLines = 6; inp.setPadding(dp(2), dp(4), dp(2), dp(4))
         composer.addView(inp, LinearLayout.LayoutParams(-1, -2))
         val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
         row.addView(icon("plus", 18, text, soft) { showPlusMenu(it, inp) }, LinearLayout.LayoutParams(dp(38), dp(38)))
@@ -354,6 +384,15 @@ class MainActivity : Activity() {
             val pj = tv("▱ $currentProject ▾", 13.5f, false, text).apply { setPadding(dp(8), dp(8), dp(8), dp(8)); setOnClickListener { showProjectPicker() } }
             val md = tv("⌘ $modeName ▾", 13.5f, false, text).apply { setPadding(dp(8), dp(8), dp(8), dp(8)); setOnClickListener { pickChoice("选择模式", listOf("创造模式", "对话模式", "计划模式"), modeName) { modeName = it; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("mode_name", it).apply(); render() } } }
             sel.addView(pj); sel.addView(md); col.addView(sel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            if (s.agentName.isNotBlank()) {
+                val ar = LinearLayout(this); ar.orientation = LinearLayout.HORIZONTAL; ar.gravity = Gravity.CENTER_VERTICAL; ar.setPadding(dp(12), dp(8), dp(8), dp(8)); ar.background = round(soft, 18); ar.setBackgroundColor(0)
+                ar.background = round(soft, 100)
+                ar.addView(icon("wand", 15, accent), LinearLayout.LayoutParams(dp(20), dp(20)))
+                ar.addView(tv(" 智能体：${s.agentName}", 12.5f, true, accent), LinearLayout.LayoutParams(0, -2, 1f))
+                ar.addView(tv("切换", 11.5f, true, accent).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); setOnClickListener { page = 9; render() } })
+                ar.addView(tv("停用", 11.5f, true, muted).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); setOnClickListener { s.agentName = ""; s.agentPrompt = ""; saveAll(); render(); toast("已停用当前会话的智能体设定") } })
+                col.addView(ar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            }
             val (composer, _) = composerCard("发消息或创建任务，/ 调用指令，@ 文件或对话", 3)
             col.addView(composer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             col.addView(tv("模型：${if (autoModel) "自动（按问题选择）" else MODELS[modelIdx].second + " · " + MODELS[modelIdx].first}", 11f, false, muted).apply { setPadding(0, dp(10), 0, 0) })
@@ -392,15 +431,25 @@ class MainActivity : Activity() {
                 col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
             }
             if (m.content.isNotBlank() || m.errorCode.isNotEmpty()) {
-                val tools = LinearLayout(this); tools.orientation = LinearLayout.HORIZONTAL; tools.gravity = Gravity.CENTER_VERTICAL; tools.setPadding(dp(2), dp(6), dp(2), 0)
+                val tsv = HorizontalScrollView(this); tsv.isHorizontalScrollBarEnabled = false
+                val tools = LinearLayout(this); tools.orientation = LinearLayout.HORIZONTAL; tools.gravity = Gravity.CENTER_VERTICAL; tools.setPadding(dp(2), dp(4), dp(2), 0)
                 fun tool(label: String, sel: Boolean = false, act: () -> Unit): TextView = tv(label, 12f, sel, if (sel) accent else muted).apply { setPadding(dp(9), dp(5), dp(9), dp(5)); setOnClickListener { haptic(it); act() } }
                 tools.addView(tool("复制") { copyText(m.content) })
                 tools.addView(tool("赞", m.like == 1) { m.like = if (m.like == 1) 0 else 1; saveAll(); render() })
                 tools.addView(tool("踩", m.like == -1) { m.like = if (m.like == -1) 0 else -1; saveAll(); render() })
+                tools.addView(tool(if (m.fav) "已收藏" else "收藏", m.fav) { m.fav = !m.fav; saveAll(); render(); toast(if (m.fav) "已加入收藏" else "已取消收藏") })
                 tools.addView(tool("重新生成") { regenerate() })
                 tools.addView(tool("分享") { markShared(s); shareText(m.content) })
                 tools.addView(tool(if (speakingKey == "${s.id}:${idx}") "停止朗读" else "朗读") { toggleSpeak("${s.id}:${idx}", m.content) })
-                col.addView(tools)
+                tsv.addView(tools); col.addView(tsv, LinearLayout.LayoutParams(-1, -2))
+            }
+            if (m.role == "assistant" && m.content.isNotBlank() && m.errorCode.isEmpty() && idx == s.msgs.lastIndex && !sending) {
+                val fRow = LinearLayout(this); fRow.orientation = LinearLayout.HORIZONTAL; fRow.setPadding(dp(2), dp(2), dp(2), dp(4))
+                listOf("继续展开", "给一个具体例子", "总结成要点").forEachIndexed { fi, q ->
+                    val chip = tv("↳ $q", 11.5f, true, accent).apply { maxLines = 1; setPadding(dp(10), dp(6), dp(10), dp(6)); background = round(card, 100, stroke); setOnClickListener { haptic(it); sendPrompt("请$q。") } }
+                    fRow.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { if (fi > 0) leftMargin = dp(6) })
+                }
+                val fsv = HorizontalScrollView(this); fsv.isHorizontalScrollBarEnabled = false; fsv.addView(fRow); col.addView(fsv, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
             }
             body.addView(col, LinearLayout.LayoutParams(-1, -2))
         }
@@ -679,7 +728,7 @@ class MainActivity : Activity() {
         chips.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); chips.addView(tv("搜", 12f, false, muted).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = round(if (dark) 0xFF2A3040.toInt() else 0xFFF0F2F7.toInt(), 100); setOnClickListener { val e = edit("搜索技能名称或说明"); val w = LinearLayout(this@MainActivity).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(e, LinearLayout.LayoutParams(-1, -2)) }; AlertDialog.Builder(this@MainActivity).setTitle("搜索技能").setView(w).setPositiveButton("搜索") { _, _ -> skillQuery = e.text.toString().trim(); render() }.setNegativeButton("清除") { _, _ -> skillQuery = ""; render() }.show() } }); chips.addView(tv(" 筛选", 12f, false, muted).apply { setPadding(dp(8), dp(7), dp(8), dp(7)); background = round(if (dark) 0xFF2A3040.toInt() else 0xFFF0F2F7.toInt(), 100); setOnClickListener { pickChoice("筛选技能", listOf("全部技能", "已启用", "未启用"), "全部技能") { v -> skillFilter = when (v) { "已启用" -> 1; "未启用" -> 2; else -> 0 }; render() } } }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }); body.addView(chips)
         if (skillFilterMode == 3) {
             val roleCard = LinearLayout(this); roleCard.orientation = LinearLayout.HORIZONTAL; roleCard.gravity = Gravity.CENTER_VERTICAL; roleCard.setPadding(dp(16), dp(14), dp(12), dp(14)); roleCard.background = round((if (dark) 0xFF222836 else 0xFFF3F5F9).toInt(), 18, stroke)
-            val re = edit("角色名", roleName); re.background = null; re.textSize = 16f; re.setPadding(0, dp(6), dp(8), dp(6)); re.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { roleName = s.toString() }; override fun afterTextChanged(s: android.text.Editable?) {} }); roleCard.addView(re, LinearLayout.LayoutParams(0, -2, 1f))
+            val re = edit("角色名", roleName); re.background = null; re.textSize = 16f * fontScale; re.setPadding(0, dp(6), dp(8), dp(6)); re.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { roleName = s.toString() }; override fun afterTextChanged(s: android.text.Editable?) {} }); roleCard.addView(re, LinearLayout.LayoutParams(0, -2, 1f))
             roleCard.addView(tv("新建角色", 13f, true, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(14), dp(12), dp(14), dp(12)); background = round((if (roleName.isBlank()) (if (dark) 0xFF3E4C66 else 0xFFA9C2F4).toInt() else accent), 12); setOnClickListener { if (roleName.isBlank()) toast("请输入角色名") else { roleAdded = true; toast("已新建角色：$roleName（0 个技能）"); render() } } }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }); body.addView(roleCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
             if (roleAdded && roleName.isNotBlank()) { val rc = cardView(14); val hr = LinearLayout(this); hr.orientation = LinearLayout.HORIZONTAL; hr.gravity = Gravity.CENTER_VERTICAL; hr.addView(tv("◇ $roleName", 14f, true), LinearLayout.LayoutParams(0, -2, 1f)); hr.addView(tv("0 个技能", 11.5f, false, muted)); rc.addView(hr); rc.addView(tv("该角色尚未编入技能，可从下方技能中分配。", 11.5f, false, muted).apply { setPadding(0, dp(6), 0, 0) }); body.addView(rc, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
             val fold = LinearLayout(this); fold.orientation = LinearLayout.VERTICAL; fold.setPadding(dp(14), dp(14), dp(14), dp(14)); fold.background = round(card, 16, stroke)
@@ -706,10 +755,80 @@ class MainActivity : Activity() {
     }
     private fun renderMore(body: LinearLayout) {
         val c = cardView(); c.addView(tv("更多", 17f, true))
-        val rows = listOf("模型与 API 设置" to "Base URL、API Key、模型、主题与动态取色", "私密聊天" to "不写入历史与长期记忆，退出即销毁", "照片库" to "管理已保存的图片并附加到对话", "新建项目" to "用项目归档不同工作区的会话", "浏览更多插件" to "打开 cordis.run 插件市场", "创建你的插件" to "查看插件开发与打包命令", "导出全部会话日志" to "生成 Markdown 并分享/保存", "关于与反馈" to "版本信息、反馈邮件")
-        rows.forEach { (t, d) -> val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(0, dp(12), 0, dp(12)); val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.addView(tv(t, 14f, true)); col.addView(tv(d, 11.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) }); r.addView(col, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(icon("chevron", 13, muted), LinearLayout.LayoutParams(dp(18), dp(18))); r.setOnClickListener { when (t) { "模型与 API 设置" -> { page = 7; render() }; "私密聊天" -> enterPrivate(); "照片库" -> { page = 8; render() }; "新建项目" -> newProjectDialog(); "浏览更多插件" -> { page = 1; render() }; "创建你的插件" -> showCreatePlugin(); "导出全部会话日志" -> exportAll(); else -> feedback() } }; c.addView(r); val line = View(this); line.setBackgroundColor(stroke); c.addView(line, LinearLayout.LayoutParams(-1, dp(1))) }
+        val rows = listOf("智能体" to "按角色开新会话并注入系统提示词，可新建自定义角色", "收藏" to "汇总所有收藏的用户提问与智能回复", "模型与 API 设置" to "Base URL、API Key、模型、主题与动态取色", "私密聊天" to "不写入历史与长期记忆，退出即销毁", "照片库与拍照" to "管理已保存的图片并附加到对话", "新建项目" to "用项目归档不同工作区的会话", "浏览更多插件" to "打开 cordis.run 插件市场", "创建你的插件" to "查看插件开发与打包命令", "导出全部会话日志" to "生成 Markdown 并分享/保存", "关于与反馈" to "版本信息、反馈邮件")
+        rows.forEach { (t, d) -> val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(0, dp(12), 0, dp(12)); val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.addView(tv(t, 14f, true)); col.addView(tv(d, 11.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) }); r.addView(col, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(icon("chevron", 13, muted), LinearLayout.LayoutParams(dp(18), dp(18))); r.setOnClickListener { when (t) { "智能体" -> { page = 9; render() }; "收藏" -> { page = 10; render() }; "模型与 API 设置" -> { page = 7; render() }; "私密聊天" -> enterPrivate(); "照片库与拍照" -> { page = 8; render() }; "新建项目" -> newProjectDialog(); "浏览更多插件" -> { page = 1; render() }; "创建你的插件" -> showCreatePlugin(); "导出全部会话日志" -> exportAll(); else -> feedback() } }; c.addView(r); val line = View(this); line.setBackgroundColor(stroke); c.addView(line, LinearLayout.LayoutParams(-1, dp(1))) }
         body.addView(c)
         body.addView(btn("退出软件", false) { finishAffinity() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+    }
+    // ---------- 6.8.0 智能体 / 收藏 ----------
+    private fun renderAgents(body: LinearLayout) {
+        val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL; head.setPadding(dp(2), dp(8), dp(2), dp(6))
+        val hc = LinearLayout(this); hc.orientation = LinearLayout.VERTICAL; hc.addView(tv("智能体", 25f, true, text)); hc.addView(tv("选择角色后开新会话，自动注入对应系统提示词；示例问题可直接填入输入框", 12f, false, muted).apply { setPadding(0, dp(5), 0, 0) }); head.addView(hc, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(btn("＋ 新建", true) { newAgentDialog() }); body.addView(head)
+        val sr = LinearLayout(this); sr.orientation = LinearLayout.HORIZONTAL; sr.gravity = Gravity.CENTER_VERTICAL; sr.background = round(card, 14, stroke); sr.setPadding(dp(12), dp(2), dp(10), dp(2))
+        sr.addView(icon("search", 16, muted), LinearLayout.LayoutParams(dp(22), dp(22)))
+        val se = edit("搜索智能体名称或能力", agentQuery); se.background = null; se.setPadding(dp(8), dp(8), dp(8), dp(8)); se.addTextChangedListener(object : android.text.TextWatcher { override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) { agentQuery = s.toString() } override fun afterTextChanged(s: android.text.Editable?) {} })
+        se.setOnEditorActionListener { _, _, _ -> agentQuery = se.text.toString().trim(); render(); true }; sr.addView(se, LinearLayout.LayoutParams(0, -2, 1f))
+        sr.addView(tv("搜索", 12f, true, accent).apply { setPadding(dp(8), dp(8), dp(4), dp(8)); setOnClickListener { agentQuery = se.text.toString().trim(); render() } })
+        body.addView(sr, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        val cats = listOf("全部", "推荐", "编程", "写作", "研究", "办公", "语言", "自定义")
+        val csc = HorizontalScrollView(this); csc.isHorizontalScrollBarEnabled = false; val crow = LinearLayout(this); crow.orientation = LinearLayout.HORIZONTAL; crow.setPadding(0, dp(10), 0, dp(4))
+        cats.forEach { cat -> crow.addView(pill(cat, agentCat == cat) { agentCat = cat; render() }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(6) }) }
+        csc.addView(crow); body.addView(csc)
+        val q = agentQuery.trim()
+        val list = allAgents().filter { (agentCat == "全部" || it.cat == agentCat) && (q.isBlank() || it.name.contains(q, true) || it.desc.contains(q, true) || it.prompt.contains(q, true)) }
+        if (list.isEmpty()) { val e = cardView(22); e.addView(tv("没有找到匹配的智能体", 14f, true, text).apply { gravity = Gravity.CENTER }); e.addView(tv("换个关键词，或点右上角「＋ 新建」创建自己的角色。", 12f, false, muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }); body.addView(e, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
+        list.forEach { g ->
+            val c = cardView(14)
+            val top = LinearLayout(this); top.orientation = LinearLayout.HORIZONTAL; top.gravity = Gravity.CENTER_VERTICAL
+            top.addView(icon(g.icon, 24, accent, soft), LinearLayout.LayoutParams(dp(48), dp(48)))
+            val tc = LinearLayout(this); tc.orientation = LinearLayout.VERTICAL; tc.setPadding(dp(12), 0, 0, 0)
+            val nr = LinearLayout(this); nr.orientation = LinearLayout.HORIZONTAL; nr.gravity = Gravity.CENTER_VERTICAL; nr.addView(tv(g.name, 15.5f, true, text)); nr.addView(tv(g.cat, 10.5f, true, accent).apply { setPadding(dp(7), dp(3), dp(7), dp(3)); background = round(soft, 100) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }); tc.addView(nr)
+            tc.addView(tv(g.desc, 12.5f, false, muted).apply { setPadding(0, dp(5), 0, 0) }); top.addView(tc, LinearLayout.LayoutParams(0, -2, 1f)); c.addView(top)
+            g.examples.forEach { ex ->
+                val er = LinearLayout(this); er.orientation = LinearLayout.HORIZONTAL; er.gravity = Gravity.CENTER_VERTICAL; er.setPadding(dp(12), dp(9), dp(10), dp(9)); er.background = round(card, 14, stroke)
+                er.addView(tv("“", 20f, true, muted), LinearLayout.LayoutParams(dp(20), -2)); er.addView(tv(ex, 12.5f, false, text), LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) }); er.addView(tv("→", 15f, true, muted))
+                er.setOnClickListener { haptic(it); startAgent(g, ex) }; c.addView(er, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            }
+            c.setOnLongClickListener { if (g.custom) { deleteAgentDialog(g) } else { toast("内置智能体：${g.name}") }; true }
+            body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        }
+        body.addView(tv("长按自定义智能体可删除；智能体设定会随会话保存，并在每次请求时作为系统提示词追加。", 11f, false, muted).apply { setPadding(dp(4), dp(14), 0, 0) })
+    }
+    private fun startAgent(g: AgentItem, example: String) {
+        newSession(currentProject, title = g.name, agentName = g.name, agentPrompt = g.prompt)
+        page = 0; chatTab = 0; render()
+        inputBox?.setText(example); inputBox?.setSelection(example.length)
+        toast("已进入智能体「${g.name}」，可修改问题后发送")
+    }
+    private fun newAgentDialog() {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(2)) }
+        val name = edit("名称，如：周报助手"); val desc = edit("一句话说明能力"); val prompt = edit("系统提示词（角色设定、输出要求）", "", true); val ex1 = edit("示例问题 1（可选）"); val ex2 = edit("示例问题 2（可选）")
+        listOf(name, desc, prompt, ex1, ex2).forEachIndexed { i, e -> col.addView(e, LinearLayout.LayoutParams(-1, -2).apply { topMargin = if (i == 0) 0 else dp(8) }) }
+        AlertDialog.Builder(this).setTitle("新建智能体").setView(col).setPositiveButton("保存") { _, _ ->
+            val n = name.text.toString().trim(); if (n.isEmpty()) { toast("名称不能为空"); return@setPositiveButton }
+            if (allAgents().any { it.name == n }) { toast("已有同名智能体"); return@setPositiveButton }
+            val exs = listOf(ex1.text.toString().trim(), ex2.text.toString().trim()).filter { it.isNotEmpty() }.ifEmpty { listOf("开始使用「$n」") }
+            customAgents.add(AgentItem(n, desc.text.toString().trim().ifBlank { "自定义智能体" }, prompt.text.toString().trim().ifBlank { "你是一个名为「$n」的 AI 助手，请按用户要求可靠地完成任务。" }, "自定义", "sparkle", exs, true))
+            saveAgents(); agentCat = "全部"; render(); toast("已创建智能体：$n")
+        }.setNegativeButton("取消", null).show()
+    }
+    private fun deleteAgentDialog(g: AgentItem) {
+        AlertDialog.Builder(this).setTitle("删除智能体").setMessage("确定删除自定义智能体「${g.name}」？已创建的会话不受影响，只是后续不再注入该角色提示词。").setPositiveButton("删除") { _, _ -> customAgents.removeAll { it.name == g.name }; saveAgents(); render(); toast("已删除智能体") }.setNegativeButton("取消", null).show()
+    }
+    private fun renderFavorites(body: LinearLayout) {
+        val items = ArrayList<Triple<Session, Int, Msg>>(); sessions.filter { !it.isPrivate }.forEach { s -> s.msgs.forEachIndexed { i, m -> if (m.fav) items.add(Triple(s, i, m)) } }
+        val head = LinearLayout(this); head.orientation = LinearLayout.VERTICAL; head.setPadding(dp(2), dp(8), dp(2), dp(6)); head.addView(tv("收藏", 25f, true, text)); head.addView(tv("共 ${items.size} 条收藏消息；在回复下方点「收藏」即可加入这里", 12f, false, muted).apply { setPadding(0, dp(5), 0, 0) }); body.addView(head)
+        if (items.isEmpty()) { val e = cardView(24); e.addView(icon("star", 30, muted), LinearLayout.LayoutParams(dp(44), dp(44)).apply { gravity = Gravity.CENTER_HORIZONTAL }); e.addView(tv("还没有收藏", 15f, true, text).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }); e.addView(tv("在任意回复下方点「收藏」，重要回答会汇总在这里，方便随时回看。", 12.5f, false, muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }); body.addView(e, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }); return }
+        items.sortedByDescending { it.third.ts }.forEach { (s, idx, m) ->
+            val c = cardView(14)
+            val top = LinearLayout(this); top.orientation = LinearLayout.HORIZONTAL; top.gravity = Gravity.CENTER_VERTICAL; top.addView(tv(if (m.role == "user") "用户提问" else "智能回复", 11f, true, accent).apply { setPadding(dp(7), dp(3), dp(7), dp(3)); background = round(soft, 100) }); top.addView(tv("  ${s.title}", 12.5f, true, text).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f)); top.addView(tv(dfmt("MM-dd HH:mm", m.ts), 10.5f, false, muted)); c.addView(top)
+            c.addView(tv(m.content, 13f, false, text).apply { setPadding(0, dp(9), 0, 0); maxLines = 5; ellipsize = android.text.TextUtils.TruncateAt.END })
+            val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.setPadding(0, dp(10), 0, 0)
+            r.addView(btn("打开会话", true) { if (projects.contains(s.workspace)) { currentProject = s.workspace; saveProjects() }; currentId = s.id; page = 0; chatTab = 0; saveAll(); render() }, LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(btn("取消收藏", false) { m.fav = false; saveAll(); render(); toast("已取消收藏") }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) }); c.addView(r)
+            body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        }
     }
     private fun infoDialog(title: String, msg: String) { AlertDialog.Builder(this).setTitle(title).setMessage(msg).setPositiveButton("知道了", null).show() }
     private fun showSharedDialog() {
@@ -756,16 +875,27 @@ class MainActivity : Activity() {
         // 账号与数据
         val a = cardView(); a.addView(tv("账号与数据", 15f, true))
         val totalTok = sessions.sumOf { sessionTokens(it) }
-        settingRow(a, "本机账号", "API Key 仅保存在本机私有存储，不上传第三方") { infoDialog("本机账号", "DeepSeek Harness Android 目前采用本机账号模式：\n\n· API Key、会话、记忆、照片、项目均只保存在本机应用私有目录\n· 对话请求直接发往你配置的 Base URL\n· 可在上方更换 API Key 或 Base URL") }
+        settingRow(a, "形象设置（本机昵称）", "当前显示为「$profileName」，用于抽屉与设置页的本机账号展示") {
+            val e = edit("本机昵称", profileName); val wrap = LinearLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(e, LinearLayout.LayoutParams(-1, -2)) }
+            AlertDialog.Builder(this).setTitle("形象设置").setView(wrap).setPositiveButton("保存") { _, _ -> val n = e.text.toString().trim(); if (n.isNotEmpty()) { profileName = n.take(20); p.edit().putString("profile_name", profileName).apply(); render(); toast("已更新本机昵称") } }.setNegativeButton("取消", null).show()
+        }
+        settingRow(a, "本机账号", "API Key 仅保存在本机私有存储，不上传第三方") { infoDialog("本机账号", "DeepSeek Harness Android 目前采用本机账号模式：\n\n· 昵称、API Key、会话、记忆、照片、项目、收藏与智能体均只保存在本机应用私有目录\n· 对话请求直接发往你配置的 Base URL\n· 可在上方更换 API Key 或 Base URL，或在下方退出本机账号清除 API Key") }
         settingRow(a, "用量限额", "已累计约 ${if (totalTok > 1000000) "%.2fM".format(totalTok / 1000000.0) else if (totalTok > 1000) "%.1fk".format(totalTok / 1000.0) else "$totalTok"} tokens · 单会话上限 1M") { page = 3; render() }
         settingRow(a, "导入记忆", "从粘贴文本或 .txt / .md 文件按行导入长期记忆") { importMemoryDialog() }
         settingRow(a, "已分享对话", "本机共 ${sharedIds.size} 个标记") { showSharedDialog() }
         settingRow(a, "导出全部会话", "生成 Markdown 并复制到剪贴板") { exportAll() }
         settingRow(a, "清除全部会话", "删除本机普通会话，保留配置、项目和记忆") { confirmClearHistory() }
+        settingRow(a, "退出本机账号", "清除本机保存的 API Key（会话与配置保留）") {
+            AlertDialog.Builder(this).setTitle("退出本机账号").setMessage("将清除本机保存的 API Key，之后需要重新填写才能继续对话。会话、记忆、收藏、项目和照片不会被删除。").setPositiveButton("退出并清除 Key") { _, _ -> p.edit().remove("key").apply(); toast("已清除 API Key"); page = 7; render() }.setNegativeButton("取消", null).show()
+        }
         body.addView(a, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         // 外观与主题
         val ap = cardView(); ap.addView(tv("外观与主题", 15f, true)); val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
         listOf("light" to "浅色", "dark" to "深色", "system" to "跟随系统").forEachIndexed { i, (k, l) -> row.addView(pill(l, p.getString("theme", "system") == k) { p.edit().putString("theme", k).apply(); dark = when (k) { "dark" -> true; "light" -> false; else -> (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES }; applyColors(); render() }, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) leftMargin = dp(6) }) }; ap.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+        val fontNames = listOf("小", "标准", "大", "特大"); val fontVals = listOf(0.9f, 1.0f, 1.12f, 1.25f)
+        settingRow(ap, "字号大小", "当前：${fontNames[fontVals.indexOfFirst { kotlin.math.abs(it - fontScale) < 0.03f }.let { if (it < 0) 1 else it }]} · 调整后立即作用于全部文字") {
+            pickChoice("字号大小", fontNames, fontNames[fontVals.indexOfFirst { kotlin.math.abs(it - fontScale) < 0.03f }.let { if (it < 0) 1 else it }]) { v -> val i = fontNames.indexOf(v).coerceAtLeast(0); fontScale = fontVals[i]; p.edit().putFloat("font_scale", fontScale).apply(); render() }
+        }
         settingRow(ap, "Material You 动态取色（Android 12+）", if (p.getBoolean("dynamic", true)) "已开启 · 跟随系统壁纸与主题色" else "已关闭 · 使用 DeepSeek 蓝") { p.edit().putBoolean("dynamic", !p.getBoolean("dynamic", true)).apply(); applyColors(); render() }
         settingRow(ap, "触感反馈", if (p.getBoolean("haptic", true)) "已开启 · 点按胶囊与按钮有轻微反馈" else "已关闭") { p.edit().putBoolean("haptic", !p.getBoolean("haptic", true)).apply(); render() }
         ap.addView(tv("字体：思源黑体 Source Han Sans（随包内置） · 澎湃 4 / ColorOS 17 / One UI 9.5 风格大圆角分组卡片", 11f, false, muted).apply { setPadding(0, dp(10), 0, 0) }); body.addView(ap, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -773,16 +903,18 @@ class MainActivity : Activity() {
         val v = cardView(); v.addView(tv("语音与输入", 15f, true))
         settingRow(v, "语音输入", "在输入框点麦克风，由系统语音识别服务实时转写") { infoDialog("语音输入", "用法：\n1. 在对话输入框点麦克风按钮\n2. 首次使用会申请麦克风权限\n3. 说话时文字会实时显示，点「说完了 · 停止」填入输入框\n\n音频由系统语音识别服务处理，不会保存到应用。") }
         settingRow(v, "自动朗读回复", if (autoTts) "已开启 · 每轮回复完成后自动朗读" else "已关闭 · 可在消息下方点「朗读」") { autoTts = !autoTts; p.edit().putBoolean("auto_tts", autoTts).apply(); render() }
+        val rates = listOf("0.8x", "1.0x", "1.2x", "1.4x"); val rateVals = listOf(0.8f, 1.0f, 1.2f, 1.4f); val curRate = rateVals.indexOfFirst { kotlin.math.abs(it - ttsRate) < 0.02f }.let { if (it < 0) 1 else it }
+        settingRow(v, "朗读语速", "当前：${rates[curRate]} · 使用系统 TextToSpeech") { pickChoice("朗读语速", rates, rates[curRate]) { rv -> val i = rates.indexOf(rv).coerceAtLeast(0); ttsRate = rateVals[i]; p.edit().putFloat("tts_rate", ttsRate).apply(); runCatching { tts?.setSpeechRate(ttsRate) }; render() } }
         settingRow(v, "测试系统朗读", "用系统 TextToSpeech 朗读一段示例文字") { toggleSpeak("test", "你好，这里是 DeepSeek Harness 语音朗读测试。") }
         body.addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         // 支持与关于
         val ab = cardView(); ab.addView(tv("支持与关于", 15f, true))
-        settingRow(ab, "帮助", "常用操作与功能说明") { infoDialog("帮助", "· 对话：输入框 ＋ 可添加图片、照片库、语音输入；麦克风可直接语音转写\n· 私密聊天：顶栏帽子图标进入，不写入历史与长期记忆，退出即销毁\n· 项目：抽屉里切换/新建/管理项目，会话按项目归档\n· 自动化：新建定时任务或从模板创建，点「立即运行」可马上执行\n· 照片库：保存从系统选择的图片，可附加到对话\n· 朗读：消息下方点朗读，或在设置里开启自动朗读") }
-        settingRow(ab, "报告问题", "通过邮件发送反馈") { feedback() }
+        settingRow(ab, "客服中心与帮助", "常用操作、功能入口与使用说明") { infoDialog("客服中心与帮助", "· 对话：输入框 ＋ 可添加图片/拍照/照片库/语音输入；输入框左上方可在「对话/轨迹」旁切换「快速/深度」\n· 智能体：抽屉 → 智能体，选择角色会开新会话并注入系统提示词；可新建自定义智能体，长按删除\n· 收藏：回复下方点「收藏」，在抽屉 → 收藏中回看、打开会话或取消收藏\n· 私密聊天：顶栏帽子图标进入，不写入历史与长期记忆，退出即销毁\n· 项目：抽屉里切换/新建/管理项目，会话按项目归档\n· 自动化：新建定时任务或从模板创建，点「立即运行」可马上执行\n· 照片库：保存从系统选择的图片或相机拍摄的照片，可附加到对话\n· 朗读：消息下方点朗读，或在设置里开启自动朗读、调整语速") }
+        settingRow(ab, "功能改进建议", "通过邮件发送建议或问题反馈") { feedback() }
         settingRow(ab, "开源许可证", "Kotlin · Android SDK · 思源黑体") { infoDialog("开源许可证", "DeepSeek Harness Android 原生版使用以下组件：\n\n· Kotlin / kotlin-stdlib — Apache License 2.0\n· Android SDK / org.json — Android Open Source Project\n· 思源黑体 Source Han Sans — SIL Open Font License 1.1\n\n本应用不包含 WebView、React Native 或网页壳。") }
         settingRow(ab, "使用条款与隐私政策", "本机存储与请求说明") { infoDialog("使用条款与隐私政策", "· 本应用为 DeepSeek Harness 的 Android 原生客户端，不提供模型服务本身\n· 你的 API Key、Base URL 与系统提示词保存在本机私有存储\n· 对话内容仅发送到你配置的模型接口；照片仅在附加发送时以 Base64 随请求发送\n· 私密聊天只保存在内存中，退出即销毁，不写入历史与长期记忆\n· 清除全部会话只删除本机记录，不会删除模型服务商侧的记录") }
-        settingRow(ab, "版本更新记录", "6.7.0 新增私密聊天、语音输入/朗读、照片库、项目与设置重组") { infoDialog("版本更新记录", "6.7.0（当前）\n· 新增私密聊天：不进入历史、不注入长期记忆、退出即销毁\n· 新增语音输入（系统语音识别）与消息朗读（TextToSpeech）\n· 新增照片库与图片附件，支持随消息发送给视觉模型\n· 新增项目切换、新建、重命名与删除\n· 顶部模型下拉与自动模型选择，支持自动/通用/深度思考/Flash\n· 欢迎页建议问题、随机灵感与快捷入口\n· 设置按模型与连接、账号与数据、外观与主题、语音与输入、支持与关于分组\n\n6.6.0\n· 修复实机截图发现的布局问题\n\n6.5.0\n· 胶囊底部导航与 Tonal 配色") }
-        settingRow(ab, "关于 DeepSeek Harness", "Android 原生版 $VERSION") { infoDialog("关于", "DeepSeek Harness Android 原生版\n版本 $VERSION（versionCode 670）\n\n纯 Android View + Kotlin 实现，无网页壳。\n界面遵循大圆角分组卡片、低对比描边、Tonal 胶囊筛选与胶囊底部导航，支持浅色/深色主题与 Android 12+ 动态取色。") }
+        settingRow(ab, "版本更新记录", "6.8.0 新增智能体、收藏、快速/深度切换、字号与语音设置") { infoDialog("版本更新记录", "6.8.0（当前）\n· 新增智能体页：内置 6 个角色 + 自定义角色，按分类/关键词筛选，示例问题一键填入新会话\n· 新增回复收藏与「收藏」页；收藏消息可打开原会话或取消收藏\n· 对话标签右侧新增「快速 / 深度」切换；回复下方新增继续追问建议\n· 新增系统相机拍照（随消息发送或存入照片库）\n· 设置新增字号大小、本机昵称、朗读语速、退出本机账号（清除 API Key）\n· 抽屉会话按今天/近 7 天/更早分组，导航新增智能体与收藏\n\n6.7.0\n· 新增私密聊天：不进入历史、不注入长期记忆、退出即销毁\n· 新增语音输入（系统语音识别）与消息朗读（TextToSpeech）\n· 新增照片库与图片附件，支持随消息发送给视觉模型\n· 新增项目切换、新建、重命名与删除\n· 顶部模型下拉与自动模型选择，支持自动/通用/深度思考/Flash\n· 欢迎页建议问题、随机灵感与快捷入口\n· 设置按模型与连接、账号与数据、外观与主题、语音与输入、支持与关于分组\n\n6.6.0\n· 修复实机截图发现的布局问题\n\n6.5.0\n· 胶囊底部导航与 Tonal 配色") }
+        settingRow(ab, "关于 DeepSeek Harness", "Android 原生版 $VERSION") { infoDialog("关于", "DeepSeek Harness Android 原生版\n版本 $VERSION（versionCode 680）\n\n纯 Android View + Kotlin 实现，无网页壳。\n界面遵循大圆角分组卡片、低对比描边、Tonal 胶囊筛选与胶囊底部导航，支持浅色/深色主题与 Android 12+ 动态取色。") }
         body.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         val foot = LinearLayout(this); foot.orientation = LinearLayout.HORIZONTAL; foot.setPadding(dp(4), dp(8), dp(4), 0); foot.addView(tv("版本 $VERSION · 思源黑体随包内置", 10.5f, false, muted)); body.addView(foot)
     }
@@ -794,7 +926,8 @@ class MainActivity : Activity() {
         head.addView(tv("deepseek", 20f, true, text), LinearLayout.LayoutParams(-2, -2)); head.addView(tv(" HARNESS", 11f, true, Color.WHITE).apply { setPadding(dp(6), dp(3), dp(6), dp(3)); background = round(Color.parseColor("#1A1D24"), 4) }, LinearLayout.LayoutParams(-2, -2)); head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); head.addView(icon("search", 18, muted, 0) { searchDialog() }, LinearLayout.LayoutParams(dp(34), dp(34))); head.addView(icon("close", 16, muted, 0) { drawerOpen = false; render() }, LinearLayout.LayoutParams(dp(34), dp(34))); panel.addView(head)
         panel.addView(btn("＋ 新会话", true) { newSession(); page = 0; chatTab = 0; drawerOpen = false; render() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         val sv = ScrollView(this); val sc = LinearLayout(this); sc.orientation = LinearLayout.VERTICAL; sv.addView(sc)
-        NAV.forEachIndexed { i, (name, sym) -> val p = i + 1; val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(8), dp(11), dp(8), dp(11))
+        val navItems = listOf(Triple("插件", "grid", 1), Triple("自动化任务", "clock", 2), Triple("智能体", "wand", 9), Triple("上下文洞察", "chart", 3), Triple("技能中枢", "sparkle", 4), Triple("记忆系统", "memory", 5), Triple("收藏", "star", 10), Triple("更多", "more", 6))
+        navItems.forEach { (name, sym, p) -> val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(8), dp(11), dp(8), dp(11))
             row.addView(icon(sym, 18, if (page == p) accent else muted), LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(5) }); row.addView(tv(name, 14.5f, page == p, if (page == p) accent else text), LinearLayout.LayoutParams(0, -2, 1f)); row.addView(icon("pin", 14, if (page == p) accent else muted), LinearLayout.LayoutParams(dp(22), dp(22))); row.setOnClickListener { page = p; chatTab = 0; drawerOpen = false; render() }; sc.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) }) }
         val ph = LinearLayout(this); ph.orientation = LinearLayout.HORIZONTAL; ph.gravity = Gravity.CENTER_VERTICAL; ph.setPadding(dp(4), dp(14), dp(4), dp(4))
         ph.addView(icon("folder", 15, muted), LinearLayout.LayoutParams(dp(24), dp(20))); ph.addView(tv(" 项目", 12.5f, true, muted), LinearLayout.LayoutParams(0, -2, 1f)); ph.addView(tv("管理", 11.5f, true, muted).apply { setPadding(dp(8), dp(4), dp(6), dp(4)); setOnClickListener { manageProjects() } }); ph.addView(icon("plus", 15, muted, 0) { newProjectDialog() }, LinearLayout.LayoutParams(dp(26), dp(26))); sc.addView(ph)
@@ -803,16 +936,20 @@ class MainActivity : Activity() {
         psc.addView(prow); sc.addView(psc)
         val ordered = sessions.filter { it.workspace == currentProject }.sortedByDescending { it.updated }
         if (ordered.isEmpty()) sc.addView(tv("「$currentProject」还没有会话，点上方新会话开始。", 12f, false, muted).apply { setPadding(dp(8), dp(12), dp(8), dp(12)) })
-        ordered.forEach { s -> val active = s.id == currentId && page == 0; val row = LinearLayout(this); row.orientation = LinearLayout.VERTICAL; row.setPadding(dp(12), dp(10), dp(10), dp(10)); row.background = round(if (active) soft else Color.TRANSPARENT, 14)
+        var lastBucket = ""
+        fun bucketOf(t: Long): String { val now = System.currentTimeMillis(); val d0 = dfmt("yyyyMMdd", now); val d1 = dfmt("yyyyMMdd", t); return when { d0 == d1 -> "今天"; now - t < 7 * 86400000L -> "近 7 天"; else -> "更早" } }
+        ordered.forEach { s ->
+            val bk = bucketOf(s.updated); if (bk != lastBucket) { lastBucket = bk; sc.addView(tv(bk, 11.5f, true, muted).apply { setPadding(dp(8), dp(10), dp(8), dp(4)) }) }
+            val active = s.id == currentId && page == 0; val row = LinearLayout(this); row.orientation = LinearLayout.VERTICAL; row.setPadding(dp(12), dp(10), dp(10), dp(10)); row.background = round(if (active) soft else Color.TRANSPARENT, 14)
             val top = LinearLayout(this); top.orientation = LinearLayout.HORIZONTAL; top.gravity = Gravity.CENTER_VERTICAL; top.addView(tv(s.title, 13.5f, active, if (active) accent else text), LinearLayout.LayoutParams(0, -2, 1f)); if (sharedIds.contains(s.id)) top.addView(tv("已分享", 10f, true, muted).apply { setPadding(dp(6), dp(2), dp(6), dp(2)); background = round(card, 100, stroke); setPadding(dp(6), dp(2), dp(6), dp(2)) }); top.addView(tv("⋯", 15f, true, muted).apply { setPadding(dp(8), 0, dp(4), 0); setOnClickListener { sessionMenu(s) } }); row.addView(top)
-            row.addView(tv("${s.msgs.size} 条消息 · ${dfmt("MM-dd HH:mm", s.updated)}", 10.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) })
+            row.addView(tv("${if (s.agentName.isNotBlank()) "${s.agentName} · " else ""}${s.msgs.size} 条消息 · ${dfmt("MM-dd HH:mm", s.updated)}", 10.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) })
             row.setOnClickListener { currentId = s.id; page = 0; chatTab = 0; drawerOpen = false; saveAll(); render() }; row.setOnLongClickListener { sessionMenu(s); true }; sc.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) }) }
         sc.addView(View(this), LinearLayout.LayoutParams(-1, dp(10)))
         val phRow = LinearLayout(this); phRow.orientation = LinearLayout.HORIZONTAL; phRow.gravity = Gravity.CENTER_VERTICAL; phRow.setPadding(dp(8), dp(10), dp(8), dp(10)); phRow.addView(icon("image", 17, muted), LinearLayout.LayoutParams(dp(26), dp(26))); phRow.addView(tv(" 照片库", 13f, true, muted), LinearLayout.LayoutParams(0, -2, 1f)); phRow.setOnClickListener { haptic(it); page = 8; drawerOpen = false; render() }; sc.addView(phRow)
         panel.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
         val ex = LinearLayout(this); ex.orientation = LinearLayout.HORIZONTAL; ex.gravity = Gravity.CENTER_VERTICAL; ex.setPadding(dp(8), dp(10), dp(8), dp(10)); ex.addView(tv("⤓ 导出会话日志", 13f, true, muted), LinearLayout.LayoutParams(0, -2, 1f)); ex.setOnClickListener { exportCurrent() }; panel.addView(ex)
         val line = View(this); line.setBackgroundColor(stroke); panel.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
-        val acc = LinearLayout(this); acc.orientation = LinearLayout.HORIZONTAL; acc.gravity = Gravity.CENTER_VERTICAL; acc.setPadding(dp(8), dp(10), dp(8), dp(6)); acc.addView(tv("DS", 10.5f, true, accent).apply { gravity = Gravity.CENTER; background = round(soft, 100) }, LinearLayout.LayoutParams(dp(30), dp(30))); acc.addView(tv("  本机账号 · API Key 私有保存  ›", 12f, false, muted), LinearLayout.LayoutParams(0, -2, 1f)); acc.setOnClickListener { page = 7; drawerOpen = false; render() }; panel.addView(acc)
+        val acc = LinearLayout(this); acc.orientation = LinearLayout.HORIZONTAL; acc.gravity = Gravity.CENTER_VERTICAL; acc.setPadding(dp(8), dp(10), dp(8), dp(6)); acc.addView(tv("DS", 10.5f, true, accent).apply { gravity = Gravity.CENTER; background = round(soft, 100) }, LinearLayout.LayoutParams(dp(30), dp(30))); acc.addView(tv("  $profileName · API Key 私有保存  ›", 12f, false, muted), LinearLayout.LayoutParams(0, -2, 1f)); acc.setOnClickListener { page = 7; drawerOpen = false; render() }; panel.addView(acc)
         r.addView(panel, FrameLayout.LayoutParams(w, -1, Gravity.START))
     }
 
@@ -856,9 +993,10 @@ class MainActivity : Activity() {
     }
     private fun showPlusMenu(anchor: View, inp: EditText) {
         val pm = PopupMenu(this, anchor)
-        pm.menu.add("添加图片"); pm.menu.add("照片库"); pm.menu.add("语音输入"); pm.menu.add("插入代码块"); pm.menu.add("插入 / 指令说明"); pm.menu.add("新建会话"); pm.menu.add("清空当前输入")
+        pm.menu.add("添加图片"); pm.menu.add("拍照"); pm.menu.add("照片库"); pm.menu.add("语音输入"); pm.menu.add("插入代码块"); pm.menu.add("插入 / 指令说明"); pm.menu.add("新建会话"); pm.menu.add("清空当前输入")
         pm.setOnMenuItemClickListener { item -> when (item.title.toString()) {
             "添加图片" -> { attachToComposer = true; pickImage(601) }
+            "拍照" -> { attachToComposer = true; runCatching { startActivityForResult(Intent(MediaStore.ACTION_IMAGE_CAPTURE), 603) }.onFailure { attachToComposer = false; toast("未找到相机应用") } }
             "照片库" -> { if (privateMode) { privateMode = false; privateSession?.msgs?.clear(); privateSession = null; if (sessions.none { it.id == currentId }) currentId = sessions.firstOrNull()?.id ?: newSession(currentProject).id }; page = 8; render() }
             "语音输入" -> askVoice(inp)
             "插入代码块" -> inp.append("\n```\n\n```\n")
@@ -899,7 +1037,7 @@ class MainActivity : Activity() {
         ensureTts()
         if (!ttsReady) { pendingSpeech = text to key; speakingKey = key; toast("语音引擎初始化中…"); return }
         speakingKey = key
-        runCatching { tts?.speak(text.take(2800), TextToSpeech.QUEUE_FLUSH, null, "dsh_" + System.currentTimeMillis()) }.onFailure { speakingKey = ""; toast("朗读失败：${it.message}") }
+        runCatching { tts?.setSpeechRate(ttsRate); tts?.speak(text.take(2800), TextToSpeech.QUEUE_FLUSH, null, "dsh_" + System.currentTimeMillis()) }.onFailure { speakingKey = ""; toast("朗读失败：${it.message}") }
     }
     private fun toggleSpeak(key: String, text: String) {
         if (speakingKey == key) { speakingKey = ""; pendingSpeech = null; runCatching { tts?.stop() }; render(); return }
@@ -989,6 +1127,14 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK) { if (requestCode == 601) attachToComposer = false; return }
+        if (requestCode == 603) {
+            val bmp = data?.extras?.get("data") as? Bitmap
+            if (bmp == null) { attachToComposer = false; toast("没有获取到拍摄的照片"); return }
+            val path = runCatching { val dir = File(filesDir, "photos").apply { mkdirs() }; val f = File(dir, "camera_${System.currentTimeMillis()}.jpg"); FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 86, it) }; f.absolutePath }.getOrNull()
+            if (path == null) { attachToComposer = false; toast("照片保存失败"); return }
+            if (attachToComposer) { attachedImage = path; attachToComposer = false; page = 0; render(); toast("照片已附加到下一条消息") } else { page = 8; render(); toast("照片已保存到照片库") }
+            return
+        }
         if (requestCode == 601) {
             val uri = data?.data ?: return; val path = importImage(uri)
             if (path == null) { toast("图片读取失败"); attachToComposer = false; return }
@@ -1006,6 +1152,8 @@ class MainActivity : Activity() {
         val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL; head.setPadding(dp(2), dp(10), dp(2), dp(8))
         val hc = LinearLayout(this); hc.orientation = LinearLayout.VERTICAL; hc.addView(tv("照片库", 25f, true, text)); hc.addView(tv("保存在应用私有目录，可附加到对话发给支持视觉的模型", 12f, false, muted).apply { setPadding(0, dp(5), 0, 0) }); head.addView(hc, LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(btn("＋ 添加图片", true) { attachToComposer = false; pickImage(601) }); body.addView(head)
+        val camRow = LinearLayout(this); camRow.orientation = LinearLayout.HORIZONTAL; camRow.gravity = Gravity.END; camRow.setPadding(0, 0, 0, dp(4))
+        camRow.addView(btn("拍照（系统相机）", false) { attachToComposer = false; runCatching { startActivityForResult(Intent(MediaStore.ACTION_IMAGE_CAPTURE), 603) }.onFailure { toast("未找到相机应用") } }); body.addView(camRow)
         val dir = File(filesDir, "photos"); val files = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".jpg") }?.sortedByDescending { it.lastModified() } ?: emptyList()
         if (files.isEmpty()) { val e = cardView(24); e.addView(tv("还没有图片", 15f, true, text).apply { gravity = Gravity.CENTER }); e.addView(tv("点右上角添加图片，或在对话输入框的 ＋ 里选择「添加图片」。", 12.5f, false, muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0) }); body.addView(e, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }); return }
         files.forEach { f ->
@@ -1058,7 +1206,7 @@ class MainActivity : Activity() {
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
     private fun copyText(s: String) { val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("dsh", s)); toast("已复制") }
     private fun shareText(s: String) { markShared(cur()); val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, cur().title); putExtra(Intent.EXTRA_TEXT, s) }; runCatching { startActivity(Intent.createChooser(i, "分享会话")) } }
-    private fun sessionMarkdown(s: Session): String { val sb = StringBuilder("# ${s.title}\n\n- Session ID: `${s.id}`\n- 工作区：${s.workspace}\n- 模型：${MODELS[modelIdx].first}\n- 导出时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}\n\n---\n\n"); s.msgs.forEach { m -> if (m.role == "user") sb.append("## 用户\n\n${m.content}\n\n") else { sb.append("## DeepSeek Harness\n\n"); if (m.reasoning.isNotBlank()) sb.append("<details><summary>分析过程</summary>\n\n${m.reasoning}\n\n</details>\n\n"); if (m.content.isNotBlank()) sb.append(m.content).append("\n\n"); if (m.errorCode.isNotEmpty()) sb.append("> 本轮运行失败：${m.errorMsg} (${m.errorCode})\n\n") } }; return sb.toString() }
+    private fun sessionMarkdown(s: Session): String { val sb = StringBuilder("# ${s.title}\n\n- Session ID: `${s.id}`\n- 工作区：${s.workspace}${if (s.agentName.isNotBlank()) "\n- 智能体：${s.agentName}" else ""}\n- 模型：${MODELS[modelIdx].first}\n- 导出时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}\n\n---\n\n"); s.msgs.forEach { m -> if (m.role == "user") sb.append("## 用户\n\n${m.content}\n\n") else { sb.append("## DeepSeek Harness\n\n"); if (m.reasoning.isNotBlank()) sb.append("<details><summary>分析过程</summary>\n\n${m.reasoning}\n\n</details>\n\n"); if (m.content.isNotBlank()) sb.append(m.content).append("\n\n"); if (m.errorCode.isNotEmpty()) sb.append("> 本轮运行失败：${m.errorMsg} (${m.errorCode})\n\n") } }; return sb.toString() }
     private fun exportAll(): String { val sb = StringBuilder("# DeepSeek Harness 全部会话\n\n共 ${sessions.size} 个会话\n\n"); sessions.sortedByDescending { it.updated }.forEach { sb.append(sessionMarkdown(it)).append("\n\n---\n\n") }; copyText(sb.toString()); toast("已生成并复制全部会话 Markdown"); return sb.toString() }
     private fun exportCurrent() { exportCurrentLog(false) }
     private fun downloadLog() {
@@ -1101,6 +1249,7 @@ class MainActivity : Activity() {
                 c.setRequestProperty("Authorization", "Bearer $key")
                 val msgs = JSONArray()
                 val sysParts = ArrayList<String>()
+                if (s.agentPrompt.isNotBlank()) sysParts.add("【智能体：${s.agentName.ifBlank { "自定义" }}】\n${s.agentPrompt}")
                 if (memories.isNotEmpty() && !s.isPrivate) sysParts.add("【长期记忆】\n" + memories.joinToString("\n") { "- $it" })
                 val enabled = SKILLS.filter { skills.contains(it.first) }
                 if (enabled.isNotEmpty()) sysParts.add("【已启用技能】\n" + enabled.joinToString("\n") { "- ${it.first}：${it.second}" })
