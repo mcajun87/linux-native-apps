@@ -27,7 +27,9 @@ import android.widget.ScrollView
 import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Locale
 
 // ================== JSON 小工具 ==================
 fun JSONObject.s(k: String, d: String = ""): String = if (isNull(k)) d else optString(k, d)
@@ -984,7 +986,7 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
         navRow(nav, "⑂", 0xFF0969DA.toInt(), "拉取请求", "›", "") { push(Scr.Issues(s.full, true)) }
         navRow(nav, "▶", 0xFFE8B339.toInt(), "操作", "", "") { push(Scr.Workflows(s.full)) }
         navRow(nav, "✦", 0xFFD6409F.toInt(), "智能体", "", "") { push(Scr.Agents(s.full)) }
-        navRow(nav, "🏷", 0xFF57606A.toInt(), "发行版", rels.length().toString(), "releases") { s.tab = "releases"; render() }
+        navRow(nav, "🏷", 0xFF57606A.toInt(), "发行版", rels.length().toString(), "") { push(Scr.Releases(s.full)) }
         if (latest != null) {
             val lc = LinearLayout(this); lc.orientation = LinearLayout.VERTICAL
             lc.setPadding(dp(12), dp(10), dp(12), dp(10)); lc.background = Ui.rounded(this, pal.card2, 12f)
@@ -992,7 +994,7 @@ fun MainActivity.repoView(s: Scr.Repo, g: Int): View {
             lc.addView(Ui.label(this, title, 14.5f, pal.text, true))
             val whenTxt = latest.s("published_at").take(10).ifBlank { "" }
             lc.addView(Ui.label(this, listOf(whenTxt, "最新").filter { it.isNotBlank() }.joinToString(" · "), 12f, pal.green, false))
-            lc.setOnClickListener { s.tab = "releases"; render() }
+            lc.setOnClickListener { push(Scr.Release(s.full, latest.s("tag_name"), title, true)) }
             nav.addView(lc, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(54), dp(2), dp(8), dp(8)) })
         }
         navRow(nav, "👥", 0xFFE16F24.toInt(), "贡献者", contribs.length().toString(), "") { push(Scr.Contributors(s.full)) }
@@ -3125,3 +3127,215 @@ fun MainActivity.newChatView(s: Scr.NewChat, g: Int): View {
     root.addView(wrap)
     return root
 }
+
+// ================== 发行版 ==================
+private fun setupReleaseDate(s: String): String {
+    val d = U.parseIso(s) ?: return s.take(10)
+    return SimpleDateFormat("M月d日", Locale.CHINA).format(d)
+}
+
+fun MainActivity.shareText(text: String) {
+    try {
+        val i = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        startActivity(Intent.createChooser(i, "分享"))
+    } catch (_: Exception) { toast("无法打开分享面板") }
+}
+
+fun MainActivity.releaseLatestPill(): TextView {
+    val soft = if (pal.dark) 0xFF12301C.toInt() else 0xFFDAFBE1.toInt()
+    val border = if (pal.dark) 0xFF2D6A3E.toInt() else 0xFF9BE2AC.toInt()
+    val t = Ui.label(this, "最新发行版", 13f, pal.green, true)
+    t.setPadding(dp(10), dp(5), dp(10), dp(5))
+    t.background = Ui.rounded(this, soft, 7f, border, 1f)
+    return t
+}
+
+fun MainActivity.releasePrePill(): TextView {
+    val soft = if (pal.dark) 0xFF33260D.toInt() else 0xFFFFF8C5.toInt()
+    val border = if (pal.dark) 0xFF7A5A1E.toInt() else 0xFFF0D58C.toInt()
+    val t = Ui.label(this, "预发行", 12.5f, pal.warn, true)
+    t.setPadding(dp(9), dp(4), dp(9), dp(4))
+    t.background = Ui.rounded(this, soft, 7f, border, 1f)
+    return t
+}
+
+fun MainActivity.releaseAuthorRow(rel: JSONObject, date: String): View {
+    val row = Ui.hbox(this); row.gravity = Gravity.CENTER_VERTICAL
+    val login = rel.ob("author")?.s("login").orEmpty().ifBlank { "未知用户" }
+    row.addView(avatarView(login, null, 26, true))
+    row.addView(Ui.hspace(this, 10))
+    val tv = Ui.label(this, "$login 发布了此 $date", 14f, pal.text2, false)
+    tv.typeface = AppFonts.get(this, false)
+    row.addView(tv)
+    return row
+}
+
+fun MainActivity.releasesListView(s: Scr.Releases, g: Int): View {
+    val col = Ui.vbox(this, 20, 10)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载发行版…"))
+    bg({
+        val all = Api.arr(this, "/repos/${s.full}/releases?per_page=50", true).objs().filter { !it.optBoolean("draft", false) }
+        val latest = try { Api.obj(this, "/repos/${s.full}/releases/latest", true) } catch (_: Exception) { JSONObject() }
+        val latestObj = if (!latest.isNull("id")) latest else all.firstOrNull { !it.optBoolean("prerelease", false) } ?: all.firstOrNull()
+        Pair(all, latestObj)
+    }) { data, err ->
+        col.removeAllViews()
+        if (err != null || data == null) { col.addView(errorView(err ?: "加载发行版失败") { render() }); return@bg }
+        val all = data.first; var latestObj = data.second
+        if (all.isEmpty()) { col.addView(emptyView("还没有发行版", "推送标签 tag 后即可在这里看到 Release")); return@bg }
+        if (latestObj == null) latestObj = all.firstOrNull()
+        val latestId = latestObj?.lg("id") ?: -1L
+        if (latestObj != null) {
+            val r = latestObj
+            val title = r.s("name").ifBlank { r.s("tag_name") }
+            val tt = Ui.label(this, title, 24f, pal.text, true)
+            tt.setLineSpacing(0f, 1.12f); Ui.fills(tt); col.addView(tt)
+            col.addView(Ui.spacer(this, 10))
+            col.addView(releaseLatestPill())
+            col.addView(Ui.spacer(this, 12))
+            col.addView(releaseAuthorRow(r, setupReleaseDate(r.s("published_at").ifBlank { r.s("created_at") })))
+            val body = U.mdToPlain(r.s("body"))
+            if (body.isNotBlank()) {
+                col.addView(Ui.spacer(this, 14))
+                val bv = Ui.label(this, body.take(2000), 15.5f, pal.text, false)
+                bv.setLineSpacing(dp(3).toFloat(), 1.16f); Ui.fills(bv); col.addView(bv)
+            }
+            col.addView(Ui.spacer(this, 16))
+            val viewBtn = Ui.label(this, "查看发布详情", 15f, ghBlue(), true)
+            viewBtn.gravity = Gravity.CENTER
+            viewBtn.setPadding(dp(12), dp(10), dp(12), dp(10))
+            viewBtn.layoutParams = LinearLayout.LayoutParams(-1, -2)
+            viewBtn.setOnClickListener { push(Scr.Release(s.full, r.s("tag_name"), title, true)) }
+            col.addView(viewBtn)
+            col.addView(Ui.spacer(this, 12))
+            col.addView(Ui.divider(this, pal))
+            col.addView(Ui.spacer(this, 14))
+        }
+        val others = all.filter { it.lg("id") != latestId }
+        col.addView(Ui.label(this, "全部发行版", 15f, pal.fgMuted(), false))
+        col.addView(Ui.spacer(this, 10))
+        if (others.isEmpty()) col.addView(Ui.label(this, "没有更多发行版", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(6), 0, dp(12)) })
+        for (r in others) {
+            val title = r.s("name").ifBlank { r.s("tag_name") }
+            val block = Ui.vbox(this, 0, 0)
+            block.setPadding(0, dp(10), 0, dp(12))
+            val tt = Ui.label(this, title, 17f, pal.text, true); tt.maxLines = 3; tt.ellipsize = TextUtils.TruncateAt.END; Ui.fills(tt); block.addView(tt)
+            val sub = Ui.hbox(this); sub.gravity = Gravity.CENTER_VERTICAL; sub.setPadding(0, dp(6), 0, 0)
+            sub.addView(Ui.label(this, U.fmtAgo(r.s("published_at").ifBlank { r.s("created_at") }), 13.5f, pal.fgMuted(), false))
+            if (r.optBoolean("prerelease", false)) {
+                sub.addView(Ui.hspace(this, 8))
+                val pre = Ui.label(this, "预发行", 13.5f, pal.warn, true)
+                sub.addView(pre)
+            }
+            block.addView(sub)
+            block.setOnClickListener { push(Scr.Release(s.full, r.s("tag_name"), title, false)) }
+            col.addView(block, LinearLayout.LayoutParams(-1, -2))
+            col.addView(Ui.divider(this, pal))
+        }
+    }
+    return page
+}
+
+fun MainActivity.releaseDetailView(s: Scr.Release, g: Int): View {
+    val col = Ui.vbox(this, 20, 10)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载发行详情…"))
+    bg({
+        val rel = Api.obj(this, "/repos/${s.full}/releases/tags/${Net.urlEnc(s.tag)}", true)
+        var sha = ""
+        try { sha = Api.obj(this, "/repos/${s.full}/commits/${Net.urlEnc(s.tag)}", true).s("sha") } catch (_: Exception) {}
+        Pair(rel, sha)
+    }) { data, err ->
+        col.removeAllViews()
+        if (err != null || data == null) { col.addView(errorView(err ?: "加载发行详情失败") { render() }); return@bg }
+        val rel = data.first; val sha = data.second
+        val title = rel.s("name").ifBlank { rel.s("tag_name").ifBlank { s.name.ifBlank { s.tag } } }
+        col.addView(Ui.label(this, "▣  ${s.full.substringBefore('/')} / ${s.full.substringAfter('/')}", 13.5f, pal.fgMuted(), false))
+        col.addView(Ui.spacer(this, 10))
+        val tt = Ui.label(this, title, 25f, pal.text, true)
+        tt.setLineSpacing(0f, 1.12f); Ui.fills(tt); col.addView(tt)
+        col.addView(Ui.spacer(this, 10))
+        if (s.isLatest) col.addView(releaseLatestPill())
+        else if (rel.optBoolean("prerelease", false)) col.addView(releasePrePill())
+        col.addView(Ui.spacer(this, 12))
+        col.addView(releaseAuthorRow(rel, setupReleaseDate(rel.s("published_at").ifBlank { rel.s("created_at") })))
+        val body = U.mdToPlain(rel.s("body"))
+        if (body.isNotBlank()) {
+            col.addView(Ui.spacer(this, 14))
+            val bv = Ui.label(this, body.take(12000), 16f, pal.text, false)
+            bv.setLineSpacing(dp(3).toFloat(), 1.16f); bv.setTextIsSelectable(true); Ui.fills(bv); col.addView(bv)
+        }
+        col.addView(Ui.spacer(this, 16))
+        val smileRow = Ui.hbox(this)
+        val smile = Ui.label(this, "☺", 21f, pal.fgMuted(), false)
+        smile.gravity = Gravity.CENTER
+        smile.setPadding(0, 0, 0, dp(2))
+        smile.background = Ui.rounded(this, pal.card, 22f, pal.border, 1f)
+        smile.layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        smile.setOnClickListener { toast("已表示支持") }
+        smileRow.addView(smile)
+        col.addView(smileRow)
+        col.addView(Ui.spacer(this, 12))
+        col.addView(Ui.divider(this, pal))
+        col.addView(Ui.spacer(this, 14))
+        col.addView(Ui.label(this, "信息", 15f, pal.fgMuted(), false))
+        col.addView(Ui.spacer(this, 12))
+        val shaTxt = sha.take(7).ifBlank { rel.s("target_commitish").take(7) }
+        col.addView(Ui.label(this, "●  $shaTxt", 15f, pal.fgMuted(), false).also { it.typeface = Typeface.MONOSPACE })
+        col.addView(Ui.spacer(this, 12))
+        col.addView(Ui.label(this, "🏷  ${rel.s("tag_name")}", 15f, pal.fgMuted(), false))
+        col.addView(Ui.spacer(this, 12))
+        col.addView(Ui.divider(this, pal))
+        col.addView(Ui.spacer(this, 14))
+        col.addView(Ui.label(this, "资产", 15f, pal.fgMuted(), false))
+        col.addView(Ui.spacer(this, 8))
+        val assets = rel.ar("assets")?.objs().orEmpty()
+        if (assets.isEmpty()) col.addView(Ui.label(this, "此发行版没有附件", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(8), 0, dp(12)) })
+        for (a in assets) {
+            val row = Ui.hbox(this); row.gravity = Gravity.CENTER_VERTICAL
+            row.setPadding(0, dp(11), 0, dp(11))
+            row.addView(Ui.label(this, "▤", 22f, pal.fgMuted(), false), LinearLayout.LayoutParams(dp(28), -2))
+            val cc = Ui.vbox(this, 0, 0)
+            val nm = Ui.label(this, a.s("name"), 15.5f, pal.text, false)
+            nm.maxLines = 2; nm.ellipsize = TextUtils.TruncateAt.END; Ui.fills(nm); cc.addView(nm)
+            cc.addView(Ui.spacer(this, 8))
+            val sz = Ui.label(this, "▤ ${U.fmtBytes(a.lg("size"))}", 12.5f, pal.fgMuted(), false)
+            sz.setPadding(dp(10), dp(4), dp(10), dp(4))
+            sz.background = Ui.rounded(this, pal.card, 100f, pal.border, 1f)
+            val szRow = Ui.hbox(this); szRow.addView(sz)
+            cc.addView(szRow)
+            row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Ui.hspace(this, 8))
+            val dots = Ui.label(this, "⋯", 21f, pal.fgMuted(), false)
+            dots.setPadding(dp(8), dp(6), dp(4), dp(6))
+            dots.setOnClickListener { anchor ->
+                val pm = android.widget.PopupMenu(this, anchor)
+                pm.menu.add("下载"); pm.menu.add("在浏览器打开"); pm.menu.add("复制下载链接")
+                pm.setOnMenuItemClickListener { item ->
+                    when (item.title.toString()) {
+                        "下载" -> downloadAsset(a.s("browser_download_url"), a.s("name"))
+                        "在浏览器打开" -> openBrowser(this, a.s("browser_download_url"))
+                        "复制下载链接" -> {
+                            val cm = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cm.setPrimaryClip(android.content.ClipData.newPlainText("下载链接", a.s("browser_download_url")))
+                            toast("已复制下载链接")
+                        }
+                    }
+                    true
+                }
+                pm.show()
+            }
+            row.addView(dots)
+            row.setOnClickListener { downloadAsset(a.s("browser_download_url"), a.s("name")) }
+            col.addView(row, LinearLayout.LayoutParams(-1, -2))
+            col.addView(Ui.divider(this, pal))
+        }
+        col.addView(Ui.spacer(this, 18))
+    }
+    return page
+}
+

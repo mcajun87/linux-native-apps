@@ -33,6 +33,8 @@ sealed class Scr {
     data class Workflow(val full: String, val id: Long, val name: String, val path: String) : Scr()
     data class WorkflowRun(val full: String, val workflowName: String, val runId: Long) : Scr()
     data class WorkflowJob(val full: String, val workflowName: String, val runId: Long, val jobId: Long, val jobName: String) : Scr()
+    data class Releases(val full: String) : Scr()
+    data class Release(val full: String, val tag: String, val name: String, val isLatest: Boolean = false) : Scr()
     data class Agents(val full: String) : Scr()
     data class NewChat(val full: String, var branch: String? = null) : Scr()
     data class Blob(val full: String, val path: String, val ref: String) : Scr()
@@ -153,6 +155,8 @@ class MainActivity : Activity() {
             is Scr.Workflow -> workflowDetailView(s, g)
             is Scr.WorkflowRun -> workflowRunView(s, g)
             is Scr.WorkflowJob -> workflowJobView(s, g)
+            is Scr.Releases -> releasesListView(s, g)
+            is Scr.Release -> releaseDetailView(s, g)
             is Scr.Agents -> agentsView(s, g)
             is Scr.NewChat -> newChatView(s, g)
             is Scr.Blob -> blobView(s, g)
@@ -180,6 +184,8 @@ class MainActivity : Activity() {
         is Scr.Workflow -> s.name
         is Scr.WorkflowRun -> s.workflowName
         is Scr.WorkflowJob -> "${s.workflowName} / ${s.jobName}"
+        is Scr.Releases -> "发行版"
+        is Scr.Release -> s.name.ifBlank { s.tag }
         is Scr.Agents -> "智能体会话"
         is Scr.NewChat -> "新会话"
         is Scr.Blob -> s.path.substringAfterLast('/')
@@ -196,7 +202,7 @@ class MainActivity : Activity() {
         topbar.removeAllViews()
         topbar.setBackgroundColor(pal.bg)
         val curScreen = stack.lastOrNull()
-        if (curScreen is Scr.Workflows || curScreen is Scr.Workflow || curScreen is Scr.WorkflowRun || curScreen is Scr.WorkflowJob) {
+        if (curScreen is Scr.Workflows || curScreen is Scr.Workflow || curScreen is Scr.WorkflowRun || curScreen is Scr.WorkflowJob || curScreen is Scr.Releases || curScreen is Scr.Release) {
             buildWorkflowTopbar(curScreen)
             return
         }
@@ -243,10 +249,30 @@ class MainActivity : Activity() {
         back.setOnClickListener { pop() }
         topbar.addView(back)
         topbar.addView(Ui.hspace(this, 8))
+        if (s is Scr.Releases) {
+            val tv = Ui.vbox(this, 0, 0)
+            tv.addView(Ui.label(this, s.full, 12.5f, pal.fgMuted(), false))
+            tv.addView(Ui.label(this, "发行版", 21f, pal.text, true).also { it.setPadding(0, dp(2), 0, 0) })
+            topbar.addView(tv, LinearLayout.LayoutParams(0, -2, 1f))
+            return
+        }
+        if (s is Scr.Release) {
+            topbar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            val share = IconView(this, "share", ghBlue(), 23f)
+            share.layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+            share.setPadding(dp(7), dp(7), dp(7), dp(7))
+            share.setOnClickListener {
+                shareText("${s.name.ifBlank { s.tag }}\nhttps://github.com/${s.full}/releases/tag/${s.tag}")
+            }
+            topbar.addView(share)
+            return
+        }
         val titleText = when (s) {
             is Scr.Workflows -> "工作流"
             is Scr.Workflow -> s.name
             is Scr.WorkflowJob -> "${s.workflowName} / ${s.jobName}"
+        is Scr.Releases -> "发行版"
+        is Scr.Release -> s.name.ifBlank { s.tag }
             else -> ""
         }
         val title = Ui.label(this, titleText, 21f, pal.text, true)
