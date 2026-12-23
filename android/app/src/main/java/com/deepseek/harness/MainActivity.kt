@@ -45,8 +45,9 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.14.0"; const val TOKEN_LIMIT = 1_000_000L
-        val MODELS = listOf("deepseek-chat" to "DeepSeek V4.1 通用对话", "deepseek-reasoner" to "DeepSeek V4.1 深度思考", "deepseek-v4-1-flash-261017" to "DeepSeek V4.1 Flash")
+        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.15.0"; const val TOKEN_LIMIT = 1_048_576L
+        // 对齐官方仓库 packages/llm/llm-deepseek/src/models.ts 的 DEFAULT_MODELS（deepseek-flash / deepseek-v4-pro，上下文 1,048,576）
+        val MODELS = listOf("deepseek-flash" to "DeepSeek-V4.1-Flash", "deepseek-v4-pro" to "DeepSeek-V4-Pro")
         val NAV = listOf("插件" to "grid", "自动化任务" to "clock", "上下文洞察" to "chart", "技能中枢" to "wand", "记忆系统" to "sparkle", "更多" to "more")
         // 官方仓库 deepseek-ai/deepseek-harness 的真实组合包（packages/util/official-bundles/src/bundles.ts + 各包 locale/zh.json）
         val PLG_OFFICIAL = listOf(
@@ -191,9 +192,9 @@ class MainActivity : Activity() {
     private fun haptic(v: View) { runCatching { if (getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("haptic", true)) v.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING) } }
     private val autoTierNames = listOf("高级", "标准", "极速")
     private val autoTierDescs = listOf("最高推理能力，处理复杂办公任务首选", "平衡效果与性能，适合日常办公任务", "轻量快速，简单任务的高效选择")
-    private val autoTierModels = listOf("deepseek-reasoner", "deepseek-chat", "deepseek-v4-1-flash-261017")
+    private val autoTierModels = listOf("deepseek-v4-pro", "deepseek-flash", "deepseek-flash")
     private fun customModel(): CustomModel? = customModels.firstOrNull { it.id == customModelId }
-    private fun modelLabel(): String = when { autoModel -> "自动·" + autoTierNames[autoTier.coerceIn(0, 2)]; customModel() != null -> customModel()!!.name; else -> MODELS[modelIdx.coerceIn(0, MODELS.lastIndex)].second.replace("DeepSeek V4.1 ", "") }
+    private fun modelLabel(): String = when { autoModel -> "自动·" + autoTierNames[autoTier.coerceIn(0, 2)]; customModel() != null -> customModel()!!.name; else -> MODELS[modelIdx.coerceIn(0, MODELS.lastIndex)].second.replace("DeepSeek-", "") }
     private fun modelFullLabel(): String = when { autoModel -> "自动（${autoTierNames[autoTier.coerceIn(0, 2)]} · ${autoTierModels[autoTier.coerceIn(0, 2)]}）"; customModel() != null -> "${customModel()!!.name} · ${customModel()!!.id}"; else -> MODELS[modelIdx.coerceIn(0, MODELS.lastIndex)].second + " · " + MODELS[modelIdx.coerceIn(0, MODELS.lastIndex)].first }
     private fun effectiveModel(@Suppress("UNUSED_PARAMETER") prompt: String): String = when { autoModel -> autoTierModels[autoTier.coerceIn(0, 2)]; customModel() != null -> customModel()!!.id; else -> MODELS[modelIdx.coerceIn(0, MODELS.lastIndex)].first }
     private fun serviceName(): String = endpoints.getOrNull(activeEndpoint)?.name ?: "本机默认"
@@ -353,9 +354,43 @@ class MainActivity : Activity() {
         row.addView(icon("close", 16, muted, 0) { attachedImage = null; render() }, LinearLayout.LayoutParams(dp(30), dp(30)))
         return row
     }
+    // 斜杠命令：对齐官方 packages/interaction/commands 与客户端命令，全部执行真实本地动作
+    private val slashCmds = listOf(
+        "/new" to "新建会话（保留当前项目）",
+        "/clear" to "清空当前会话的全部消息",
+        "/compact" to "压缩上下文：只保留最近 2 轮对话",
+        "/model" to "打开模型选择（自动三档 / 官方内置 / 自定义）",
+        "/skill" to "打开技能选择",
+        "/timeline" to "切换到轨迹视图",
+        "/export" to "导出全部会话为 Markdown",
+        "/help" to "查看本机可用命令")
+    private fun slashHelp() {
+        AlertDialog.Builder(this).setTitle("可用命令").setMessage(slashCmds.joinToString("\n") { it.first + "  " + it.second } + "\n\n命令在发送前由本机拦截执行，不会作为提示词发给模型。").setPositiveButton("知道了", null).show()
+    }
+    private fun handleSlash(raw: String): Boolean {
+        if (!raw.startsWith("/")) return false
+        val name = raw.removePrefix("/").substringBefore(" ").trim().lowercase()
+        when (name) {
+            "new" -> { newSession(currentProject); page = 0; chatTab = 0; render(); toast("已新建会话") }
+            "clear" -> AlertDialog.Builder(this).setTitle("清空当前会话").setMessage("将删除当前会话的全部 ${cur().msgs.size} 条消息，不可恢复。").setPositiveButton("清空") { _, _ -> cur().msgs.clear(); saveAll(); render(); toast("已清空当前会话") }.setNegativeButton("取消", null).show()
+            "compact" -> {
+                val ms = cur().msgs; val keep = 4
+                if (ms.size <= keep) toast("当前只有 ${ms.size} 条消息，无需压缩")
+                else AlertDialog.Builder(this).setTitle("压缩上下文").setMessage("本机估算上下文 ${sessionTokens(cur())} tokens。压缩会删除最早的 ${ms.size - keep} 条消息，只保留最近 $keep 条（2 轮），不可恢复。").setPositiveButton("压缩") { _, _ -> val drop = ms.size - keep; while (cur().msgs.size > keep) cur().msgs.removeAt(0); cur().title = cur().title.take(18); saveAll(); render(); toast("已压缩：移除 $drop 条早期消息") }.setNegativeButton("取消", null).show()
+            }
+            "model" -> pickModel()
+            "skill" -> pickSkill()
+            "timeline" -> { chatTab = 1; render() }
+            "export" -> exportAll()
+            "help", "?" -> slashHelp()
+            else -> return false
+        }
+        return true
+    }
     private fun sendFromComposer(inp: EditText) {
         val raw = inp.text.toString().trim(); val img = attachedImage
         if (raw.isEmpty() && img == null) return
+        if (img == null && handleSlash(raw)) { inp.setText(""); return }
         val prompt = raw.ifBlank { "请描述这张图片。" }
         inp.setText(""); attachedImage = null; sendPrompt(prompt, true, img)
     }
@@ -1083,7 +1118,7 @@ class MainActivity : Activity() {
             AlertDialog.Builder(this).setTitle("形象设置").setView(wrap).setPositiveButton("保存") { _, _ -> val n = e.text.toString().trim(); if (n.isNotEmpty()) { profileName = n.take(20); p.edit().putString("profile_name", profileName).apply(); render(); toast("已更新本机昵称") } }.setNegativeButton("取消", null).show()
         }
         settingRow(a, "本机账号", "API Key 仅保存在本机私有存储，不上传第三方") { infoDialog("本机账号", "DeepSeek Harness Android 目前采用本机账号模式：\n\n· 昵称、API Key、会话、记忆、照片、项目、收藏与智能体均只保存在本机应用私有目录\n· 对话请求直接发往你配置的 Base URL\n· 可在上方更换 API Key 或 Base URL，或在下方退出本机账号清除 API Key") }
-        settingRow(a, "用量限额", "已累计约 ${if (totalTok > 1000000) "%.2fM".format(totalTok / 1000000.0) else if (totalTok > 1000) "%.1fk".format(totalTok / 1000.0) else "$totalTok"} tokens · 单会话上限 1M") { page = 3; render() }
+        settingRow(a, "用量限额", "已累计约 ${if (totalTok > 1000000) "%.2fM".format(totalTok / 1000000.0) else if (totalTok > 1000) "%.1fk".format(totalTok / 1000.0) else "$totalTok"} tokens · 单会话上限 1,048,576（官方 1M）") { page = 3; render() }
         settingRow(a, "导入记忆", "从粘贴文本或 .txt / .md 文件按行导入长期记忆") { importMemoryDialog() }
         settingRow(a, "已分享对话", "本机共 ${sharedIds.size} 个标记") { showSharedDialog() }
         settingRow(a, "导出全部会话", "生成 Markdown 并复制到剪贴板") { exportAll() }
@@ -1116,7 +1151,7 @@ class MainActivity : Activity() {
         settingRow(ab, "功能改进建议", "通过邮件发送建议或问题反馈") { feedback() }
         settingRow(ab, "开源许可证", "Kotlin · Android SDK · 思源黑体") { infoDialog("开源许可证", "DeepSeek Harness Android 原生版使用以下组件：\n\n· Kotlin / kotlin-stdlib — Apache License 2.0\n· Android SDK / org.json — Android Open Source Project\n· 思源黑体 Source Han Sans — SIL Open Font License 1.1\n\n本应用不包含 WebView、React Native 或网页壳。") }
         settingRow(ab, "使用条款与隐私政策", "本机存储与请求说明") { infoDialog("使用条款与隐私政策", "· 本应用为 DeepSeek Harness 的 Android 原生客户端，不提供模型服务本身\n· 你的 API Key、Base URL 与系统提示词保存在本机私有存储\n· 对话内容仅发送到你配置的模型接口；照片仅在附加发送时以 Base64 随请求发送\n· 私密聊天只保存在内存中，退出即销毁，不写入历史与长期记忆\n· 清除全部会话只删除本机记录，不会删除模型服务商侧的记录") }
-        settingRow(ab, "版本更新记录", "6.14.0 收尾细节：上下文洞察小标题/弹层圆角/消息卡片统一") { infoDialog("版本更新记录", "6.14.0（当前）\n· 上下文洞察页五个小标题 19→16.5sp、上边距 16→12dp；消息卡片圆角 20→16\n· 全部弹窗统一 R20（原 22/24/26），模型/技能/语音弹窗标题 18~19→16.5sp，语音图标 64→56dp\n· 6.13.0 的 0.75dp 细描边、R16 卡片、减少蓝色与 6.12.0 的插件真实化保持不变\n\n" + "6.13.0\n· 卡片统一 R16，0.75dp 中性描边，减少满屏蓝色\n\n6.12.0\n· 官方真实插件清单与 8980 条社区索引；全局圆角与尺寸收紧") }
+        settingRow(ab, "版本更新记录", "6.15.0 对齐官方模型目录与斜杠命令，细节继续收紧") { infoDialog("版本更新记录", "6.15.0（当前）\n· 内置模型目录对齐官方仓库 llm-deepseek DEFAULT_MODELS：DeepSeek-V4.1-Flash（deepseek-flash，图文理解）与 DeepSeek-V4-Pro（deepseek-v4-pro）；自动三档改为 v4-pro / flash / flash，上下文总上限对齐官方 1,048,576 tokens\n· 新增真实斜杠命令（发送前本机拦截，不发给模型）：/new、/clear、/compact（只保留最近 2 轮）、/model、/skill、/timeline、/export、/help；＋菜单「斜杠命令说明」打开同一列表，去掉旧版不存在的 /summarize、/plan 提示\n\n" + "6.14.0\n· 上下文洞察小标题、消息卡片、弹窗圆角细节统一\n\n6.13.0\n· 卡片 R16、0.75dp 描边、减少满屏蓝色") }
         settingRow(ab, "关于 DeepSeek Harness", "Android 原生版 $VERSION") { infoDialog("关于", "DeepSeek Harness Android 原生版\n版本 $VERSION（versionCode 710）\n\n纯 Android View + Kotlin 实现，无网页壳。\n界面遵循大圆角分组卡片、低对比描边、Tonal 胶囊筛选与胶囊底部导航，支持浅色/深色主题与 Android 12+ 动态取色。") }
         body.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         val foot = LinearLayout(this); foot.orientation = LinearLayout.HORIZONTAL; foot.setPadding(dp(4), dp(8), dp(4), 0); foot.addView(tv("版本 $VERSION · 思源黑体随包内置", 10.5f, false, muted)); body.addView(foot)
@@ -1202,11 +1237,11 @@ class MainActivity : Activity() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
         col.addView(tv("自动模式", 12f, true, muted).apply { setPadding(dp(2), dp(4), 0, 0) })
         autoTierNames.forEachIndexed { t, n ->
-            row(n, autoTierDescs[t], badge = listOf("0.5x 思考", "0.3x 均衡", "0.1x 快速")[t], sel = autoModel && autoTier == t, onClick = { autoModel = true; autoTier = t; customModelId = ""; p.edit().putBoolean("auto_model", true).apply(); saveExtras(); render(); toast("已切换：自动·$n") })
+            row(n, autoTierDescs[t], badge = listOf("v4-pro", "flash", "flash")[t], sel = autoModel && autoTier == t, onClick = { autoModel = true; autoTier = t; customModelId = ""; p.edit().putBoolean("auto_model", true).apply(); saveExtras(); render(); toast("已切换：自动·$n") })
         }
         val dv = View(this); dv.setBackgroundColor(stroke)
         col.addView(dv, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(12); bottomMargin = dp(2) })
-        val descs = listOf("通用对话 · 响应均衡，适合日常问答与写作", "深度思考 · 先推理再回答，适合复杂任务", "快速 · 低延迟，适合短问答与轻量任务")
+        val descs = listOf("deepseek-flash · 图文理解，1,048,576 上下文，日常问答与写作", "deepseek-v4-pro · 复杂推理、知识与 Agent 编程，质量优先")
         MODELS.forEachIndexed { i, mo -> row(mo.second, descs.getOrElse(i) { mo.first }, badge = "内置", sel = !autoModel && customModelId.isBlank() && modelIdx == i, onClick = { autoModel = false; customModelId = ""; modelIdx = i; p.edit().putBoolean("auto_model", false).putInt("model", i).apply(); saveExtras(); render(); toast("已切换：${mo.second}") }) }
         customModels.forEach { m -> row(m.name, "${m.desc.ifBlank { "自定义模型" }} · ${m.id}", badge = "自定义", sel = !autoModel && customModelId == m.id, onClick = { autoModel = false; customModelId = m.id; p.edit().putBoolean("auto_model", false).apply(); saveExtras(); render(); toast("已切换：${m.name}") }, onLong = { AlertDialog.Builder(this).setTitle("删除自定义模型").setMessage("确定删除「${m.name}」（${m.id}）？").setPositiveButton("删除") { _, _ -> customModels.removeAll { it.id == m.id }; if (customModelId == m.id) { customModelId = ""; modelIdx = 0 }; saveExtras(); render(); toast("已删除自定义模型") }.setNegativeButton("取消", null).show() }) }
         val add = LinearLayout(this); add.orientation = LinearLayout.HORIZONTAL; add.gravity = Gravity.CENTER_VERTICAL; add.setPadding(dp(12), dp(10), dp(12), dp(10)); add.addView(tv("＋", 18f, true, accent), LinearLayout.LayoutParams(-2, -2)); add.addView(tv("添加自定义模型", 14f, true, accent).apply { setPadding(dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f)); add.addView(tv("名称 / 模型 ID / 说明", 11f, false, muted)); add.setOnClickListener { d?.dismiss(); addModelDialog() }; col.addView(add, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
@@ -1303,14 +1338,14 @@ class MainActivity : Activity() {
     }
     private fun showPlusMenu(anchor: View, inp: EditText) {
         val pm = PopupMenu(this, anchor)
-        pm.menu.add("添加图片"); pm.menu.add("拍照"); pm.menu.add("照片库"); pm.menu.add("语音输入"); pm.menu.add("插入代码块"); pm.menu.add("插入 / 指令说明"); pm.menu.add("新建会话"); pm.menu.add("清空当前输入")
+        pm.menu.add("添加图片"); pm.menu.add("拍照"); pm.menu.add("照片库"); pm.menu.add("语音输入"); pm.menu.add("插入代码块"); pm.menu.add("斜杠命令说明"); pm.menu.add("新建会话"); pm.menu.add("清空当前输入")
         pm.setOnMenuItemClickListener { item -> when (item.title.toString()) {
             "添加图片" -> { attachToComposer = true; pickImage(601) }
             "拍照" -> { attachToComposer = true; runCatching { startActivityForResult(Intent(MediaStore.ACTION_IMAGE_CAPTURE), 603) }.onFailure { attachToComposer = false; toast("未找到相机应用") } }
             "照片库" -> { if (privateMode) { privateMode = false; privateSession?.msgs?.clear(); privateSession = null; if (sessions.none { it.id == currentId }) currentId = sessions.firstOrNull()?.id ?: newSession(currentProject).id }; page = 8; render() }
             "语音输入" -> askVoice(inp)
             "插入代码块" -> inp.append("\n```\n\n```\n")
-            "插入 / 指令说明" -> toast("常用：/summarize 总结会话  /plan 生成计划  /clear 清空上下文")
+            "斜杠命令说明" -> slashHelp()
             "新建会话" -> { newSession(); page = 0; render() }
             "清空当前输入" -> inp.setText("")
         }; true }; pm.show()
