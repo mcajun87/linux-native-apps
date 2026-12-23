@@ -231,3 +231,9 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.1.0_amd64.d
 - **欢迎页**：快捷入口精简为 4 个不再裁切；输入框高度收紧，第二行建议不再被底部导航裁断；访问模式去掉 Toast。
 - **模型弹层 / 设置 / 抽屉**：弹层行高收紧；设置行紧凑；抽屉隐藏滚动条。
 - 构建：`versionCode 710 / versionName 6.11.0`。
+
+## Android v6.12.0（2026-12-23）
+- **插件目录真实化**：内置清单替换为官方仓库 `packages/util/official-bundles` 的 18 个可选组合包、7 个连接器（飞书/企微/钉钉/腾讯会议/Notion/腾讯文档/Linear）、2 个按需子智能体（Claude Code / Codex），标题与中文说明取自官方 locale；每项展示真实 npm 包名与 `dsh plugin --profile web add <包>` 命令，取消旧版静态假开关。
+- **插件市场**：切换为官方 format 1 社区索引 `awesome-dsh-plugin.com/index.json`（实测 8980 条、23 个分类），支持搜索、分类胶囊、综合/星标/下载/最近排序与分页加载；修复 gzip 二次读流问题，备用源 jsDelivr `dsh-plugin-catalog`。
+- **圆角与尺寸收紧（样式语言不变）**：卡片 22→18、输入框 28→20~22、底部导航 30→24、按钮 16→14、弹层 26→22；顶栏按钮 40→36dp，欢迎页标题 22→20，更多页/设置页/抽屉/模型弹层行高与图标整体缩小，参考千问 / Grok / Gemini / 纳米AI 的紧凑比例。
+- 构建：`versionCode 720 / versionName 6.12.0`，`aapt` 与 `apksigner` 校验通过。
