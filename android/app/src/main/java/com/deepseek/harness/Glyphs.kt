@@ -16,8 +16,8 @@ class GlyphView(ctx: Context, private val name: String, private val tint: Int, p
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val w = width.toFloat(); val h = height.toFloat()
-        if (box != 0) { p.style = Paint.Style.FILL; p.color = box; canvas.drawRoundRect(RectF(0f, 0f, w, h), w * 0.28f, w * 0.28f, p) }
-        val l = if (box != 0) w * 0.22f else w * 0.10f; val t = if (box != 0) h * 0.22f else h * 0.10f
+        if (box != 0) { p.style = Paint.Style.FILL; p.color = box; if (name == "plus") canvas.drawCircle(w / 2f, h / 2f, w / 2f, p) else canvas.drawRoundRect(RectF(0f, 0f, w, h), w * 0.28f, w * 0.28f, p) }
+        val l = if (box != 0) w * 0.28f else w * 0.10f; val t = if (box != 0) h * 0.28f else h * 0.10f
         val r = w - l; val b = h - t; val iw = r - l; val ih = b - t
         p.color = tint; p.style = Paint.Style.STROKE; p.strokeWidth = 1.9f * d; p.strokeCap = Paint.Cap.ROUND; p.strokeJoin = Paint.Join.ROUND
         when (name) {
@@ -77,6 +77,7 @@ class GlyphView(ctx: Context, private val name: String, private val tint: Int, p
                 for (i in 0 until 8) { val a = Math.toRadians(i * 45.0); val sx = (l + iw * .5f + Math.cos(a).toFloat() * iw * .36f); val sy = (t + ih * .5f + Math.sin(a).toFloat() * ih * .36f); val ex = (l + iw * .5f + Math.cos(a).toFloat() * iw * .46f); val ey = (t + ih * .5f + Math.sin(a).toFloat() * ih * .46f); canvas.drawLine(sx, sy, ex, ey, p) }
             }
             "chevron" -> { val path = Path(); path.moveTo(l + iw * .2f, t + ih * .25f); path.lineTo(r - iw * .2f, t + ih * .5f); path.lineTo(l + iw * .2f, b - ih * .25f); canvas.drawPath(path, p) }
+            "chevronDown" -> { val path = Path(); path.moveTo(l + iw * .1f, t + ih * .32f); path.lineTo(l + iw * .5f, t + ih * .66f); path.lineTo(r - iw * .1f, t + ih * .32f); canvas.drawPath(path, p) }
             "menu" -> { for (i in 0..2) { val y = t + ih * (.22f + .28f * i); canvas.drawLine(l + iw * .08f, y, r - iw * .08f, y, p) } }
             "more" -> { p.style = Paint.Style.FILL; for (i in 0..2) canvas.drawCircle(l + iw * .5f, t + ih * (.18f + .32f * i), 1.9f * d, p); p.style = Paint.Style.STROKE }
             "chat" -> { val path = Path(); path.addRoundRect(RectF(l + iw * .06f, t + ih * .12f, r - iw * .06f, b - ih * .26f), iw * .22f, iw * .22f, Path.Direction.CW); canvas.drawPath(path, p); canvas.drawLine(l + iw * .24f, b - ih * .26f, l + iw * .16f, b - ih * .04f, p); canvas.drawLine(l + iw * .16f, b - ih * .04f, l + iw * .42f, b - ih * .26f, p) }

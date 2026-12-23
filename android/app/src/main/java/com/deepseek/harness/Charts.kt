@@ -51,16 +51,16 @@ class DonutView(ctx: Context, private val parts: List<Float>, private val colors
     }
 }
 
-class WhaleView(ctx: Context, private val color: Int) : View(ctx) {
+class WhaleView(ctx: Context, private val color: Int, private val hole: Int = Color.WHITE) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG); private val dens = resources.displayMetrics.density
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas); val w = width.toFloat(); val h = height.toFloat()
         p.style = Paint.Style.FILL; p.color = color
         canvas.drawOval(RectF(w * 0.08f, h * 0.38f, w * 0.78f, h * 0.82f), p)
         val path = android.graphics.Path(); path.moveTo(w * 0.70f, h * 0.58f); path.lineTo(w * 0.92f, h * 0.34f); path.lineTo(w * 0.86f, h * 0.60f); path.lineTo(w * 0.98f, h * 0.68f); path.lineTo(w * 0.74f, h * 0.72f); path.close(); canvas.drawPath(path, p)
-        p.color = Color.WHITE; canvas.drawOval(RectF(w * 0.16f, h * 0.62f, w * 0.62f, h * 0.80f), p)
-        p.color = Color.parseColor("#22364A"); canvas.drawCircle(w * 0.24f, h * 0.54f, 1.8f * dens, p)
-        p.color = Color.parseColor("#7CC6F2"); p.strokeWidth = 2.2f * dens; p.strokeCap = Paint.Cap.ROUND; p.style = Paint.Style.STROKE
+        p.color = hole; canvas.drawOval(RectF(w * 0.16f, h * 0.62f, w * 0.62f, h * 0.80f), p)
+        p.color = hole; canvas.drawCircle(w * 0.24f, h * 0.54f, 1.8f * dens, p)
+        p.color = color; p.strokeWidth = 2.2f * dens; p.strokeCap = Paint.Cap.ROUND; p.style = Paint.Style.STROKE
         canvas.drawLine(w * 0.36f, h * 0.34f, w * 0.36f, h * 0.16f, p); canvas.drawLine(w * 0.36f, h * 0.22f, w * 0.26f, h * 0.12f, p); canvas.drawLine(w * 0.36f, h * 0.22f, w * 0.46f, h * 0.12f, p)
     }
 }
