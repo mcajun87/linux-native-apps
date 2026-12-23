@@ -252,3 +252,10 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.1.0_amd64.d
 - **对齐官方模型目录**（`packages/llm/llm-deepseek/src/models.ts` 的 `DEFAULT_MODELS`）：`deepseek-flash`（DeepSeek-V4.1-Flash，图文理解）与 `deepseek-v4-pro`（DeepSeek-V4-Pro）；自动三档映射为 v4-pro / flash / flash；上下文上限对齐官方 1,048,576 tokens。
 - **真实斜杠命令**（对齐官方 `packages/interaction/commands`）：`/new`、`/clear`、`/compact`（保留最近 2 轮）、`/model`、`/skill`、`/timeline`、`/export`、`/help`，发送前本机拦截执行；去掉旧版不存在的 `/summarize`、`/plan` 提示。
 - 构建：`versionCode 750 / versionName 6.15.0`，校验通过。
+
+## Android v6.16.0（2026-12-23）
+- 按 6.14.0 实机截图逐页修：插件页「＋ 安装」与欢迎页服务胶囊被裁切、自动化「新建」拆分按钮错位，改为自适应单行胶囊。
+- 去掉技能中枢 / 上下文洞察 / 自动化任务与顶栏重复的大标题；去掉假版本号 v0.3.41 / v0.99.1 与装饰数字。
+- 技能行改真实 M3 开关（长按看详情/删除），去掉装饰圆点、内置圆徽与小圆按钮；筛选胶囊缩短并修正搜索胶囊被挤压。
+- 欢迎页删掉重复的「随机灵感」条；上下文 KPI 收紧；自动化空态插画/模板行缩小；抽屉去图钉、收紧行距；「关于」versionCode 改为动态读取。
+- 构建：`versionCode 760 / versionName 6.16.0`，校验通过。
