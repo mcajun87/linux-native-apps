@@ -287,3 +287,11 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.1.0_amd64.d
 - **真实记忆页**：只保留「状态」「运行时记忆」。状态卡有真正控制系统提示词注入的开关（关掉后请求不再带记忆）、真实 SharedPreferences 路径/文件大小/修改时间/条数/token 估算；运行时记忆支持搜索、存入、文件导入、删除；去掉每条假「当前时间」、假 Provider/项目档案/记忆空间/技能管理。
 - **Bug 修复**：未填 API Key 发送时不再清空输入框/丢图/销毁私密会话，只提示并跳设置；生成中显示停止键可真正断开请求；退出本机账号清除默认与全部自定义服务保存的 API Key；私密聊天改用真实输入栏并改写诚实文案；拍照改为系统相机原图（经 MediaStore，限制 1600px 并处理 EXIF 旋转）；工具调用轮次回传 `reasoning_content` 兼容推理模型。
 - **构建与验收**：`versionCode 780 / versionName 6.18.0`，`aapt`/`apksigner` 校验通过，清单 `usesCleartextTraffic=false`。在 Galaxy Note10 5G（Android 17 / SDK 37）实机安装并逐页截图验收：欢迎页、抽屉、插件、上下文、记忆、更多、设置；实测记忆胶囊拖动并重启保持、长期记忆增删与注入开关、未填 Key 不丢输入、mock 模型工具调用全链路。
+
+## Android v6.19.0（2026-12-23，DeepSeek 账号登录 + Anthropic Messages）
+- **对照官方实现**（`deepseek-ai/deepseek-harness` 的 `packages/account/deepseek-account`、`packages/llm/llm-deepseek-account`、`packages/llm/llm-deepseek`）补上之前缺失的两块：官方账号授权与 Anthropic Messages 推理协议。
+- **DeepSeek 账号登录**：设置页新增「DeepSeek 账号」卡片。点击后向 `https://platform.deepseek.com/auth-api/v0/dsh/auth_init` 申请授权（S256 PKCE、随机 state、本机回环 `http://127.0.0.1:<端口>/oauth/callback`、`login_source=web`、`x-client-*` 客户端头），打开系统浏览器到官方授权页；授权完成后由本机 `ServerSocket` 接收回调，校验 state 后调用 `auth_exchange`（带设备 ID / device_model / os_version）换取账号令牌并只保存在本机私有存储。
+- **账号直接对话（不再强制 API Key）**：已登录时默认以 `x-dsh-auth-token` + `x-client-platform` + `x-client-version` + `x-deepseek-harness-user-id` 调用官方 `https://api.deepseek.com/anthropic/v1/messages`，按账号余额/额度计费；不再要求填写 API Key。登录后调用 `GET https://api.deepseek.com/models` 拉取账号可用模型并写入模型选择器（已登录账号的 `/models` 目录优先）。
+- **Anthropic Messages 流式与工具**：解析 `message_start` / `content_block_start` / `content_block_delta`（text_delta、thinking_delta、signature_delta、input_json_delta）/ `message_delta` / `error`；`thinking: enabled` + `output_config.effort`；本机插件工具以 `tool_use` / `tool_result` 回传，最多 5 轮；支持图片 base64 块；HTTP 401 自动清除失效令牌并提示重新登录。
+- **API Key / 其他模型保留**：原 OpenAI 兼容 `Base URL + API Key` 接入完整保留；设置页可在「DeepSeek 账号」与「API Key / 自定义服务」之间切换，也可同时配置；退出账号只删除本机令牌并通知官方 logout，不影响 API Key。
+- **实机验收**：`versionCode 790 / versionName 6.19.0`。Galaxy Note10 5G（Android 17 / SDK 37）实机验证：设置页显示账号登录卡片；点击登录成功向官方申请授权并在系统浏览器打开 `platform.deepseek.com/sign_in?variant=harness&authorize_id=…` 官方登录页；返回应用后等待授权弹窗保持在设置页。完整回调兑换与真实账号对话需要用户本人完成手机验证码授权后验证。
