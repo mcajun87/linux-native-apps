@@ -863,7 +863,7 @@ fun MainActivity.ogCopilotHome(s: Scr.Agents, g: Int): View {
     val sessions = loadAgentSessions().sortedByDescending { it.lg("time") }
     if (sessions.isEmpty()) col.addView(ogText("还没有使用记录，点击右下角 + 新建会话", 13.5f, pal.fgMuted(), false).also { it.setPadding(dp(2), dp(8), 0, dp(8)) })
     for (sess in sessions.take(10)) {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP; setPadding(dp(2), dp(10), dp(2), dp(12)); setOnClickListener { push(Scr.NewChat(sess.s("repo").ifBlank { s.full }, sess.s("branch").ifBlank { "main" })) } }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP; setPadding(dp(2), dp(10), dp(2), dp(12)); setOnClickListener { push(Scr.NewChat(sess.s("repo").ifBlank { s.full }, sess.s("branch").ifBlank { "main" }, sess.lg("time"))) } }
         row.addView(ogText("◷", 20f, pal.fgMuted(), false), LinearLayout.LayoutParams(dp(32), -2))
         val cc = Ui.vbox(this)
         val tr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -930,32 +930,78 @@ private fun MainActivity.ogCopilotEnv(body: LinearLayout) {
 }
 fun MainActivity.ogNewChatPage(s: Scr.NewChat, g: Int): View {
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(pal.bg) }
+    val session = if (s.sid > 0L) loadAgentSession(s.sid) else null
     val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(8)) }
     bar.addView(ogText("←", 23f, pal.text, false).apply { setPadding(dp(6), dp(2), dp(10), dp(2)); setOnClickListener { pop() } })
-    bar.addView(ogText("新会话", 21f, pal.text, true)); root.addView(bar)
+    bar.addView(ogText(if (session == null) "新会话" else (session.s("title").ifBlank { "会话" }).take(18), 21f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+    if (session != null) bar.addView(ogText("🗑", 17f, pal.red, true).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); setOnClickListener {
+        AlertDialog.Builder(this@ogNewChatPage).setTitle("删除会话").setMessage("确定删除这个会话吗？").setPositiveButton("删除") { _, _ -> deleteAgentSession(s.sid); stack.removeAt(stack.size - 1); render() }.setNegativeButton("取消", null).show()
+    } })
+    root.addView(bar)
+    if (session != null) {
+        // ===== 已有会话：消息气泡 + 底部继续输入 =====
+        val sc = ScrollView(this).apply { isFillViewport = true; overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12)) }
+        sc.addView(list); root.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
+        val info = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, dp(4), dp(10)) }
+        info.addView(ogText("▤ ${session.s("repo")}  ·  ${session.s("branch").ifBlank { "main" }}", 12.5f, pal.fgMuted(), false), LinearLayout.LayoutParams(0, -2, 1f))
+        info.addView(ogText("本地会话", 11.5f, pal.accent, false).also { it.setPadding(dp(8), dp(3), dp(8), dp(3)); it.background = GradientDrawable().apply { setColor(pal.accentSoft); setCornerRadius(dp(10) * 1f) } }); list.addView(info)
+        val msgs = session.optJSONArray("messages") ?: JSONArray()
+        if (msgs.length() == 0) list.addView(ogText("还没有消息，在下方输入继续。", 13.5f, pal.fgMuted(), false))
+        for (i in 0 until msgs.length()) {
+            val m = msgs.optJSONObject(i) ?: continue
+            val mine = m.s("role") == "user"
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = if (mine) Gravity.END else Gravity.START; setPadding(dp(2), dp(4), dp(2), dp(4)) }
+            if (!mine) {
+                val av = ogText("◆", 12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(pal.accent); setShape(GradientDrawable.OVAL) } }
+                row.addView(av, LinearLayout.LayoutParams(dp(24), dp(24)).apply { topMargin = dp(2); marginEnd = dp(8) })
+            }
+            val bubble = TextView(this).apply {
+                text = m.s("text"); textSize = 14.5f; setLineSpacing(dp(2).toFloat(), 1.16f); includeFontPadding = false
+                setTextColor(if (mine) Color.WHITE else pal.text); setPadding(dp(13), dp(10), dp(13), dp(10))
+                typeface = AppFonts.get(this@ogNewChatPage, false)
+                maxWidth = (resources.displayMetrics.widthPixels * 0.74f).toInt()
+                background = GradientDrawable().apply { setColor(if (mine) pal.accent else pal.card); cornerRadius = dp(16) * 1f; if (!mine) setStroke(dp(1), pal.border) }
+            }
+            row.addView(bubble); list.addView(row)
+        }
+        val comp = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(10), dp(8)); background = GradientDrawable().apply { setColor(pal.card); setCornerRadius(dp(22) * 1f); setStroke(dp(1), pal.border) } }
+        val input = EditText(this).apply { hint = "继续询问 Copilot"; textSize = 15.5f; setTextColor(pal.text); setHintTextColor(pal.fgMuted()); background = null; minLines = 2; gravity = Gravity.TOP or Gravity.START; setPadding(0, dp(4), 0, dp(6)) }
+        comp.addView(input)
+        val send = ogText("➤", 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(pal.accent); setShape(GradientDrawable.OVAL) }; setOnClickListener {
+            val v = input.text.toString().trim(); if (v.isEmpty()) { toast("请输入内容"); return@setOnClickListener }
+            appendAgentMessage(s.sid, "user", v)
+            appendAgentMessage(s.sid, "assistant", "已收到：「${v.take(80)}」。当前版本仍为本地记录模式，远程 Copilot 推理尚未接入。")
+            render()
+        } }
+        comp.addView(send, LinearLayout.LayoutParams(dp(40), dp(40)).apply { gravity = Gravity.END }); root.addView(comp, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(10), 0, dp(10), dp(10)) })
+        sc.post { sc.fullScroll(ScrollView.FOCUS_DOWN) }
+        return root
+    }
+    // ===== 新会话输入页 =====
     val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM; setPadding(dp(14), dp(10), dp(14), dp(14)) }
     root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
     val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, 0, 0, dp(12)) }
     val owner = store.current()?.login ?: "mcajun87"
     for ((t, kind) in listOf("💬 聊天 ⌄" to "chat", "☁ ${ogPrefStr("cp_env_pick", "云")} ⌄" to "cloud", "▦ $owner ⌄" to "repo")) {
-        val chip = ogText(t, 13f, pal.text, false).apply { setPadding(dp(14), dp(8), dp(14), dp(8)); background = GradientDrawable().apply { setColor(pal.card); setCornerRadius(dp(18) * 1f); setStroke(dp(1), pal.border) }; setOnClickListener { toast(t) } }
+        val chip = ogText(t, 13f, pal.text, false).apply { setPadding(dp(14), dp(8), dp(14), dp(8)); background = GradientDrawable().apply { setColor(pal.card); cornerRadius = dp(18) * 1f; setStroke(dp(1), pal.border) }; setOnClickListener { if (kind == "cloud") ogRadioSheet("运行环境", listOf("云", "本地"), 0) { w -> ogPrefStr("cp_env_pick", if (w == 0) "云" else "本地"); render() } else toast(t) } }
         chips.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
     }
     body.addView(chips)
-    val comp = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(12), dp(10)); background = GradientDrawable().apply { setColor(pal.card); setCornerRadius(dp(22) * 1f); setStroke(dp(1), pal.border) } }
+    val comp = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(12), dp(10)); background = GradientDrawable().apply { setColor(pal.card); cornerRadius = dp(22) * 1f; setStroke(dp(1), pal.border) } }
     val input = EditText(this).apply { hint = "询问任何信息"; textSize = 16f; setTextColor(pal.text); setHintTextColor(pal.fgMuted()); background = null; minLines = 3; gravity = Gravity.TOP or Gravity.START; setPadding(0, dp(4), 0, dp(8)) }
     comp.addView(input)
     val ctr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     ctr.addView(ogText("＋", 22f, pal.text, false).apply { setPadding(dp(4), dp(4), dp(10), dp(4)); setOnClickListener { toast("添加附件") } })
-    ctr.addView(ogText("◯ 交互式 ⌄", 13f, pal.text, false).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = GradientDrawable().apply { setColor(pal.card2); setCornerRadius(dp(16) * 1f) }; setOnClickListener { toast("交互式 / 队列") } })
+    ctr.addView(ogText("◯ 交互式 ⌄", 13f, pal.text, false).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = GradientDrawable().apply { setColor(pal.card2); setCornerRadius(dp(16) * 1f) }; setOnClickListener { ogRadioSheet("消息传递", listOf("立即发送", "队列消息"), if (ogPrefStr("cp_send", "now") == "now") 0 else 1) { w -> ogPrefStr("cp_send", if (w == 0) "now" else "queue") } } })
     ctr.addView(Ui.hspace(this, 6))
     ctr.addView(ogText("Copilot Fusion", 13f, pal.text, false).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = GradientDrawable().apply { setColor(pal.card2); setCornerRadius(dp(16) * 1f) }; setOnClickListener { toast("Copilot Fusion") } })
     ctr.addView(LinearLayout(this).also { it.layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-    val mic = TextView(this).apply { text = "🎙"; textSize = 17f; gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(pal.card2); setShape(GradientDrawable.OVAL) } }
+    val mic = TextView(this).apply { text = "➤"; textSize = 17f; gravity = Gravity.CENTER; setTextColor(Color.WHITE); background = GradientDrawable().apply { setColor(pal.accent); setShape(GradientDrawable.OVAL) } }
     mic.setOnClickListener {
         val v = input.text.toString().trim(); if (v.isEmpty()) { toast("请输入内容"); return@setOnClickListener }
-        saveAgentSession(v.take(24), s.full, s.branch ?: "main")
-        if (stack.lastOrNull() !is Scr.Agents) stack.add(Scr.Agents(s.full))
+        val t = saveAgentSession(v.take(24), s.full, s.branch ?: "main")
+        if (stack.isNotEmpty()) stack[stack.size - 1] = Scr.NewChat(s.full, s.branch ?: "main", t)
         toast("已创建会话"); render()
     }
     ctr.addView(mic, LinearLayout.LayoutParams(dp(42), dp(42))); comp.addView(ctr); body.addView(comp)

@@ -38,7 +38,7 @@ sealed class Scr {
     data class KomiPage(val kind: String) : Scr()
     data class OfficialPage(val kind: String) : Scr()
     data class Agents(val full: String) : Scr()
-    data class NewChat(val full: String, var branch: String? = null) : Scr()
+    data class NewChat(val full: String, var branch: String? = null, val sid: Long = 0L) : Scr()
     data class Blob(val full: String, val path: String, val ref: String) : Scr()
     data class Commit(val full: String, val sha: String) : Scr()
     data class Issue(val full: String, val num: Int, val isPull: Boolean) : Scr()

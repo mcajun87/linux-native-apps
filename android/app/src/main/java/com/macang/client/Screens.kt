@@ -3114,10 +3114,28 @@ fun MainActivity.deleteAgentSession(time: Long) {
     val a = JSONArray(); for (o in list) a.put(o)
     getSharedPreferences("macang_agents", Context.MODE_PRIVATE).edit().putString("sessions", a.toString()).apply()
 }
-fun MainActivity.saveAgentSession(title: String, full: String, branch: String) {
+fun MainActivity.saveAgentSession(title: String, full: String, branch: String): Long {
     val list = loadAgentSessions()
     val a = JSONArray(); for (o in list) a.put(o)
-    a.put(JSONObject().put("title", title).put("repo", full).put("branch", branch).put("time", System.currentTimeMillis()))
+    var t = System.currentTimeMillis(); if (list.any { it.lg("time") == t }) t += 1
+    val msgs = JSONArray().put(JSONObject().put("role", "user").put("text", title))
+    msgs.put(JSONObject().put("role", "assistant").put("text", "已记录你的请求：「$title」。当前为本地会话记录模式，尚未接入 Copilot 远程推理。"))
+    a.put(JSONObject().put("title", title).put("repo", full).put("branch", branch).put("time", t).put("messages", msgs))
+    getSharedPreferences("macang_agents", Context.MODE_PRIVATE).edit().putString("sessions", a.toString()).apply()
+    return t
+}
+fun MainActivity.loadAgentSession(time: Long): JSONObject? = loadAgentSessions().firstOrNull { it.lg("time") == time }
+fun MainActivity.appendAgentMessage(time: Long, role: String, text: String) {
+    val list = loadAgentSessions(); val a = JSONArray()
+    for (o in list) {
+        if (o.lg("time") == time) {
+            val msgs = o.optJSONArray("messages") ?: JSONArray()
+            msgs.put(JSONObject().put("role", role).put("text", text))
+            o.put("messages", msgs)
+            if (o.s("title").isBlank()) o.put("title", text.take(24))
+        }
+        a.put(o)
+    }
     getSharedPreferences("macang_agents", Context.MODE_PRIVATE).edit().putString("sessions", a.toString()).apply()
 }
 
