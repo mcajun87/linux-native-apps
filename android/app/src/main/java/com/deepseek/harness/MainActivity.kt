@@ -45,7 +45,7 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.10.0"; const val TOKEN_LIMIT = 1_000_000L
+        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.11.0"; const val TOKEN_LIMIT = 1_000_000L
         val MODELS = listOf("deepseek-chat" to "DeepSeek V4.1 通用对话", "deepseek-reasoner" to "DeepSeek V4.1 深度思考", "deepseek-v4-1-flash-261017" to "DeepSeek V4.1 Flash")
         val NAV = listOf("插件" to "grid", "自动化任务" to "clock", "上下文洞察" to "chart", "技能中枢" to "wand", "记忆系统" to "sparkle", "更多" to "more")
         val PLG_BUILTIN = listOf(Triple("子智能体", "设置子智能体的递归层级、数量和模型。", "▣"), Triple("网页搜索与获取", "选择网页搜索与网页获取使用的提供方。", "◎"), Triple("代理循环", "控制 Agent 派发工具调用的方式。", "✧"), Triple("终端", "限制每条命令最多能跑多久、最多输出多少内容。", "›_"), Triple("自动电脑操作", "允许智能体直接操作电脑上的应用程序。", "✦"))
@@ -63,7 +63,7 @@ class MainActivity : Activity() {
     }
     data class Msg(val role: String, var content: String, var reasoning: String = "", var errorCode: String = "", var errorMsg: String = "", var ts: Long = System.currentTimeMillis(), var like: Int = 0, var image: String = "", var fav: Boolean = false)
     data class Session(val id: String, var title: String, var workspace: String, val msgs: MutableList<Msg> = mutableListOf(), var updated: Long = System.currentTimeMillis(), var isPrivate: Boolean = false, var agentName: String = "", var agentPrompt: String = "", var skillName: String = "", var skillDesc: String = "")
-    data class PluginItem(val name: String, val desc: String, val author: String, val stars: Int, val pkg: String)
+    data class PluginItem(val name: String, val desc: String, val author: String, val stars: Int, val pkg: String, val homepage: String = "")
     data class AgentItem(val name: String, val desc: String, val prompt: String, val cat: String, val icon: String, val examples: List<String>, val custom: Boolean = false)
     data class CustomModel(val name: String, val id: String, val desc: String)
     data class Endpoint(val name: String, val base: String, val key: String)
@@ -373,7 +373,7 @@ class MainActivity : Activity() {
     private fun quickEntries(body: LinearLayout) {
         val sc = HorizontalScrollView(this); sc.isHorizontalScrollBarEnabled = false; val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.setPadding(0, 0, dp(14), 0)
         listOf("深度思考" to { autoModel = false; modelIdx = 1; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean("auto_model", false).putInt("model", 1).apply(); toast("已切换为深度思考模型"); render() },
-            "智能体" to { page = 9; render() }, "照片库" to { page = 8; render() }, "自动化任务" to { page = 2; render() }, "技能中枢" to { page = 4; render() }, "记忆系统" to { page = 5; render() }).forEach { (label, fn) ->
+            "智能体" to { page = 9; render() }, "自动化任务" to { page = 2; render() }, "技能中枢" to { page = 4; render() }).forEach { (label, fn) ->
             val chip = tv(label, 12f, true, text).apply { setPadding(dp(12), dp(8), dp(12), dp(8)); background = round(card, 100, stroke); setOnClickListener { haptic(it); fn() } }
             row.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(7) })
         }
@@ -388,7 +388,7 @@ class MainActivity : Activity() {
         val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
         row.addView(icon("plus", 18, text, soft) { showPlusMenu(it, inp) }, LinearLayout.LayoutParams(dp(38), dp(38)))
         if (privateMode) row.addView(tv("不留历史", 11f, false, muted).apply { setPadding(dp(8), 0, 0, 0) })
-        else row.addView(tv("⛨ ⌄", 15f, false, muted).apply { setPadding(dp(12), dp(6), dp(8), dp(6)); setOnClickListener { toast("访问模式：自动批准（移动端仅对话）") } })
+        else row.addView(tv("⛨ 自动", 12f, false, muted).apply { setPadding(dp(10), dp(4), dp(8), dp(4)); contentDescription = "访问模式：自动批准，移动端仅对话" })
         row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         row.addView(icon("mic", 19, muted, 0) { askVoice(inp) }, LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(4) })
         row.addView(icon("sparkle", 17, muted, 0) { pickModel() }, LinearLayout.LayoutParams(dp(34), dp(34)))
@@ -405,7 +405,7 @@ class MainActivity : Activity() {
                 col.addView(icon("private", 54, muted, soft), LinearLayout.LayoutParams(dp(86), dp(86)))
                 col.addView(tv("私密聊天", 22f, true, text).apply { gravity = Gravity.CENTER; setPadding(0, dp(16), 0, 0) })
                 col.addView(tv("此聊天不会出现在你的历史记录中，\n也不会写入长期记忆或用于模型训练。", 13.5f, false, muted).apply { gravity = Gravity.CENTER; setPadding(dp(20), dp(10), dp(20), 0) })
-                val (composer, inp) = composerCard("临时对话", 3)
+                val (composer, inp) = composerCard("临时对话", 2)
                 col.addView(composer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(22) })
                 col.addView(tv("退出后本次私密对话立即销毁", 11f, false, muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) })
                 body.addView(col, LinearLayout.LayoutParams(-1, -2)); suggestionBlock(body, true); return
@@ -428,7 +428,7 @@ class MainActivity : Activity() {
                 ar.addView(tv("停用", 11.5f, true, muted).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); setOnClickListener { s.agentName = ""; s.agentPrompt = ""; saveAll(); render(); toast("已停用当前会话的智能体设定") } })
                 col.addView(ar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             }
-            val (composer, _) = composerCard("发消息或创建任务，/ 调用指令，@ 文件或对话", 3)
+            val (composer, _) = composerCard("发消息或创建任务，/ 调用指令，@ 文件或对话", 2)
             col.addView(composer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             col.addView(tv("模型：${modelFullLabel()}${if (s.skillName.isNotBlank()) "　技能：${s.skillName}" else ""}", 11f, false, muted).apply { setPadding(0, dp(10), 0, 0) })
             body.addView(col, LinearLayout.LayoutParams(-1, -2))
@@ -504,47 +504,104 @@ class MainActivity : Activity() {
         }
     }
     private fun pickChoice(title: String, items: List<String>, current: String, cb: (String) -> Unit) { AlertDialog.Builder(this@MainActivity).setTitle(title).setItems(items.toTypedArray()) { _, i -> cb(items[i]) }.setNegativeButton("取消", null).show() }
+    private fun m3Switch(on: Boolean, cb: (Boolean) -> Unit): FrameLayout {
+        val f = FrameLayout(this)
+        val track = View(this); track.background = round(if (on) accent else (if (dark) Color.parseColor("#2E323C") else Color.parseColor("#E1E5EE")), 100, if (on) accent else stroke)
+        f.addView(track, FrameLayout.LayoutParams(dp(46), dp(27), Gravity.CENTER_VERTICAL))
+        val thumb = View(this); thumb.background = round(Color.WHITE, 100); thumb.elevation = dp(1).toFloat()
+        val lp = FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER_VERTICAL); lp.leftMargin = if (on) dp(22) else dp(3); f.addView(thumb, lp)
+        f.layoutParams = LinearLayout.LayoutParams(dp(52), dp(44))
+        f.contentDescription = if (on) "已开启" else "已关闭"
+        f.setOnClickListener { v -> haptic(v); cb(!on) }
+        return f
+    }
+    private fun pluginGlyph(name: String): String = when {
+        name.contains("智能体") -> "grid"; name.contains("搜索") -> "search"; name.contains("代理") || name.contains("降级") -> "shuffle"
+        name.contains("终端") || name.contains("code") -> "code"; name.contains("语音输入") -> "mic"; name.contains("语音") -> "speaker"
+        name.contains("索引") || name.contains("插件索引") -> "folder"; name.contains("授权") -> "private"; name.contains("变更") || name.contains("diff") -> "edit"
+        name.contains("侧边栏") -> "grid"; name.contains("上下文") -> "memory"; name.contains("记忆") || name.contains("Mnemon") -> "memory"
+        name.contains("pocket") -> "chat"; name.contains("skill") -> "wand"; name.contains("电脑") -> "wand"; else -> "sparkle"
+    }
     private fun pluginRow(key: String, name: String, desc: String, icon: String, exp: Boolean = false, toggle: Boolean = true): LinearLayout {
-        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(2), dp(10), dp(2), dp(10))
-        val ib = tv(icon, 21f, false, accent).apply { gravity = Gravity.CENTER; background = round(card, 16, stroke) }
-        row.addView(ib, LinearLayout.LayoutParams(dp(50), dp(50)))
-        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(14), 0, dp(8), 0)
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(12), dp(9), dp(8), dp(9))
+        row.addView(icon(pluginGlyph(name), 19, accent, soft), LinearLayout.LayoutParams(dp(38), dp(38)))
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(11), 0, dp(6), 0)
         val tr = LinearLayout(this); tr.orientation = LinearLayout.HORIZONTAL; tr.gravity = Gravity.CENTER_VERTICAL
-        tr.addView(tv(name, 15.5f, true, text)); if (exp) tr.addView(tv("实验性", 10.5f, true, accent).apply { setPadding(dp(7), dp(3), dp(7), dp(3)); background = round(soft, 100) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
-        col.addView(tr); col.addView(tv(desc, 12.5f, false, muted).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(5), 0, 0) })
+        tr.addView(tv(name, 14f, true, text).apply { maxLines = 2 }, LinearLayout.LayoutParams(-2, -2))
+        if (exp) tr.addView(tv("实验性", 10f, true, accent).apply { setPadding(dp(6), dp(2), dp(6), dp(2)); background = round(soft, 100) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) })
+        col.addView(tr); col.addView(tv(desc, 11.5f, false, muted).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0, dp(2), 0, 0) })
         row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
-        if (toggle) { val sw = Switch(this); sw.isChecked = pluginCfg.contains(key); sw.setOnCheckedChangeListener { _, v -> if (v) pluginCfg.add(key) else pluginCfg.remove(key); getSharedPreferences(PREFS, MODE_PRIVATE).edit().putStringSet("plugin_cfg", pluginCfg).apply() }; row.addView(sw) }
-        else row.addView(tv("›", 20f, false, muted).apply { setPadding(dp(8), 0, dp(6), 0) })
-        row.setOnClickListener { pluginDetail(name, desc) }
+        if (toggle) row.addView(m3Switch(pluginCfg.contains(key)) { on -> if (on) pluginCfg.add(key) else pluginCfg.remove(key); getSharedPreferences(PREFS, MODE_PRIVATE).edit().putStringSet("plugin_cfg", pluginCfg).apply(); render() })
+        else row.addView(icon("chevron", 13, muted), LinearLayout.LayoutParams(dp(20), dp(20)).apply { rightMargin = dp(6) })
+        row.setOnClickListener { haptic(it); pluginDetail(name, desc) }
         return row
     }
-    private fun pluginDetail(name: String, desc: String) { AlertDialog.Builder(this@MainActivity).setTitle(name).setMessage("$desc\n\n移动端说明：插件运行在桌面端 DeepSeek Harness 进程中；此开关仅同步启用状态与提示词描述，完整插件能力需在 Windows/Ubuntu 桌面端运行。").setPositiveButton("知道了", null).setNeutralButton(if (pluginCfg.contains("x:$name")) "取消启用" else "标记启用") { _, _ -> if (pluginCfg.contains("x:$name")) pluginCfg.remove("x:$name") else pluginCfg.add("x:$name"); getSharedPreferences(PREFS, MODE_PRIVATE).edit().putStringSet("plugin_cfg", pluginCfg).apply(); render() }.show() }
+    private fun sectionLabel(body: LinearLayout, title: String, sub: String = "") {
+        val h = LinearLayout(this); h.orientation = LinearLayout.VERTICAL; h.setPadding(dp(4), dp(14), dp(4), dp(6))
+        h.addView(tv(title, 12.5f, true, muted)); if (sub.isNotBlank()) h.addView(tv(sub, 10.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) })
+        body.addView(h, LinearLayout.LayoutParams(-1, -2))
+    }
+    private fun pluginGroupCard(rows: List<Triple<String, String, String>>, keyPrefix: String, exp: Boolean = false, allowToggle: (String) -> Boolean = { true }): LinearLayout {
+        val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL; box.background = round(card, 20, stroke)
+        rows.forEachIndexed { i, (n, d, _) ->
+            box.addView(pluginRow("$keyPrefix:$n", n, d, "", exp, allowToggle(n)))
+            if (i < rows.size - 1) { val line = View(this); line.setBackgroundColor(stroke); box.addView(line, LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(dp(60), 0, dp(12), 0) }) }
+        }
+        return box
+    }
+    private fun pluginDetail(name: String, desc: String) { AlertDialog.Builder(this@MainActivity).setTitle(name).setMessage("$desc\n\n说明：该条目来自 DeepSeek Harness 桌面端插件目录，是官方客户端中的真实插件名称；Android 端没有本地插件运行时，此开关只保存启用状态，不会在手机上执行插件。完整能力需在 Windows / Ubuntu 桌面端使用；想安装新的开源插件请到「社区插件市场（cordis.run）」复制命令。").setPositiveButton("知道了", null).show() }
     private fun showPluginPlusMenu(anchor: View) {
         val pm = PopupMenu(this, anchor); pm.menu.add("＋ 从社区市场安装（cordis.run）"); pm.menu.add("从本地 .tgz 安装"); pm.menu.add("创建你的插件"); pm.menu.add("刷新")
         pm.setOnMenuItemClickListener { item -> when (item.title.toString()) { "＋ 从社区市场安装（cordis.run）" -> { pluginMarketOpen = true; pluginMarketItems.clear(); pluginMarketErr = ""; render() }; "从本地 .tgz 安装" -> AlertDialog.Builder(this@MainActivity).setTitle("从本地 .tgz 安装").setMessage("桌面端命令：\ndsh plugin --profile web add ./your-plugin.tgz\n\nAndroid 端暂不执行桌面进程，可在「插件市场」搜索后复制安装命令。").setPositiveButton("打开插件市场") { _, _ -> pluginMarketOpen = true; render() }.setNegativeButton("关闭", null).show(); "创建你的插件" -> showCreatePlugin(); else -> { toast("已刷新插件列表"); render() } }; true }; pm.show()
     }
     private fun renderPlugins(body: LinearLayout) {
-        val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL; head.setPadding(dp(4), dp(8), dp(2), dp(8))
-        val hc = LinearLayout(this); hc.orientation = LinearLayout.VERTICAL; hc.addView(tv("插件", 27f, true, text)); hc.addView(tv("安装、启用和配置插件 ⓘ", 12.5f, false, muted).apply { setPadding(0, dp(6), 0, 0) }); head.addView(hc, LinearLayout.LayoutParams(0, -2, 1f))
-        head.addView(tv("↻", 20f, true, text).apply { gravity = Gravity.CENTER; background = round(card, 14, stroke); setOnClickListener { toast("已刷新"); render() } }, LinearLayout.LayoutParams(dp(46), dp(46)).apply { rightMargin = dp(8) })
-        val plus = LinearLayout(this); plus.orientation = LinearLayout.HORIZONTAL; plus.gravity = Gravity.CENTER_VERTICAL; plus.background = round(accent, 14); plus.setPadding(dp(10), 0, dp(4), 0)
-        plus.addView(tv("＋", 21f, true, Color.WHITE).apply { setPadding(dp(4), dp(6), dp(8), dp(6)); setOnClickListener { showPluginPlusMenu(it) } }); val line = View(this); line.setBackgroundColor(0x55FFFFFF.toInt()); plus.addView(line, LinearLayout.LayoutParams(dp(1), dp(20))); plus.addView(tv("⌄", 16f, true, Color.WHITE).apply { setPadding(dp(8), dp(4), dp(6), dp(8)); setOnClickListener { showPluginPlusMenu(it) } })
-        head.addView(plus, LinearLayout.LayoutParams(dp(92), dp(46))); body.addView(head)
-        body.addView(tv("内置插件配置", 14.5f, true, text).apply { setPadding(dp(4), dp(16), 0, dp(4)) })
-        PLG_BUILTIN.forEach { (n, d, ic) -> body.addView(pluginRow("b:$n", n, d, ic, false, n == "自动电脑操作")) }
-        val expHead = LinearLayout(this); expHead.orientation = LinearLayout.HORIZONTAL; expHead.gravity = Gravity.CENTER_VERTICAL; expHead.setPadding(dp(4), dp(18), dp(4), dp(4)); expHead.addView(tv("实验性插件", 14.5f, true, text), LinearLayout.LayoutParams(0, -2, 1f)); expHead.addView(tv("更多 ›", 12.5f, false, muted).apply { setPadding(dp(8), dp(6), dp(4), dp(6)); setOnClickListener { AlertDialog.Builder(this@MainActivity).setTitle("实验性插件").setMessage("实验性插件默认关闭，开启后会在桌面端注入对应能力。\n\n可用插件：" + PLG_EXP.joinToString("、") { it.first }).setPositiveButton("知道了", null).show() } }); body.addView(expHead)
-        PLG_EXP.forEach { (n, d, ic) -> body.addView(pluginRow("e:$n", n, d, ic, true)) }
-        body.addView(tv("已安装插件", 14.5f, true, text).apply { setPadding(dp(4), dp(20), 0, dp(4)) })
-        PLG_INSTALLED.forEach { (n, d, ic) -> body.addView(pluginRow("i:$n", n, d, ic)) }
-        val marketBtn = cardView(14); marketBtn.background = round(soft, 18); marketBtn.addView(tv("发现更多插件 · cordis.run 社区插件市场  ›", 13.5f, true, accent)); marketBtn.setOnClickListener { pluginMarketOpen = true; render() }; body.addView(marketBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL; head.setPadding(dp(2), dp(8), dp(2), dp(8))
+        val hc = LinearLayout(this); hc.orientation = LinearLayout.VERTICAL
+        hc.addView(tv("实时社区目录来自 cordis.run（GitHub 开源项目）", 12f, false, muted)); head.addView(hc, LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(icon("shuffle", 18, text, card) { toast("已刷新插件列表"); render() }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { rightMargin = dp(6) })
+        val plus = LinearLayout(this); plus.orientation = LinearLayout.HORIZONTAL; plus.gravity = Gravity.CENTER_VERTICAL; plus.background = round(accent, 100); plus.setPadding(dp(12), 0, dp(4), 0)
+        plus.addView(tv("＋ 安装", 12.5f, true, Color.WHITE).apply { setPadding(0, dp(10), dp(4), dp(10)); setOnClickListener { showPluginPlusMenu(it) } }); val line = View(this); line.setBackgroundColor(0x55FFFFFF.toInt()); plus.addView(line, LinearLayout.LayoutParams(dp(1), dp(16))); plus.addView(icon("chevron", 12, Color.WHITE, 0) { showPluginPlusMenu(it) }, LinearLayout.LayoutParams(dp(26), dp(40)))
+        head.addView(plus, LinearLayout.LayoutParams(-2, dp(40))); body.addView(head)
+        // 社区插件市场入口卡片
+        val marketCard = cardView(14); marketCard.background = round(soft, 20, soft)
+        val mr = LinearLayout(this); mr.orientation = LinearLayout.HORIZONTAL; mr.gravity = Gravity.CENTER_VERTICAL
+        mr.addView(icon("grid", 19, accent, card), LinearLayout.LayoutParams(dp(40), dp(40)))
+        val mc = LinearLayout(this); mc.orientation = LinearLayout.VERTICAL; mc.setPadding(dp(10), 0, 0, 0)
+        mc.addView(tv("社区插件市场 · cordis.run", 14.5f, true, accent)); mc.addView(tv("真实目录：名称、中文说明、npm 包名与 GitHub 主页", 11.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) })
+        mr.addView(mc, LinearLayout.LayoutParams(0, -2, 1f)); mr.addView(icon("chevron", 14, accent), LinearLayout.LayoutParams(dp(18), dp(18))); marketCard.addView(mr)
+        marketCard.setOnClickListener { haptic(it); pluginMarketOpen = true; render() }; body.addView(marketCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        sectionLabel(body, "内置插件", "DeepSeek Harness 桌面端内置目录 · Android 端仅同步开关，不在此设备运行插件进程")
+        body.addView(pluginGroupCard(PLG_BUILTIN, "b") { it == "自动电脑操作" })
+        sectionLabel(body, "实验性插件", "默认关闭，开启后会在桌面端注入对应能力")
+        body.addView(pluginGroupCard(PLG_EXP, "e", exp = true))
+        sectionLabel(body, "已安装插件", "官方桌面端已安装插件清单 · 只读同步启用状态")
+        body.addView(pluginGroupCard(PLG_INSTALLED, "i"))
+        body.addView(tv("需要真正安装新插件请进入上方「社区插件市场」，复制 npm 包安装命令到桌面端执行，或点卡片打开 GitHub 主页。", 11f, false, muted).apply { setPadding(dp(4), dp(12), dp(4), 0) })
     }
     private fun renderPluginMarket(body: LinearLayout) {
-        val c = cardView(); c.addView(tv("cordis.run 社区市场", 17f, true)); c.addView(tv("API v1 · 搜索后点卡片可复制安装命令（dsh plugin --profile web add 包名）。", 12f, false, muted).apply { setPadding(0, dp(5), 0, 0) })
-        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
-        val q = edit("搜索插件，如：记忆、浏览器", pluginMarketQuery); row.addView(q, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(btn("搜索", true) { pluginMarketQuery = q.text.toString().trim(); fetchPluginMarket() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }); c.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }); body.addView(c)
-        if (pluginMarketLoading) { val l = cardView(); l.addView(tv("正在从 cordis.run 加载插件…", 13f, false, muted)); body.addView(l, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
-        if (pluginMarketErr.isNotEmpty()) { val l = cardView(); l.addView(tv("加载失败：${pluginMarketErr}", 12.5f, false, Color.parseColor("#E5484D"))); body.addView(l, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
-        pluginMarketItems.forEach { p -> val item = cardView(14); val h = LinearLayout(this); h.orientation = LinearLayout.HORIZONTAL; h.gravity = Gravity.CENTER_VERTICAL; h.addView(tv(p.name, 14.5f, true), LinearLayout.LayoutParams(0, -2, 1f)); h.addView(tv("★ ${p.stars}", 11.5f, true, accent)); item.addView(h); item.addView(tv(p.desc.ifBlank { "暂无描述" }, 12.5f, false, muted).apply { setPadding(0, dp(5), 0, 0) }); item.addView(tv("${p.author.ifBlank { "未知作者" }} · ${p.pkg.ifBlank { "-" }}", 10.5f, false, muted).apply { setPadding(0, dp(5), 0, 0) }); item.setOnClickListener { copyText("dsh plugin --profile web add ${p.pkg}"); toast("已复制安装命令") }; body.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }) }
+        val c = cardView(12); c.background = round(soft, 20, soft)
+        c.addView(tv("cordis.run 社区插件市场", 15f, true, accent)); c.addView(tv("与网页版同一份实时目录：展示真实 npm 包名、版本、中文说明与 GitHub 主页；数据源 cordis.run/api/v1/plugins。", 11f, false, muted).apply { setPadding(0, dp(4), 0, 0) })
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.background = round(card, 100, stroke); row.setPadding(dp(12), dp(2), dp(8), dp(2))
+        val q = edit("搜索开源插件，如：记忆、浏览器", pluginMarketQuery); q.background = null; row.addView(q, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(tv("搜索", 12.5f, true, accent).apply { setPadding(dp(10), dp(8), dp(10), dp(8)); setOnClickListener { pluginMarketQuery = q.text.toString().trim(); fetchPluginMarket() } }); c.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }); body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
+        if (pluginMarketLoading) { val l = LinearLayout(this); l.orientation = LinearLayout.HORIZONTAL; l.gravity = Gravity.CENTER_VERTICAL; l.setPadding(dp(8), dp(16), dp(8), dp(8)); l.addView(android.widget.ProgressBar(this).apply { isIndeterminate = true }, LinearLayout.LayoutParams(dp(18), dp(18))); l.addView(tv("正在从 cordis.run 加载真实插件…", 12.5f, false, muted).apply { setPadding(dp(8), 0, 0, 0) }); body.addView(l) }
+        if (pluginMarketErr.isNotEmpty()) { val l = cardView(12); l.addView(tv("加载失败：${pluginMarketErr}", 12.5f, false, Color.parseColor("#E5484D"))); l.addView(tv("点此重试", 12.5f, true, accent).apply { setPadding(0, dp(8), 0, 0); setOnClickListener { fetchPluginMarket() } }); body.addView(l, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
+        val qlow = pluginMarketQuery.trim()
+        pluginMarketItems.filter { qlow.isBlank() || it.name.contains(qlow, true) || it.desc.contains(qlow, true) || it.pkg.contains(qlow, true) }.forEach { p ->
+            val item = cardView(13); item.background = round(card, 18, stroke)
+            val h = LinearLayout(this); h.orientation = LinearLayout.HORIZONTAL; h.gravity = Gravity.CENTER_VERTICAL
+            h.addView(icon("sparkle", 17, accent, soft), LinearLayout.LayoutParams(dp(34), dp(34)))
+            val hc = LinearLayout(this); hc.orientation = LinearLayout.VERTICAL; hc.setPadding(dp(10), 0, 0, 0)
+            hc.addView(tv(p.name, 14f, true, text).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            hc.addView(tv(p.pkg.ifBlank { p.name }, 11f, false, accent).apply { setPadding(0, dp(2), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            h.addView(hc, LinearLayout.LayoutParams(0, -2, 1f)); h.addView(icon("chevron", 13, muted), LinearLayout.LayoutParams(dp(18), dp(18))); item.addView(h)
+            item.addView(tv(p.desc.ifBlank { "暂无中文描述" }, 12f, false, muted).apply { setPadding(0, dp(7), 0, 0); maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
+            if (p.homepage.isNotBlank()) { val host = p.homepage.removePrefix("https://").removePrefix("http://").trimEnd('/'); item.addView(tv("GitHub · $host", 10.5f, false, muted).apply { setPadding(0, dp(6), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }) }
+            item.setOnClickListener { haptic(it)
+                val opts = arrayListOf("复制安装命令", "查看详情"); if (p.homepage.isNotBlank()) opts.add("打开 GitHub 主页")
+                AlertDialog.Builder(this@MainActivity).setTitle(p.name).setMessage("${p.desc.ifBlank { "暂无中文描述" }}\n\n包名：${p.pkg}\n主页：${p.homepage.ifBlank { "—" }}\n\nAndroid 端不运行 npm 插件进程；安装命令请在桌面端执行：\ndsh plugin --profile web add ${p.pkg}").setPositiveButton("复制安装命令") { _, _ -> copyText("dsh plugin --profile web add ${p.pkg}"); toast("已复制安装命令") }.setNeutralButton(if (p.homepage.isNotBlank()) "打开 GitHub" else "查看详情") { _, _ -> if (p.homepage.isNotBlank()) runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.homepage))) }.onFailure { toast("没有可用的浏览器") } }.setNegativeButton("关闭", null).show()
+            }
+            body.addView(item, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
+        }
         if (!pluginMarketLoading && pluginMarketErr.isEmpty() && pluginMarketItems.isEmpty()) handler.post { fetchPluginMarket() }
     }
     private fun fetchPluginMarket() {
@@ -554,7 +611,17 @@ class MainActivity : Activity() {
             try {
                 val q = URLEncoder.encode(pluginMarketQuery, "UTF-8"); val c = URL("https://cordis.run/api/v1/plugins?q=$q&platform=web&limit=30").openConnection() as HttpURLConnection; c.connectTimeout = 12000; c.readTimeout = 18000; c.setRequestProperty("Accept", "application/json"); c.setRequestProperty("User-Agent", "DeepSeekHarness-Android/$VERSION")
                 val code = c.responseCode; val txt = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
-                if (code !in 200..299) err = "HTTP $code" else { val o = JSONObject(txt); val arr = o.optJSONArray("plugins") ?: o.optJSONArray("items") ?: o.optJSONArray("data") ?: JSONArray(); for (i in 0 until arr.length()) { val it = arr.optJSONObject(i) ?: continue; val nm = it.optString("name", it.optString("title", it.optString("id", "插件"))); val ds = it.optString("description", it.optString("summary", "")); val au = it.optString("author", it.optString("owner", "")); var st = it.optInt("stars", it.optInt("stargazers_count", 0)); if (st == 0) st = it.optInt("starCount", 0); val pk = it.optString("package", it.optString("npm", it.optString("name", ""))); out.add(PluginItem(nm, ds.take(160), au, st, pk)) } }
+                if (code !in 200..299) err = "HTTP $code" else {
+                    val o = JSONObject(txt); val arr = o.optJSONArray("items") ?: o.optJSONArray("plugins") ?: o.optJSONArray("data") ?: JSONArray()
+                    for (i in 0 until arr.length()) { val it = arr.optJSONObject(i) ?: continue
+                        val nm = it.optString("name", it.optString("title", it.optString("slug", "插件")))
+                        val dsObj = it.optJSONObject("description"); val ds = dsObj?.optString("zh", dsObj.optString("en", "")) ?: it.optString("description", it.optString("summary", ""))
+                        val src = it.optJSONObject("source"); val pk = src?.optString("packageName", nm) ?: it.optString("package", it.optString("npm", nm)); val ver = src?.optString("version", "") ?: ""
+                        val home = it.optString("homepage", it.optString("repository", "")); val au = if (home.contains("github.com/")) home.substringAfter("github.com/").substringBefore("/") else it.optString("author", it.optString("owner", ""))
+                        out.add(PluginItem(nm, ds.take(200), au.ifBlank { if (ver.isNotBlank()) "v$ver" else "cordis.run" }, 0, pk.ifBlank { nm }, home))
+                    }
+                    if (o.optInt("count", out.size) > out.size) { /* 服务端按 limit 返回，首屏 30 条 */ }
+                }
             } catch (e: Throwable) { err = e.message ?: e.javaClass.simpleName }
             runOnUiThread { pluginMarketItems = out; pluginMarketErr = err; pluginMarketLoading = false; render() }
         }
@@ -802,11 +869,37 @@ class MainActivity : Activity() {
         }.setNegativeButton("取消", null).show()
     }
     private fun renderMore(body: LinearLayout) {
-        val c = cardView(); c.addView(tv("更多", 17f, true))
-        val rows = listOf("智能体" to "按角色开新会话并注入系统提示词，可新建自定义角色", "收藏" to "汇总所有收藏的用户提问与智能回复", "模型与 API 设置" to "Base URL、API Key、模型、主题与动态取色", "私密聊天" to "不写入历史与长期记忆，退出即销毁", "照片库与拍照" to "管理已保存的图片并附加到对话", "新建项目" to "用项目归档不同工作区的会话", "浏览更多插件" to "打开 cordis.run 插件市场", "创建你的插件" to "查看插件开发与打包命令", "导出全部会话日志" to "生成 Markdown 并分享/保存", "关于与反馈" to "版本信息、反馈邮件")
-        rows.forEach { (t, d) -> val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(0, dp(12), 0, dp(12)); val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.addView(tv(t, 14f, true)); col.addView(tv(d, 11.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) }); r.addView(col, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(icon("chevron", 13, muted), LinearLayout.LayoutParams(dp(18), dp(18))); r.setOnClickListener { when (t) { "智能体" -> { page = 9; render() }; "收藏" -> { page = 10; render() }; "模型与 API 设置" -> { page = 7; render() }; "私密聊天" -> enterPrivate(); "照片库与拍照" -> { page = 8; render() }; "新建项目" -> newProjectDialog(); "浏览更多插件" -> { page = 1; render() }; "创建你的插件" -> showCreatePlugin(); "导出全部会话日志" -> exportAll(); else -> feedback() } }; c.addView(r); val line = View(this); line.setBackgroundColor(stroke); c.addView(line, LinearLayout.LayoutParams(-1, dp(1))) }
-        body.addView(c)
-        body.addView(btn("退出软件", false) { finishAffinity() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
+        fun group(title: String, items: List<Triple<String, String, Pair<String, () -> Unit>>>) {
+            sectionLabel(body, title)
+            val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL; c.background = round(card, 20, stroke)
+            items.forEachIndexed { i, (t, d, icfn) ->
+                val (ic, fn) = icfn
+                val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(dp(12), dp(10), dp(12), dp(10))
+                r.addView(icon(ic, 18, accent, soft), LinearLayout.LayoutParams(dp(36), dp(36)))
+                val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(11), 0, dp(6), 0)
+                col.addView(tv(t, 14f, true, text)); col.addView(tv(d, 11.5f, false, muted).apply { setPadding(0, dp(2), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+                r.addView(col, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(icon("chevron", 13, muted), LinearLayout.LayoutParams(dp(18), dp(18)))
+                r.setOnClickListener { haptic(it); fn() }; c.addView(r)
+                if (i < items.size - 1) { val line = View(this); line.setBackgroundColor(stroke); c.addView(line, LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(dp(58), 0, dp(12), 0) }) }
+            }
+            body.addView(c, LinearLayout.LayoutParams(-1, -2))
+        }
+        group("对话与工具", listOf(
+            Triple("智能体", "按角色开新会话并注入系统提示词", "wand" to { page = 9; render() }),
+            Triple("收藏", "汇总收藏的用户提问与智能回复", "star" to { page = 10; render() }),
+            Triple("照片库与拍照", "管理已保存的图片并附加到对话", "image" to { page = 8; render() }),
+            Triple("新建项目", "用项目归档不同工作区的会话", "folder" to { newProjectDialog() }),
+            Triple("私密聊天", "不写入历史与长期记忆，退出即销毁", "private" to { enterPrivate() })))
+        group("模型与应用", listOf(
+            Triple("模型与 API 设置", "Base URL、API Key、模型、主题与动态取色", "settings" to { page = 7; render() }),
+            Triple("浏览更多插件", "打开 cordis.run 真实插件市场", "grid" to { page = 1; pluginMarketOpen = true; pluginMarketItems.clear(); render() }),
+            Triple("创建你的插件", "查看插件开发与打包命令", "edit" to { showCreatePlugin() })))
+        group("数据与支持", listOf(
+            Triple("导出全部会话日志", "生成 Markdown 并分享/保存", "send" to { exportAll() }),
+            Triple("关于与反馈", "版本信息、反馈邮件", "chat" to { feedback() })))
+        val exit = tv("退出软件", 14f, true, if (dark) Color.parseColor("#FF8A8A") else Color.parseColor("#D64545")).apply { gravity = Gravity.CENTER; setPadding(0, dp(13), 0, dp(13)); background = round(card, 18, stroke); setOnClickListener { finishAffinity() } }
+        body.addView(exit, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) })
+        body.addView(tv("DeepSeek Harness Android $VERSION · 本机直连，无网页壳", 10.5f, false, muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(12), 0, dp(6)) })
     }
     // ---------- 6.8.0 智能体 / 收藏 ----------
     private fun renderAgents(body: LinearLayout) {
@@ -905,12 +998,12 @@ class MainActivity : Activity() {
     private fun renderSettings(body: LinearLayout) {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
         fun settingRow(c: LinearLayout, title: String, sub: String, action: () -> Unit) {
-            val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(0, dp(12), 0, dp(12))
-            val cc = LinearLayout(this); cc.orientation = LinearLayout.VERTICAL; cc.addView(tv(title, 14f, true, text)); if (sub.isNotEmpty()) cc.addView(tv(sub, 11.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) }); r.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(icon("chevron", 13, muted), LinearLayout.LayoutParams(dp(18), dp(18))); r.setOnClickListener { haptic(it); action() }; c.addView(r)
+            val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(0, dp(9), 0, dp(9))
+            val cc = LinearLayout(this); cc.orientation = LinearLayout.VERTICAL; cc.addView(tv(title, 13.5f, true, text)); if (sub.isNotEmpty()) cc.addView(tv(sub, 11f, false, muted).apply { setPadding(0, dp(2), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); r.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(icon("chevron", 12, muted), LinearLayout.LayoutParams(dp(16), dp(16))); r.setOnClickListener { haptic(it); action() }; c.addView(r)
             val line = View(this); line.setBackgroundColor(stroke); c.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
         }
         // 模型与连接
-        val c = cardView(); c.addView(tv("模型与连接", 17f, true))
+        val c = cardView(); c.addView(tv("模型与连接", 15f, true))
         fun field(label: String, value: String, hint: String, pw: Boolean = false): EditText { c.addView(tv(label, 12f, true, muted).apply { setPadding(0, dp(10), 0, dp(4)) }); val e = edit(hint, value); if (pw) e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; c.addView(e, LinearLayout.LayoutParams(-1, -2)); return e }
         val base = field("Base URL", p.getString("base", "https://api.deepseek.com/v1") ?: "", "https://api.deepseek.com/v1")
         val key = field("API Key", p.getString("key", "") ?: "", "sk-…", true)
@@ -922,7 +1015,7 @@ class MainActivity : Activity() {
         settingRow(c, "当前服务：${serviceName()}", "管理并切换多个 OpenAI 兼容服务端点（本机直连，无云端设备）") { pickService() }
         body.addView(c)
         // 账号与数据
-        val a = cardView(); a.addView(tv("账号与数据", 15f, true))
+        val a = cardView(); a.addView(tv("账号与数据", 15f, true).apply { setPadding(0, dp(2), 0, dp(2)) })
         val totalTok = sessions.sumOf { sessionTokens(it) }
         settingRow(a, "形象设置（本机昵称）", "当前显示为「$profileName」，用于抽屉与设置页的本机账号展示") {
             val e = edit("本机昵称", profileName); val wrap = LinearLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(e, LinearLayout.LayoutParams(-1, -2)) }
@@ -962,8 +1055,8 @@ class MainActivity : Activity() {
         settingRow(ab, "功能改进建议", "通过邮件发送建议或问题反馈") { feedback() }
         settingRow(ab, "开源许可证", "Kotlin · Android SDK · 思源黑体") { infoDialog("开源许可证", "DeepSeek Harness Android 原生版使用以下组件：\n\n· Kotlin / kotlin-stdlib — Apache License 2.0\n· Android SDK / org.json — Android Open Source Project\n· 思源黑体 Source Han Sans — SIL Open Font License 1.1\n\n本应用不包含 WebView、React Native 或网页壳。") }
         settingRow(ab, "使用条款与隐私政策", "本机存储与请求说明") { infoDialog("使用条款与隐私政策", "· 本应用为 DeepSeek Harness 的 Android 原生客户端，不提供模型服务本身\n· 你的 API Key、Base URL 与系统提示词保存在本机私有存储\n· 对话内容仅发送到你配置的模型接口；照片仅在附加发送时以 Base64 随请求发送\n· 私密聊天只保存在内存中，退出即销毁，不写入历史与长期记忆\n· 清除全部会话只删除本机记录，不会删除模型服务商侧的记录") }
-        settingRow(ab, "版本更新记录", "6.10.0 修复真机截图发现的界面与显示问题") { infoDialog("版本更新记录", "6.10.0（当前）\n· 修复真机截图发现的问题：欢迎页顶栏图标比例与整体留白、私密/魔法棒图标重绘（技能与智能体不再像放大镜）、抽屉 Logo 重叠与账号行裁切、上下文洞察指标卡副标题被裁切与虚假「新版本/投影补算中」提示、技能中枢按钮高度不齐与自定义技能不显示\n\n6.9.0\n· 模型选择弹层升级：自动模式分「高级 / 标准 / 极速」三档，对应深度思考 / 通用对话 / Flash；新增「添加自定义模型」（名称、模型 ID、说明），长按删除\n· 输入框上方新增快捷胶囊条：服务 / 技能 / 照片，一眼看清当前服务、当前技能与模型\n· 新增「选择技能」弹层：推荐 / 联网 / 文件 / 开发 / 效率 / 自定义分类，点选后技能说明注入当前会话系统提示词，再点停用；支持「创建技能」\n· 新增「选择服务」弹层：可保存并切换多个 OpenAI 兼容服务端点（名称、Base URL、API Key），本机直连，长按删除；设置页可进入\n· 技能中枢自定义技能持久化并出现在选择弹层；自动模式档位、自定义模型、技能与服务均本机保存\n\n6.8.0\n· 新增智能体页：内置 6 个角色 + 自定义角色，按分类/关键词筛选，示例问题一键填入新会话\n· 新增回复收藏与「收藏」页；收藏消息可打开原会话或取消收藏\n· 对话标签右侧新增「快速 / 深度」切换；回复下方新增继续追问建议\n· 新增系统相机拍照（随消息发送或存入照片库）\n· 设置新增字号大小、本机昵称、朗读语速、退出本机账号（清除 API Key）\n· 抽屉会话按今天/近 7 天/更早分组，导航新增智能体与收藏\n\n6.7.0\n· 新增私密聊天：不进入历史、不注入长期记忆、退出即销毁\n· 新增语音输入（系统语音识别）与消息朗读（TextToSpeech）\n· 新增照片库与图片附件，支持随消息发送给视觉模型\n· 新增项目切换、新建、重命名与删除\n· 顶部模型下拉与自动模型选择，支持自动/通用/深度思考/Flash\n· 欢迎页建议问题、随机灵感与快捷入口\n· 设置按模型与连接、账号与数据、外观与主题、语音与输入、支持与关于分组\n\n6.6.0\n· 修复实机截图发现的布局问题\n\n6.5.0\n· 胶囊底部导航与 Tonal 配色") }
-        settingRow(ab, "关于 DeepSeek Harness", "Android 原生版 $VERSION") { infoDialog("关于", "DeepSeek Harness Android 原生版\n版本 $VERSION（versionCode 700）\n\n纯 Android View + Kotlin 实现，无网页壳。\n界面遵循大圆角分组卡片、低对比描边、Tonal 胶囊筛选与胶囊底部导航，支持浅色/深色主题与 Android 12+ 动态取色。") }
+        settingRow(ab, "版本更新记录", "6.11.0 重做插件页/更多页样式，修复社区插件市场解析") { infoDialog("版本更新记录", "6.11.0（当前）\n· 插件页重做：紧凑分组卡片 + 自绘 M3 开关（跟随主题色）+ 自绘图标；明确区分「内置/实验性/已安装桌面端目录（仅同步开关）」与「社区插件市场」\n· 修复 cordis.run 插件市场解析：按真实 API 字段读取中文说明、npm 包名、版本与 GitHub 主页，可点开 GitHub 或复制安装命令\n· 更多页改为大圆角分组列表：左侧 Tonal 图标、单行说明、分组标题，去掉重复「更多」标题与超大行高\n· 欢迎页：快捷入口精简为 4 个不再裁切；输入框高度收紧；访问模式去掉弹窗 Toast\n· 模型选择弹层行高收紧，一屏可见更多档位与模型；设置页行高与说明收紧；抽屉隐藏滚动条\n\n6.10.0\n· 修复真机截图发现的问题：欢迎页顶栏图标比例与整体留白、私密/魔法棒图标重绘（技能与智能体不再像放大镜）、抽屉 Logo 重叠与账号行裁切、上下文洞察指标卡副标题被裁切与虚假「新版本/投影补算中」提示、技能中枢按钮高度不齐与自定义技能不显示\n\n6.9.0\n· 模型选择弹层升级：自动模式分「高级 / 标准 / 极速」三档，对应深度思考 / 通用对话 / Flash；新增「添加自定义模型」（名称、模型 ID、说明），长按删除\n· 输入框上方新增快捷胶囊条：服务 / 技能 / 照片，一眼看清当前服务、当前技能与模型\n· 新增「选择技能」弹层：推荐 / 联网 / 文件 / 开发 / 效率 / 自定义分类，点选后技能说明注入当前会话系统提示词，再点停用；支持「创建技能」\n· 新增「选择服务」弹层：可保存并切换多个 OpenAI 兼容服务端点（名称、Base URL、API Key），本机直连，长按删除；设置页可进入\n· 技能中枢自定义技能持久化并出现在选择弹层；自动模式档位、自定义模型、技能与服务均本机保存\n\n6.8.0\n· 新增智能体页：内置 6 个角色 + 自定义角色，按分类/关键词筛选，示例问题一键填入新会话\n· 新增回复收藏与「收藏」页；收藏消息可打开原会话或取消收藏\n· 对话标签右侧新增「快速 / 深度」切换；回复下方新增继续追问建议\n· 新增系统相机拍照（随消息发送或存入照片库）\n· 设置新增字号大小、本机昵称、朗读语速、退出本机账号（清除 API Key）\n· 抽屉会话按今天/近 7 天/更早分组，导航新增智能体与收藏\n\n6.7.0\n· 新增私密聊天：不进入历史、不注入长期记忆、退出即销毁\n· 新增语音输入（系统语音识别）与消息朗读（TextToSpeech）\n· 新增照片库与图片附件，支持随消息发送给视觉模型\n· 新增项目切换、新建、重命名与删除\n· 顶部模型下拉与自动模型选择，支持自动/通用/深度思考/Flash\n· 欢迎页建议问题、随机灵感与快捷入口\n· 设置按模型与连接、账号与数据、外观与主题、语音与输入、支持与关于分组\n\n6.6.0\n· 修复实机截图发现的布局问题\n\n6.5.0\n· 胶囊底部导航与 Tonal 配色") }
+        settingRow(ab, "关于 DeepSeek Harness", "Android 原生版 $VERSION") { infoDialog("关于", "DeepSeek Harness Android 原生版\n版本 $VERSION（versionCode 710）\n\n纯 Android View + Kotlin 实现，无网页壳。\n界面遵循大圆角分组卡片、低对比描边、Tonal 胶囊筛选与胶囊底部导航，支持浅色/深色主题与 Android 12+ 动态取色。") }
         body.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         val foot = LinearLayout(this); foot.orientation = LinearLayout.HORIZONTAL; foot.setPadding(dp(4), dp(8), dp(4), 0); foot.addView(tv("版本 $VERSION · 思源黑体随包内置", 10.5f, false, muted)); body.addView(foot)
     }
@@ -976,7 +1069,7 @@ class MainActivity : Activity() {
         head.addView(tv("HARNESS", 10.5f, true, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(7), dp(4), dp(7), dp(4)); background = round(Color.parseColor("#1A1D24"), 5) }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_VERTICAL })
         head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); head.addView(icon("search", 18, muted, 0) { searchDialog() }, LinearLayout.LayoutParams(dp(34), dp(34))); head.addView(icon("close", 16, muted, 0) { drawerOpen = false; render() }, LinearLayout.LayoutParams(dp(34), dp(34))); panel.addView(head)
         panel.addView(btn("＋ 新会话", true) { newSession(); page = 0; chatTab = 0; drawerOpen = false; render() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        val sv = ScrollView(this); val sc = LinearLayout(this); sc.orientation = LinearLayout.VERTICAL; sv.addView(sc)
+        val sv = ScrollView(this); sv.isVerticalScrollBarEnabled = false; val sc = LinearLayout(this); sc.orientation = LinearLayout.VERTICAL; sv.addView(sc)
         val navItems = listOf(Triple("插件", "grid", 1), Triple("自动化任务", "clock", 2), Triple("智能体", "wand", 9), Triple("上下文洞察", "chart", 3), Triple("技能中枢", "sparkle", 4), Triple("记忆系统", "memory", 5), Triple("收藏", "star", 10), Triple("更多", "more", 6))
         navItems.forEach { (name, sym, p) -> val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(8), dp(9), dp(8), dp(9))
             row.addView(icon(sym, 18, if (page == p) accent else muted), LinearLayout.LayoutParams(dp(26), dp(26)).apply { rightMargin = dp(5) }); row.addView(tv(name, 14.5f, page == p, if (page == p) accent else text), LinearLayout.LayoutParams(0, -2, 1f)); row.addView(icon("pin", 14, if (page == p) accent else muted), LinearLayout.LayoutParams(dp(22), dp(22))); row.setOnClickListener { page = p; chatTab = 0; drawerOpen = false; render() }; sc.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) }) }
@@ -1033,17 +1126,17 @@ class MainActivity : Activity() {
     }
     private fun pickModel() {
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(18), dp(16), dp(18), dp(12))
-        col.addView(tv("选择模型", 19f, true, text)); col.addView(tv("自动模式按档位选择内置模型；也可指定内置模型或自定义 OpenAI 兼容模型 ID。", 11.5f, false, muted).apply { setPadding(0, dp(5), 0, dp(4)) })
+        col.addView(tv("选择模型", 18f, true, text)); col.addView(tv("自动模式按档位选择内置模型，也可指定内置模型或自定义 OpenAI 兼容模型。", 11f, false, muted).apply { setPadding(0, dp(3), 0, 2) })
         var d: AlertDialog? = null
         fun row(title: String, sub: String, badge: String = "", sel: Boolean, onClick: () -> Unit, onLong: (() -> Unit)? = null) {
-            val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(dp(12), dp(11), dp(12), dp(11)); r.background = round(if (sel) soft else card, 18, if (sel) soft else stroke)
+            val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(dp(11), dp(8), dp(11), dp(8)); r.background = round(if (sel) soft else card, 15, if (sel) soft else stroke)
             val c = LinearLayout(this); c.orientation = LinearLayout.VERTICAL
-            val tr = LinearLayout(this); tr.orientation = LinearLayout.HORIZONTAL; tr.gravity = Gravity.CENTER_VERTICAL; tr.addView(tv(title, 14.5f, true, if (sel) accent else text)); if (badge.isNotBlank()) tr.addView(tv(badge, 10.5f, true, accent).apply { setPadding(dp(6), dp(2), dp(6), dp(2)); background = round(soft, 100) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }); c.addView(tr)
-            c.addView(tv(sub, 11.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) }); r.addView(c, LinearLayout.LayoutParams(0, -2, 1f))
-            if (sel) r.addView(icon("check", 16, accent), LinearLayout.LayoutParams(dp(24), dp(24)))
+            val tr = LinearLayout(this); tr.orientation = LinearLayout.HORIZONTAL; tr.gravity = Gravity.CENTER_VERTICAL; tr.addView(tv(title, 14f, true, if (sel) accent else text)); if (badge.isNotBlank()) tr.addView(tv(badge, 10f, true, accent).apply { setPadding(dp(6), dp(1), dp(6), dp(1)); background = round(soft, 100) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }); c.addView(tr)
+            c.addView(tv(sub, 11f, false, muted).apply { setPadding(0, dp(1), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); r.addView(c, LinearLayout.LayoutParams(0, -2, 1f))
+            if (sel) r.addView(icon("check", 15, accent), LinearLayout.LayoutParams(dp(22), dp(22)))
             r.setOnClickListener { haptic(it); onClick(); d?.dismiss() }
             if (onLong != null) r.setOnLongClickListener { onLong(); true }
-            col.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            col.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
         col.addView(tv("自动模式", 12f, true, muted).apply { setPadding(dp(2), dp(4), 0, 0) })
@@ -1055,7 +1148,7 @@ class MainActivity : Activity() {
         val descs = listOf("通用对话 · 响应均衡，适合日常问答与写作", "深度思考 · 先推理再回答，适合复杂任务", "快速 · 低延迟，适合短问答与轻量任务")
         MODELS.forEachIndexed { i, mo -> row(mo.second, descs.getOrElse(i) { mo.first }, badge = "内置", sel = !autoModel && customModelId.isBlank() && modelIdx == i, onClick = { autoModel = false; customModelId = ""; modelIdx = i; p.edit().putBoolean("auto_model", false).putInt("model", i).apply(); saveExtras(); render(); toast("已切换：${mo.second}") }) }
         customModels.forEach { m -> row(m.name, "${m.desc.ifBlank { "自定义模型" }} · ${m.id}", badge = "自定义", sel = !autoModel && customModelId == m.id, onClick = { autoModel = false; customModelId = m.id; p.edit().putBoolean("auto_model", false).apply(); saveExtras(); render(); toast("已切换：${m.name}") }, onLong = { AlertDialog.Builder(this).setTitle("删除自定义模型").setMessage("确定删除「${m.name}」（${m.id}）？").setPositiveButton("删除") { _, _ -> customModels.removeAll { it.id == m.id }; if (customModelId == m.id) { customModelId = ""; modelIdx = 0 }; saveExtras(); render(); toast("已删除自定义模型") }.setNegativeButton("取消", null).show() }) }
-        val add = LinearLayout(this); add.orientation = LinearLayout.HORIZONTAL; add.gravity = Gravity.CENTER_VERTICAL; add.setPadding(dp(12), dp(12), dp(12), dp(12)); add.addView(tv("＋", 18f, true, accent), LinearLayout.LayoutParams(-2, -2)); add.addView(tv("添加自定义模型", 14f, true, accent).apply { setPadding(dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f)); add.addView(tv("名称 / 模型 ID / 说明", 11f, false, muted)); add.setOnClickListener { d?.dismiss(); addModelDialog() }; col.addView(add, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        val add = LinearLayout(this); add.orientation = LinearLayout.HORIZONTAL; add.gravity = Gravity.CENTER_VERTICAL; add.setPadding(dp(12), dp(10), dp(12), dp(10)); add.addView(tv("＋", 18f, true, accent), LinearLayout.LayoutParams(-2, -2)); add.addView(tv("添加自定义模型", 14f, true, accent).apply { setPadding(dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f)); add.addView(tv("名称 / 模型 ID / 说明", 11f, false, muted)); add.setOnClickListener { d?.dismiss(); addModelDialog() }; col.addView(add, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         col.addView(tv("长按自定义模型可删除；模型 ID 会直接作为请求的 model 字段，发送前请确认你的服务已部署该模型。", 10.5f, false, muted).apply { setPadding(dp(2), dp(6), dp(2), 0) })
         val sv = ScrollView(this); sv.addView(col)
         d = AlertDialog.Builder(this).setView(sv).create(); d.show()
@@ -1113,9 +1206,9 @@ class MainActivity : Activity() {
             val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(dp(12), dp(12), dp(12), dp(12)); r.background = round(if (sel) soft else card, 18, if (sel) soft else stroke)
             r.addView(icon("grid", 18, if (sel) accent else muted, if (sel) 0 else soft), LinearLayout.LayoutParams(dp(38), dp(38)).apply { rightMargin = dp(8) })
             val tc = LinearLayout(this); tc.orientation = LinearLayout.VERTICAL; val tr = LinearLayout(this); tr.orientation = LinearLayout.HORIZONTAL; tr.gravity = Gravity.CENTER_VERTICAL; tr.addView(tv(title, 14.5f, true, if (sel) accent else text)); if (badge.isNotBlank()) tr.addView(tv(badge, 10.5f, true, accent).apply { setPadding(dp(6), dp(2), dp(6), dp(2)); background = round(card, 100) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }); tc.addView(tr); tc.addView(tv(sub, 11f, false, muted).apply { setPadding(0, dp(3), 0, 0) }); r.addView(tc, LinearLayout.LayoutParams(0, -2, 1f))
-            if (sel) r.addView(icon("check", 16, accent), LinearLayout.LayoutParams(dp(24), dp(24)))
+            if (sel) r.addView(icon("check", 15, accent), LinearLayout.LayoutParams(dp(22), dp(22)))
             r.setOnClickListener { haptic(it); onClick(); d?.dismiss() }; if (onLong != null) r.setOnLongClickListener { onLong(); true }
-            col.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            col.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
         val defBase = p.getString("base", "https://api.deepseek.com/v1") ?: ""; val defKey = p.getString("key", "") ?: ""
         svcRow("本机默认", "设置页中的 Base URL · $defBase", if (defKey.isNotBlank()) "已配置 Key" else "未配置 Key", activeEndpoint == -1, onClick = { activeEndpoint = -1; saveExtras(); render(); toast("已切换服务：本机默认") })
