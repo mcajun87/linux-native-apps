@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=每日签到
+Name[en]=Daily Checkin
+Comment=每日自动签到 / 领积分 原生桌面版
+Exec=daily-checkin
+Icon=daily-checkin
+Terminal=false
+Categories=Utility;Network;
+StartupWMClass=daily-checkin
