@@ -11,8 +11,8 @@ android {
         applicationId = "com.macang.client"
         minSdk = 24
         targetSdk = 36
-        versionCode = 87
-        versionName = "5.32.1"
+        versionCode = 88
+        versionName = "5.32.2"
     }
 
     signingConfigs {

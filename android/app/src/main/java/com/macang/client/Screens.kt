@@ -795,6 +795,24 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     }
     col.addView(acard)
 
+    // 设置入口：GitHub 官方设置 + 商店设置统一放在「我的」
+    col.addView(sectionTitle("设置"))
+    val settingsCard = card(14, 4)
+    val githubSettings = Ui.hbox(this)
+    githubSettings.setPadding(0, dp(13), 0, dp(13))
+    githubSettings.addView(Ui.label(this, "GitHub 官方设置", 14.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+    githubSettings.addView(Ui.label(this, "›", 19f, pal.fgMuted(), false))
+    githubSettings.setOnClickListener { push(Scr.OfficialPage("settings")) }
+    settingsCard.addView(githubSettings)
+    val sd = View(this); sd.setBackgroundColor(pal.border); settingsCard.addView(sd, LinearLayout.LayoutParams(-1, dp(1)))
+    val storeSettings = Ui.hbox(this)
+    storeSettings.setPadding(0, dp(13), 0, dp(13))
+    storeSettings.addView(Ui.label(this, "商店设置", 14.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+    storeSettings.addView(Ui.label(this, "›", 19f, pal.fgMuted(), false))
+    storeSettings.setOnClickListener { push(Scr.OfficialPage("store_settings")) }
+    settingsCard.addView(storeSettings)
+    col.addView(settingsCard)
+
     // 外观
     col.addView(sectionTitle("外观"))
     val tcard = card(14, 6)
@@ -851,7 +869,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     // 关于
     col.addView(sectionTitle("关于"))
     val about = card(14, 12)
-    about.addView(Ui.label(this, "码仓 v5.30.0 · 原生安卓版", 14f, pal.text, true))
+    about.addView(Ui.label(this, "码仓 v5.32.2 · 原生安卓版", 14f, pal.text, true))
     about.addView(Ui.spacer(this, 3))
     about.addView(Ui.label(this, "Kotlin + Android Framework 视图自绘，不内嵌 WebView / 不使用 AndroidX / Compose。数据来自 GitHub REST API。界面与功能对标上游码仓（A-9420/zh-github，MIT 许可）；采用澎湃 4 骨架 + Material You 3 / M3 Expressive 圆角与色调，随包分发开源思源黑体 CN，并支持 Android 12+ 动态取色，并内置 GitHub 软件商店。", 12.3f, pal.fgMuted(), false).also { it.setLineSpacing(0f, 1.25f); Ui.fills(it) })
     about.addView(Ui.spacer(this, 8))
@@ -865,7 +883,7 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     about.addView(brow)
     col.addView(about)
     col.addView(Ui.spacer(this, 8))
-    val foot = Ui.label(this, "码仓 v5.30.0 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
+    val foot = Ui.label(this, "码仓 v5.32.2 · 原生安卓版（Kotlin 自绘视图）· 数据来自 GitHub", 11.5f, pal.fgMuted(), false)
     foot.gravity = Gravity.CENTER_HORIZONTAL
     col.addView(foot)
 }

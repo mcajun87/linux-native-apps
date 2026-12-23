@@ -13,62 +13,29 @@ import android.view.ViewGroup
 import android.widget.*
 import org.json.JSONObject
 
-private val K_INK = 0xFF1B1916.toInt()
-private val K_RED = 0xFFD3232A.toInt()
-private val K_CREAM = 0xFFF6EFDE.toInt()
-private val K_PAPER = 0xFFFCF7E9.toInt()
-private val K_MUTED = 0xFF746A5C.toInt()
-private val K_LINE = 0xFFE4D9C2.toInt()
+// 商店界面统一使用码仓/澎湃4 调色板，不再使用 KOMI 原版漫画纸样式
+private var K_INK = 0xFF17161B.toInt()
+private var K_RED = 0xFF6848D8.toInt()
+private var K_CREAM = 0xFFECE6FF.toInt()
+private var K_PAPER = 0xFFFFFFFF.toInt()
+private var K_MUTED = 0xFF7D7A88.toInt()
+private var K_LINE = 0xFFE7E5EE.toInt()
+private fun MainActivity.syncStorePalette() { K_INK = pal.text; K_RED = pal.accent; K_PAPER = pal.card; K_CREAM = pal.accentSoft; K_MUTED = pal.fgMuted(); K_LINE = pal.border }
 
-private class KomiGridDrawable(private val bg: Int, private val line: Int) : Drawable() {
-    private val p = Paint()
-    private var tile: android.graphics.Bitmap? = null
-    override fun draw(c: Canvas) {
-        c.drawColor(bg)
-        val step = (28f * c.density).toInt().coerceAtLeast(8)
-        var bmp = tile
-        if (bmp == null || bmp.width != step) {
-            bmp = android.graphics.Bitmap.createBitmap(step, step, android.graphics.Bitmap.Config.ARGB_8888)
-            val cc = Canvas(bmp); val pp = Paint(); pp.color = line; pp.strokeWidth = 1f
-            cc.drawLine(0f, 0f, 0f, step.toFloat(), pp); cc.drawLine(0f, 0f, step.toFloat(), 0f, pp)
-            tile = bmp
-        }
-        val shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
-        p.shader = shader
-        c.drawRect(0f, 0f, c.width.toFloat(), c.height.toFloat(), p)
-    }
+private class KomiGridDrawable(private val bg: Int, @Suppress("unused") private val line: Int) : Drawable() {
+    override fun draw(c: Canvas) { c.drawColor(bg) }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(cf: ColorFilter?) {}
     @Deprecated("Deprecated in Java") override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
-private class KomiShadow(ctx: Context, var child: View, private val shadow: Int = 4) : ViewGroup(ctx) {
-    init { addView(child); setWillNotDraw(false) }
+private class KomiShadow(ctx: Context, var child: View, @Suppress("unused") private val shadow: Int = 0) : ViewGroup(ctx) {
+    init { addView(child) }
     override fun onMeasure(ws: Int, hs: Int) {
-        val sh = (shadow * resources.displayMetrics.density).toInt()
-        val wm = MeasureSpec.getMode(ws); val w = MeasureSpec.getSize(ws)
-        val hm = MeasureSpec.getMode(hs); val h = MeasureSpec.getSize(hs)
-        if (wm == MeasureSpec.EXACTLY) {
-            val ch = if (hm == MeasureSpec.EXACTLY) MeasureSpec.makeMeasureSpec((h - sh).coerceAtLeast(0), MeasureSpec.EXACTLY) else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-            child.measure(MeasureSpec.makeMeasureSpec((w - sh).coerceAtLeast(0), MeasureSpec.EXACTLY), ch)
-            setMeasuredDimension(w, if (hm == MeasureSpec.EXACTLY) h else child.measuredHeight + sh)
-        } else {
-            val cwSpec = if (wm == MeasureSpec.AT_MOST) MeasureSpec.makeMeasureSpec((w - sh).coerceAtLeast(0), MeasureSpec.AT_MOST) else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-            val chSpec = if (hm == MeasureSpec.AT_MOST) MeasureSpec.makeMeasureSpec((h - sh).coerceAtLeast(0), MeasureSpec.AT_MOST) else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-            child.measure(cwSpec, chSpec)
-            setMeasuredDimension(child.measuredWidth + sh, child.measuredHeight + sh)
-        }
+        child.measure(ws, hs)
+        setMeasuredDimension(child.measuredWidth, child.measuredHeight)
     }
-    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        val sh = (shadow * resources.displayMetrics.density).toInt()
-        child.layout(0, 0, width - sh, height - sh)
-    }
-    override fun onDraw(c: Canvas) {
-        super.onDraw(c)
-        val sh = (shadow * resources.displayMetrics.density).toInt()
-        val p = Paint(Paint.ANTI_ALIAS_FLAG); p.color = K_INK
-        c.drawRect(sh.toFloat(), sh.toFloat(), width.toFloat(), height.toFloat(), p)
-    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { child.layout(0, 0, r - l, b - t) }
 }
 
 fun MainActivity.kt(zh: String, tw: String, en: String): String {
@@ -77,14 +44,14 @@ fun MainActivity.kt(zh: String, tw: String, en: String): String {
 }
 private fun MainActivity.ksCard(c: Context, pad: Int = 12): LinearLayout = LinearLayout(c).apply {
     orientation = LinearLayout.VERTICAL; setPadding(dp(pad), dp(pad), dp(pad), dp(pad))
-    background = GradientDrawable().apply { setColor(K_PAPER); cornerRadius = dp(1) * 1f; setStroke(dp(2), K_INK) }
+    background = GradientDrawable().apply { setColor(K_PAPER); cornerRadius = dp(22) * 1f; setStroke(dp(1), K_LINE) }
 }
 private fun MainActivity.ksText(t: String, size: Float, color: Int = K_INK, bold: Boolean = true): TextView = TextView(this).apply {
     text = t; textSize = size; setTextColor(color); typeface = AppFonts.get(this@ksText, bold); includeFontPadding = false
 }
 private fun MainActivity.ksBtn(t: String, red: Boolean = false, small: Boolean = false): TextView = ksText(t, if (small) 12f else 14f, if (red) Color.WHITE else K_INK, true).apply {
     gravity = Gravity.CENTER; setPadding(dp(if (small) 9 else 14), dp(if (small) 5 else 9), dp(if (small) 9 else 14), dp(if (small) 5 else 9))
-    background = GradientDrawable().apply { setColor(if (red) K_RED else K_PAPER); setStroke(dp(2), K_INK) }
+    background = GradientDrawable().apply { setColor(if (red) K_RED else K_PAPER); cornerRadius = dp(18) * 1f; setStroke(dp(1), if (red) K_RED else K_LINE) }
 }
 private fun MainActivity.ksWrap(v: View): View = KomiShadow(this, v, 4)
 fun MainActivity.ksPrefs() = getSharedPreferences("komi_store", Context.MODE_PRIVATE)
@@ -98,6 +65,7 @@ fun MainActivity.ksAddRecent(full: String) { if (full.isBlank()) return; val l =
 fun MainActivity.ksToggleFav(full: String) { val l = ksList("favs"); if (l.contains(full)) l.remove(full) else l.add(full); ksSaveList("favs", l) }
 
 fun MainActivity.komiStoreView(s: Scr.Root, g: Int): View {
+    syncStorePalette()
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackground(KomiGridDrawable(if (ksStr("paper", "day") == "night") 0xFF1C1A17.toInt() else K_CREAM, if (ksStr("paper", "day") == "night") 0xFF2B2822.toInt() else K_LINE)) }
     val tab = ksPrefs().getInt("tab", 0); val platform = ksStr("platform", "Android")
     fun ink() = if (ksStr("paper", "day") == "night") 0xFFF5EFE1.toInt() else K_INK
@@ -128,14 +96,13 @@ private fun MainActivity.discoverHeader(platform: String): View {
     val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(6)) }
     val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     val titleBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    line.addView(ksText("KOMI ", 25f, ink())); line.addView(ksText("STORE", 25f, K_RED))
-    titleBox.addView(line); titleBox.addView(ksText("發現 · DISCOVER APPS", 11f, K_MUTED, true))
+    titleBox.addView(ksText("商店", 25f, ink()))
+    titleBox.addView(ksText("发现应用 · 来自 GitHub 开源项目", 12f, K_MUTED, false))
     top.addView(titleBox, LinearLayout.LayoutParams(0, -2, 1f))
     val search = ksBtn("⌕", false, true); search.setOnClickListener { push(Scr.Search) }; top.addView(search); top.addView(Space(this), LinearLayout.LayoutParams(dp(6), 1))
     val plat = ksBtn("🤖  $platform  ⌄", true, true); plat.setOnClickListener { showPlatformSheet() }; top.addView(plat)
     wrap.addView(top)
-    val divider = View(this); divider.setBackgroundColor(K_INK); wrap.addView(divider, LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(8) })
+
     return wrap
 }
 private fun MainActivity.simpleHeader(title: String, platform: String): View {
@@ -144,18 +111,18 @@ private fun MainActivity.simpleHeader(title: String, platform: String): View {
     top.addView(ksText(title, 25f, ink()), LinearLayout.LayoutParams(0, -2, 1f))
     val search = ksBtn("⌕", false, true); search.setOnClickListener { push(Scr.Search) }; top.addView(search); top.addView(Space(this), LinearLayout.LayoutParams(dp(6), 1))
     val plat = ksBtn("🤖  $platform  ⌄", true, true); plat.setOnClickListener { showPlatformSheet() }; top.addView(plat)
-    wrap.addView(top); val d = View(this); d.setBackgroundColor(K_INK); wrap.addView(d, LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(8) }); return wrap
+    wrap.addView(top); return wrap
 }
 private fun MainActivity.simpleTitle(title: String): View {
     val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(6)) }
-    wrap.addView(ksText(title, 25f, ink())); val d = View(this); d.setBackgroundColor(K_INK); wrap.addView(d, LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(8) }); return wrap
+    wrap.addView(ksText(title, 25f, ink())); return wrap
 }
 private fun MainActivity.libraryHeader(): View {
     val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(6)) }
     val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     top.addView(ksText(kt("应用库", "應用庫", "Library"), 25f, ink()), LinearLayout.LayoutParams(0, -2, 1f))
     val tools = ksBtn("☰  ┄  ⋮", false, true); tools.setOnClickListener { toast(kt("筛选 / 刷新 / 更多", "篩選 / 重新整理 / 更多", "Filter / Refresh / More")) }; top.addView(tools)
-    wrap.addView(top); val d = View(this); d.setBackgroundColor(K_INK); wrap.addView(d, LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(8) }); return wrap
+    wrap.addView(top); return wrap
 }
 private fun MainActivity.categoryChips(): View {
     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(14), dp(4), dp(14), dp(6)) }
@@ -164,11 +131,11 @@ private fun MainActivity.categoryChips(): View {
     val sc = HorizontalScrollView(this); sc.isHorizontalScrollBarEnabled = false
     for ((c, en) in cats) {
         val active = c == cur
-        val tv = ksText(if (c == "全部" && ksStr("lang", "zh") == "en") en else if (c == "全部" && ksStr("lang", "zh") == "tw") "全部" else c, 13f, if (active) Color.WHITE else ink(), true).apply {
-            setPadding(dp(14), dp(8), dp(14), dp(8)); background = GradientDrawable().apply { setColor(if (active) K_RED else K_PAPER); setStroke(dp(2), K_INK) }
+        val tv = ksText(if (c == "全部" && ksStr("lang", "zh") == "en") en else if (c == "全部" && ksStr("lang", "zh") == "tw") "全部" else c, 13f, if (active) K_RED else ink(), active).apply {
+            setPadding(dp(14), dp(8), dp(14), dp(8)); background = GradientDrawable().apply { setColor(if (active) K_CREAM else K_PAPER); setCornerRadius(dp(18) * 1f); setStroke(dp(1), if (active) K_RED else K_LINE) }
             setOnClickListener { ksSetStr("cat", c); render() }
         }
-        val w = KomiShadow(this, tv, 3); w.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) }; row.addView(w)
+        tv.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) }; row.addView(tv)
     }
     sc.addView(row); return sc
 }
@@ -178,11 +145,11 @@ private fun MainActivity.rankChips(): View {
     for ((c, en) in listOf("趋势" to "Trending", "新发布" to "New", "热门" to "Hot")) {
         val active = c == cur
         val label = when (ksStr("lang", "zh")) { "en" -> en; "tw" -> if (c == "趋势") "趨勢" else if (c == "新发布") "新發布" else "熱門"; else -> c }
-        val tv = ksText(label, 13f, if (active) Color.WHITE else ink(), true).apply {
-            setPadding(dp(14), dp(8), dp(14), dp(8)); background = GradientDrawable().apply { setColor(if (active) K_RED else K_PAPER); setStroke(dp(2), K_INK) }
+        val tv = ksText(label, 13f, if (active) K_RED else ink(), active).apply {
+            setPadding(dp(14), dp(8), dp(14), dp(8)); background = GradientDrawable().apply { setColor(if (active) K_CREAM else K_PAPER); setCornerRadius(dp(18) * 1f); setStroke(dp(1), if (active) K_RED else K_LINE) }
             setOnClickListener { ksSetStr("rank", c); render() }
         }
-        row.addView(KomiShadow(this, tv, 3), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
+        row.addView(tv, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(10) })
     }
     return row
 }
@@ -206,15 +173,15 @@ private fun MainActivity.showPlatformSheet() {
     dlg.setContentView(box); dlg.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); dlg.window?.setGravity(Gravity.BOTTOM); dlg.window?.setLayout(-1, -2); dlg.show()
 }
 private fun MainActivity.komiBottomNav(tab: Int): View {
-    val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(K_PAPER) }
-    val d = View(this); d.setBackgroundColor(K_INK); wrap.addView(d, LinearLayout.LayoutParams(-1, dp(2)))
-    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(6), dp(5), dp(6), dp(5)) }
+    val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(pal.sidebar); setPadding(dp(10), dp(6), dp(10), dp(8)) }
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     val items = listOf("◎" to kt("发现", "發現", "Discover"), "▥" to kt("排行榜", "排行榜", "Rankings"), "▦" to kt("应用库", "應用庫", "Library"), "●" to kt("个人资料", "個人資料", "Profile"))
     for ((i, it) in items.withIndex()) {
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, dp(4), 0, dp(3)); setOnClickListener { ksPrefs().edit().putInt("tab", i).apply(); render() } }
-        val icon = ksText(it.first, 17f, if (i == tab) Color.WHITE else K_INK, true).apply { gravity = Gravity.CENTER; setPadding(dp(12), dp(4), dp(12), dp(5)); background = if (i == tab) GradientDrawable().apply { setColor(K_RED); setStroke(dp(2), K_INK) } else null }
-        col.addView(icon); col.addView(ksText(it.second, 11f, K_INK, i == tab).also { it.setPadding(0, dp(4), 0, 0) })
-        row.addView(col, LinearLayout.LayoutParams(0, -2, 1f))
+        val active = i == tab
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(6), dp(6), dp(6), dp(6)); background = if (active) Ui.rounded(this@komiBottomNav, pal.accentSoft, 18f) else null; setOnClickListener { ksPrefs().edit().putInt("tab", i).apply(); render() } }
+        col.addView(ksText(it.first, 18f, if (active) K_RED else K_MUTED, active).also { it.gravity = Gravity.CENTER })
+        col.addView(ksText(it.second, 11f, if (active) K_RED else K_MUTED, active).also { it.gravity = Gravity.CENTER; it.setPadding(0, dp(2), 0, 0) })
+        row.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(3), dp(2), dp(3), dp(2)) })
     }
     wrap.addView(row); return wrap
 }
@@ -262,7 +229,7 @@ private fun MainActivity.storeCard(r: JSONObject, ranking: Boolean): View {
     val favList = ksList("favs"); val isFav = favList.contains(full)
     val card = ksCard(this, 12)
     val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
-    val icon = ksText(name.take(1).uppercase(), 22f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_INK); setStroke(dp(2), K_INK) } }
+    val icon = ksText(name.take(1).uppercase(), 22f, K_RED, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_CREAM); setCornerRadius(dp(14) * 1f); setStroke(dp(1), K_LINE) } }
     top.addView(icon, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(10) })
     val tc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
     tc.addView(ksText(name, 17f, ink()))
@@ -277,15 +244,15 @@ private fun MainActivity.storeCard(r: JSONObject, ranking: Boolean): View {
     card.addView(ksText(desc, 13f, ink(), false).also { it.setPadding(0, dp(10), 0, 0); it.maxLines = 3; it.setLineSpacing(dp(2).toFloat(), 1.1f) })
     val plats = storePlatforms(r)
     val prow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-    for (p in plats.take(3)) { val b = ksText(p, 11f, ink(), true).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); background = GradientDrawable().apply { setColor(K_CREAM); setStroke(dp(2), K_INK) } }; prow.addView(b, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6); topMargin = dp(10) }) }
+    for (p in plats.take(3)) { val b = ksText(p, 11f, ink(), true).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); background = GradientDrawable().apply { setColor(K_CREAM); setCornerRadius(dp(10) * 1f); setStroke(dp(1), K_LINE) } }; prow.addView(b, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6); topMargin = dp(10) }) }
     card.addView(prow)
-    val div = View(this); div.setBackgroundColor(K_INK); card.addView(div, LinearLayout.LayoutParams(-1, dp(2)).apply { topMargin = dp(10) })
+    val div = View(this); div.setBackgroundColor(K_LINE); card.addView(div, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10) })
     val meta = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, 0) }
     meta.addView(ksText("★ ${U.knum(r.lg("stargazers_count"))}   ⤓ ${U.knum(r.lg("watchers_count"))}   ◷ ${U.fmtAgo(r.s("pushed_at"))}", 11.5f, K_MUTED, false), LinearLayout.LayoutParams(0, -2, 1f))
     val read = ksText("Read ›", 12f, K_INK, true); meta.addView(read); card.addView(meta)
     card.setOnClickListener { ksAddRecent(full); push(Scr.StoreApp(full)) }
     if (ranking) {
-        val badge = ksText("+${(r.lg("stargazers_count") / 100).coerceAtLeast(1)}", 11f, Color.WHITE, true).apply { setPadding(dp(7), dp(4), dp(7), dp(4)); rotation = 7f; background = GradientDrawable().apply { setColor(K_RED); setStroke(dp(2), K_INK) } }
+        val badge = ksText("+${(r.lg("stargazers_count") / 100).coerceAtLeast(1)}", 11f, K_RED, true).apply { setPadding(dp(7), dp(4), dp(7), dp(4)); background = GradientDrawable().apply { setColor(K_CREAM); setCornerRadius(dp(10) * 1f); setStroke(dp(1), K_LINE) } }
         top.addView(badge, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(4) })
     }
     return card
@@ -301,7 +268,7 @@ private fun MainActivity.storePlatforms(r: JSONObject): List<String> {
     return out
 }
 private fun MainActivity.renderLibrary(body: LinearLayout) {
-    val search = EditText(this).apply { hint = kt("搜索应用", "搜尋應用", "Search apps"); textSize = 14f; setTextColor(K_INK); setHintTextColor(K_MUTED); setSingleLine(true); background = GradientDrawable().apply { setColor(K_PAPER); setStroke(dp(2), K_INK); cornerRadius = 0f }; setPadding(dp(10), dp(10), dp(10), dp(10)) }
+    val search = EditText(this).apply { hint = kt("搜索应用", "搜尋應用", "Search apps"); textSize = 14f; setTextColor(K_INK); setHintTextColor(K_MUTED); setSingleLine(true); background = GradientDrawable().apply { setColor(K_PAPER); setStroke(dp(1), K_LINE); cornerRadius = dp(20) * 1f }; setPadding(dp(14), dp(10), dp(14), dp(10)) }
     body.addView(KomiShadow(this, search, 4), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
     body.addView(ksText("${kt("已是最新", "已是最新", "Up to date")} · 1", 16f, ink()).also { it.setPadding(0, dp(2), 0, dp(10)) })
     val apps = mutableListOf<Triple<String, String, String>>()
@@ -310,7 +277,7 @@ private fun MainActivity.renderLibrary(body: LinearLayout) {
     for ((nm, repo, ver) in apps) {
         val c = ksCard(this, 10)
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val ico = ksText("🐱", 22f, K_INK, false).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_INK); setStroke(dp(2), K_INK) } }
+        val ico = ksText("⌘", 22f, K_RED, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_CREAM); setCornerRadius(dp(14) * 1f); setStroke(dp(1), K_LINE) } }
         row.addView(ico, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(10) })
         val cc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         cc.addView(ksText(nm, 17f, K_INK)); cc.addView(ksText(repo, 12f, K_MUTED, false).also { it.setPadding(0, dp(3), 0, 0) }); cc.addView(ksText(ver, 12f, K_MUTED, false).also { it.setPadding(0, dp(3), 0, 0) })
@@ -319,7 +286,7 @@ private fun MainActivity.renderLibrary(body: LinearLayout) {
         row.addView(ext); val dots = ksText("⋮", 20f, K_INK, true).apply { setPadding(dp(8), dp(4), dp(4), dp(6)); setOnClickListener { toast(if (repo == "komi-store") "Komi Store 1.9.4" else repo) } }; row.addView(dots)
         c.addView(row); body.addView(KomiShadow(this, c, 4), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
     }
-    val fab = ksText("+", 26f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_RED); setStroke(dp(2), K_INK) }; layoutParams = LinearLayout.LayoutParams(dp(54), dp(54)); setOnClickListener { ksPrefs().edit().putInt("tab", 0).apply(); render() } }
+    val fab = ksText("+", 26f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_RED); setCornerRadius(dp(27) * 1f) }; layoutParams = LinearLayout.LayoutParams(dp(54), dp(54)); setOnClickListener { ksPrefs().edit().putInt("tab", 0).apply(); render() } }
     body.addView(KomiShadow(this, fab, 4), LinearLayout.LayoutParams(dp(58), dp(58)).apply { gravity = Gravity.END; topMargin = dp(10) })
 }
 private fun MainActivity.renderProfile(body: LinearLayout) {
@@ -339,37 +306,38 @@ private fun MainActivity.renderProfile(body: LinearLayout) {
     }
     val quick = ksCard(this, 0)
     profileRow(quick, "♥", kt("收藏", "收藏", "Favorites"), kt("本地保存的收藏仓库", "本地儲存的收藏倉庫", "Saved repositories"), "favorites")
-    val line = View(this); line.setBackgroundColor(K_INK); quick.addView(line, LinearLayout.LayoutParams(-1, dp(2)))
+    val line = View(this); line.setBackgroundColor(K_LINE); quick.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
     profileRow(quick, "◷", kt("最近查看", "最近查看", "Recently viewed"), kt("你访问过的仓库", "你造訪過的倉庫", "Repositories you opened"), "recent")
     body.addView(KomiShadow(this, quick), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
     body.addView(ksText(kt("更新", "更新", "Updates"), 16f, K_INK).also { it.setPadding(0, dp(4), 0, dp(6)) })
     val up = ksCard(this, 0)
     profileRow(up, "♬", kt("更新内容", "更新內容", "What's new"), kt("最近版本的亮点。", "最近版本的亮點。", "Highlights of recent releases."), "changelog")
-    val l2 = View(this); l2.setBackgroundColor(K_INK); up.addView(l2, LinearLayout.LayoutParams(-1, dp(2)))
+    val l2 = View(this); l2.setBackgroundColor(K_LINE); up.addView(l2, LinearLayout.LayoutParams(-1, dp(1)))
     profileRow(up, "♧", kt("公告", "公告", "Announcements"), kt("资讯、调查和重要通知。", "資訊、調查和重要通知。", "News, surveys and important notices."), "announcements")
     body.addView(KomiShadow(this, up), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
     body.addView(ksText(kt("应用", "應用", "App"), 16f, K_INK).also { it.setPadding(0, dp(4), 0, dp(6)) })
     val app = ksCard(this, 0)
     profileRow(app, "☰", kt("调整", "調整", "Settings"), kt("应用设置、主题、网络、翻译、高级…", "應用設定、主題、網路、翻譯、進階…", "App settings, theme, network, translation, advanced…"), "settings")
-    val l3 = View(this); l3.setBackgroundColor(K_INK); app.addView(l3, LinearLayout.LayoutParams(-1, dp(2)))
+    val l3 = View(this); l3.setBackgroundColor(K_LINE); app.addView(l3, LinearLayout.LayoutParams(-1, dp(1)))
     profileRow(app, "ⓘ", kt("关于", "關於", "About"), kt("版本、社区、法律", "版本、社群、法律", "Version, community, legal"), "aboutapp")
     body.addView(KomiShadow(this, app), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 }
 private fun MainActivity.profileRow(parent: LinearLayout, icon: String, title: String, sub: String, kind: String) {
-    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { push(Scr.KomiPage(kind)) } }
-    val ic = ksText(icon, 18f, K_INK, false).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_CREAM); setStroke(dp(2), K_INK) } }
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { if (kind == "settings") push(Scr.OfficialPage("store_settings")) else push(Scr.KomiPage(kind)) } }
+    val ic = ksText(icon, 18f, K_RED, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_CREAM); setCornerRadius(dp(12) * 1f); setStroke(dp(1), K_LINE) } }
     row.addView(ic, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) })
     val cc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; cc.addView(ksText(title, 15f, K_INK)); cc.addView(ksText(sub, 12f, K_MUTED, false).also { it.setPadding(0, dp(3), 0, 0) })
     row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(ksText("›", 20f, K_INK, false)); parent.addView(row, LinearLayout.LayoutParams(-1, -2))
 }
 
 fun MainActivity.komiPageView(s: Scr.KomiPage, g: Int): View {
+    syncStorePalette()
     val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackground(KomiGridDrawable(if (ksStr("paper", "day") == "night") 0xFF1C1A17.toInt() else K_CREAM, if (ksStr("paper", "day") == "night") 0xFF2B2822.toInt() else K_LINE)) }
     val titles = mapOf("favorites" to kt("收藏", "收藏", "Favorites"), "recent" to kt("最近查看", "最近查看", "Recently viewed"), "changelog" to kt("更新内容", "更新內容", "What's new"), "announcements" to kt("公告", "公告", "Announcements"), "settings" to kt("调整", "調整", "Settings"), "aboutapp" to kt("应用信息", "應用資訊", "App info"))
-    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(K_PAPER) }
+    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10)); setBackgroundColor(pal.bg) }
     val back = ksBtn("←", false, true); back.setOnClickListener { pop() }; head.addView(back); head.addView(Space(this), LinearLayout.LayoutParams(dp(10), 1))
     head.addView(ksText(titles[s.kind] ?: "", 22f, K_INK)); root.addView(head)
-    val d = View(this); d.setBackgroundColor(K_INK); root.addView(d, LinearLayout.LayoutParams(-1, dp(2)))
+    
     val sc = ScrollView(this); val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(28)) }; sc.addView(body); root.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
     when (s.kind) {
         "favorites" -> renderRepoList(body, ksList("favs"), true)
@@ -396,7 +364,7 @@ private fun MainActivity.renderChangelog(body: LinearLayout) {
         for (raw in items) {
             val kind = raw.substringBefore("|"); val txt = raw.substringAfter("|")
             c.addView(ksText(kind, 13f, K_RED).also { it.setPadding(0, dp(6), 0, dp(4)) })
-            val box = TextView(this).apply { text = "•  $txt"; textSize = 13.5f; setTextColor(K_INK); typeface = AppFonts.get(this@renderChangelog, false); setPadding(dp(10), dp(8), dp(10), dp(8)); background = GradientDrawable().apply { setColor(K_PAPER); setStroke(dp(2), K_INK) }; setLineSpacing(dp(2).toFloat(), 1.15f) }
+            val box = TextView(this).apply { text = "•  $txt"; textSize = 13.5f; setTextColor(K_INK); typeface = AppFonts.get(this@renderChangelog, false); setPadding(dp(10), dp(8), dp(10), dp(8)); background = GradientDrawable().apply { setColor(pal.card2); setCornerRadius(dp(12) * 1f); setStroke(dp(1), K_LINE) }; setLineSpacing(dp(2).toFloat(), 1.15f) }
             c.addView(box, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
         }
         body.addView(KomiShadow(this, c), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
@@ -415,7 +383,7 @@ private fun MainActivity.renderAnnouncement(body: LinearLayout) {
 }
 private fun MainActivity.sectionHeader(text: String): View {
     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(16), 0, dp(6)) }
-    val bar = View(this); bar.setBackgroundColor(K_RED); row.addView(bar, LinearLayout.LayoutParams(dp(5), dp(22)).apply { marginEnd = dp(8) })
+    val bar = View(this); bar.setBackgroundColor(K_RED); bar.background = Ui.rounded(this, K_RED, 3f); row.addView(bar, LinearLayout.LayoutParams(dp(4), dp(20)).apply { marginEnd = dp(8) })
     row.addView(ksText(text, 18f, ink()), LinearLayout.LayoutParams(0, -2, 1f))
     return row
 }
@@ -427,16 +395,16 @@ private fun MainActivity.settingRow(parent: LinearLayout, title: String, sub: St
     if (onClick != null) row.setOnClickListener { onClick() }
     parent.addView(row, LinearLayout.LayoutParams(-1, -2))
 }
-private fun MainActivity.settingDivider(parent: LinearLayout) { val v = View(this); v.setBackgroundColor(K_INK); parent.addView(v, LinearLayout.LayoutParams(-1, dp(2))) }
+private fun MainActivity.settingDivider(parent: LinearLayout) { val v = View(this); v.setBackgroundColor(K_LINE); parent.addView(v, LinearLayout.LayoutParams(-1, dp(1))) }
 private fun MainActivity.settingGroup(parent: LinearLayout, build: (LinearLayout) -> Unit) { val c = ksCard(this, 0); build(c); parent.addView(KomiShadow(this, c), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }) }
 private fun MainActivity.renderSettings(body: LinearLayout) {
     body.addView(sectionHeader(kt("外观与显示", "外觀與顯示", "Appearance & display")))
     val lang = ksStr("lang", "zh"); val paper = ksStr("paper", "day"); val layout = ksStr("layout", "list")
     settingGroup(body) { c ->
         val p = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(10), dp(12), dp(6)) }
-        val p1 = ksBtn("MANGA\nInked comic panels", false, true); p1.setPadding(dp(14), dp(12), dp(14), dp(12)); p1.background = GradientDrawable().apply { setColor(K_CREAM); setStroke(dp(3), K_RED) }
-        val p2 = ksBtn("CLASSIC\nClean Material 3", false, true); p2.setPadding(dp(14), dp(12), dp(14), dp(12)); p2.background = GradientDrawable().apply { setColor(Color.parseColor("#ECEAF2")); setStroke(dp(2), K_INK) }
-        p.addView(p1, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }); p.addView(p2, LinearLayout.LayoutParams(0, -2, 1f)); p1.setOnClickListener { toast("MANGA") }; p2.setOnClickListener { toast("CLASSIC") }; c.addView(p)
+        val p1 = ksBtn("默认\n码仓统一风格", true, true); p1.setPadding(dp(14), dp(12), dp(14), dp(12))
+        val p2 = ksBtn("紧凑\n列表密度", false, true); p2.setPadding(dp(14), dp(12), dp(14), dp(12))
+        p.addView(p1, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) }); p.addView(p2, LinearLayout.LayoutParams(0, -2, 1f)); p1.setOnClickListener { toast("默认样式") }; p2.setOnClickListener { toast("紧凑样式") }; c.addView(p)
         val accentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(6), dp(12), dp(12)) }
         for ((i, col) in listOf(K_RED, 0xFF2D5BD3.toInt(), 0xFFE39B1B.toInt(), 0xFF56A9B4.toInt(), K_INK).withIndex()) {
             val sw = View(this).apply { background = GradientDrawable().apply { setColor(col); setStroke(dp(if (i == 0) 3 else 2), K_INK) }; setOnClickListener { toast("Accent $i") } }
@@ -486,21 +454,21 @@ private fun MainActivity.renderSettings(body: LinearLayout) {
 private fun MainActivity.renderAppInfo(body: LinearLayout) {
     val top = ksCard(this, 14)
     val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-    val logo = ksText("🐱", 28f, Color.WHITE, false).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_INK); setStroke(dp(2), K_INK) } }
+    val logo = ksText("⌘", 26f, K_RED, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_CREAM); setCornerRadius(dp(18) * 1f); setStroke(dp(1), K_LINE) } }
     row.addView(logo, LinearLayout.LayoutParams(dp(62), dp(62)).apply { marginEnd = dp(12) })
     val cc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    cc.addView(ksText("KOMI STORE", 18f, K_INK)); cc.addView(ksText("1.9.4", 12f, K_MUTED, false).also { it.setPadding(0, dp(4), 0, 0) })
-    cc.addView(ksText(kt("面向 GitHub、Codeberg 和 Forgejo 发布版的跨平台应用商店。", "面向 GitHub、Codeberg 和 Forgejo 發布版的跨平台應用商店。", "Cross-platform app store for GitHub, Codeberg and Forgejo releases."), 12.5f, K_MUTED, false).also { it.setPadding(0, dp(4), 0, 0); it.setLineSpacing(dp(2).toFloat(), 1.1f) })
+    cc.addView(ksText("码仓商店", 18f, K_INK)); cc.addView(ksText("5.32.2", 12f, K_MUTED, false).also { it.setPadding(0, dp(4), 0, 0) })
+    cc.addView(ksText(kt("从 GitHub 发现与浏览开源应用，支持收藏、平台筛选与排行榜。", "面向 GitHub、Codeberg 和 Forgejo 發布版的跨平台應用商店。", "Cross-platform app store for GitHub, Codeberg and Forgejo releases."), 12.5f, K_MUTED, false).also { it.setPadding(0, dp(4), 0, 0); it.setLineSpacing(dp(2).toFloat(), 1.1f) })
     row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); top.addView(row); body.addView(KomiShadow(this, top), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
     body.addView(ksText(kt("连接", "連線", "Connect"), 17f, K_INK).also { it.setPadding(0, dp(8), 0, dp(8)) })
     val comm = ksCard(this, 12); comm.addView(ksText(kt("加入社区", "加入社群", "Join the community"), 17f, K_INK))
     val grid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(10), 0, dp(4)) }
     val links = listOf("Telegram" to "https://t.me/", "Discord" to "https://discord.com/", "Mastodon" to "https://mastodon.social/", "Reddit" to "https://reddit.com/", "GitHub" to "https://github.com/", "网站" to "https://github.com/")
-    for (r in 0..1) { val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; for (c in 0..2) { val (n, url) = links[r * 3 + c]; val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(6), dp(12), dp(6), dp(12)); background = GradientDrawable().apply { setColor(Color.parseColor("#F7D8D6")); setStroke(dp(1), Color.parseColor("#D9A5A3")) }; setOnClickListener { openBrowser(this@renderAppInfo, url) } }; cell.addView(ksText("◉", 22f, K_RED, false)); cell.addView(ksText(n, 12.5f, K_INK).also { it.setPadding(0, dp(6), 0, 0) }); row.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }) }; grid.addView(row) }
+    for (r in 0..1) { val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; for (c in 0..2) { val (n, url) = links[r * 3 + c]; val cell = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(6), dp(12), dp(6), dp(12)); background = GradientDrawable().apply { setColor(K_CREAM); setCornerRadius(dp(14) * 1f); setStroke(dp(1), K_LINE) }; setOnClickListener { openBrowser(this@renderAppInfo, url) } }; cell.addView(ksText("◉", 22f, K_RED, false)); cell.addView(ksText(n, 12.5f, K_INK).also { it.setPadding(0, dp(6), 0, 0) }); row.addView(cell, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }) }; grid.addView(row) }
     comm.addView(grid); comm.addView(ksText("商务咨询  合作、媒体、集成。  →", 13f, K_INK).also { it.setPadding(0, dp(8), 0, dp(2)); it.setOnClickListener { openBrowser(this, "mailto:mcajun87@users.noreply.github.com") } }); body.addView(KomiShadow(this, comm), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
     for ((t, sub, url) in listOf(Triple("开源许可证", "应用使用的开源库。", "https://github.com/mcajun87/linux-native-apps"), Triple("隐私政策", "在 github-store.org 上查看。", "https://github.com/mcajun87/linux-native-apps"), Triple("GitHub 上的源代码", "查看此应用的源代码。", "https://github.com/mcajun87/linux-native-apps"))) {
         val c = ksCard(this, 12); val rr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val ic = ksText("⌘", 18f, K_RED).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Color.parseColor("#F7D8D6")) } }; rr.addView(ic, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
+        val ic = ksText("⌘", 18f, K_RED, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_CREAM); setCornerRadius(dp(12) * 1f); setStroke(dp(1), K_LINE) } }; rr.addView(ic, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) })
         val tx = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; tx.addView(ksText(t, 15f, K_INK)); tx.addView(ksText(sub, 12f, K_MUTED, false).also { it.setPadding(0, dp(3), 0, 0) }); rr.addView(tx, LinearLayout.LayoutParams(0, -2, 1f)); rr.addView(ksText("›", 20f, K_INK, false))
         c.addView(rr); c.setOnClickListener { openBrowser(this, url) }; body.addView(KomiShadow(this, c), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }

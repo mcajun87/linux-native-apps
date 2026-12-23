@@ -163,7 +163,7 @@ fun MainActivity.officialPageView(s: Scr.OfficialPage, g: Int): View {
     val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(8)) }
     val back = ogText("←", 24f, pal.text, false).apply { setPadding(dp(6), dp(2), dp(10), dp(2)); setOnClickListener { pop() } }
     bar.addView(back)
-    val title = when (s.kind) { "hot" -> "热门"; "awesome" -> "精选列表"; "newrepo" -> "新建存储库"; "repos" -> "仓库"; "settings" -> "设置"; "licenses" -> "开源库"; "profile" -> "个人主页"; "starred" -> "已加星标"; "privacy" -> "隐私策略和分析"; "copilot" -> "Copilot"; "applock" -> "应用锁定"; "accounts" -> "帐户"; "codeoptions" -> "代码选项"; "notifications" -> "通知"; "worked it" -> "编辑我的工作"; "issues" -> "议题"; "pulls" -> "拉取请求"; "copilot_filters" -> "筛选器设置"; "copilot_env" -> "Copilot 环境设置"; else -> "" }
+    val title = when (s.kind) { "hot" -> "热门"; "awesome" -> "精选列表"; "newrepo" -> "新建存储库"; "repos" -> "仓库"; "settings" -> "设置"; "licenses" -> "开源库"; "profile" -> "个人主页"; "starred" -> "已加星标"; "privacy" -> "隐私策略和分析"; "copilot" -> "Copilot"; "applock" -> "应用锁定"; "accounts" -> "帐户"; "codeoptions" -> "代码选项"; "notifications" -> "通知"; "worked it" -> "编辑我的工作"; "issues" -> "议题"; "pulls" -> "拉取请求"; "copilot_filters" -> "筛选器设置"; "copilot_env" -> "Copilot 环境设置"; "store_settings" -> "商店设置"; else -> "" }
     bar.addView(ogText(title, 21f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
     if (s.kind == "repos") {
         val sc = ogText("⌕", 20f, pal.accent, true).apply { setPadding(dp(8), dp(2), dp(8), dp(2)); setOnClickListener { push(Scr.Search) } }
@@ -199,6 +199,7 @@ fun MainActivity.officialPageView(s: Scr.OfficialPage, g: Int): View {
         "pulls" -> ogIssueSearch(body, true)
         "copilot_filters" -> ogCopilotFilters(body)
         "copilot_env" -> ogCopilotEnv(body)
+        "store_settings" -> ogStoreSettings(body)
     }
     return root
 }
@@ -396,6 +397,44 @@ private fun MainActivity.ogProfile(body: LinearLayout, g: Int) {
     }
 }
 private data class OgMenu(val icon: String, val color: Int, val label: String, val count: String, val onClick: () -> Unit)
+
+
+private fun MainActivity.ogStoreSettings(body: LinearLayout) {
+    val platforms = listOf("Android", "Windows", "macOS", "Linux", "所有平台")
+    val cats = listOf("全部", "人工智能", "隐私", "网络", "媒体", "社交", "阅读", "工具")
+    val layouts = listOf("列表", "网格")
+    val langs = listOf("简体中文", "繁體中文", "English")
+    body.addView(ogText("商店设置", 24f, pal.text, true).also { it.setPadding(dp(2), 0, 0, dp(12)) })
+    body.addView(ogSection("默认浏览"))
+    val card = ogCard(0)
+    fun row(title: String, value: String, pick: () -> Unit) {
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(13), dp(14), dp(13)); setOnClickListener { pick() } }
+        r.addView(ogText(title, 14.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(ogText(value, 13f, pal.accent, false).also { it.setPadding(dp(8), 0, dp(6), 0) })
+        r.addView(ogText("›", 18f, pal.fgMuted(), false)); card.addView(r); ogDivider(card)
+    }
+    row("默认平台", ksStr("platform", "Android")) {
+        ogRadioSheet("默认平台", platforms, platforms.indexOf(ksStr("platform", "Android")).coerceAtLeast(0)) { idx -> ksSetStr("platform", platforms[idx]); render() }
+    }
+    row("默认分类", ksStr("cat", "全部")) {
+        ogRadioSheet("默认分类", cats, cats.indexOf(ksStr("cat", "全部")).coerceAtLeast(0)) { idx -> ksSetStr("cat", cats[idx]); render() }
+    }
+    row("卡片布局", if (ksStr("layout", "list") == "grid") "网格" else "列表") {
+        ogRadioSheet("卡片布局", layouts, if (ksStr("layout", "list") == "grid") 1 else 0) { idx -> ksSetStr("layout", if (idx == 1) "grid" else "list"); render() }
+    }
+    row("商店语言", when (ksStr("lang", "zh")) { "en" -> "English"; "tw" -> "繁體中文"; else -> "简体中文" }) {
+        ogRadioSheet("商店语言", langs, when (ksStr("lang", "zh")) { "en" -> 2; "tw" -> 1; else -> 0 }) { idx -> ksSetStr("lang", listOf("zh", "tw", "en")[idx]); render() }
+    }
+    body.addView(card)
+    body.addView(ogSection("本地数据"))
+    val clear = ogCard(0)
+    val r1 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(13), dp(14), dp(13)); setOnClickListener { ksSaveList("favs", emptyList()); toast("已清空收藏"); render() } }
+    r1.addView(ogText("清空商店收藏", 14.5f, pal.red, false), LinearLayout.LayoutParams(0, -2, 1f)); r1.addView(ogText("${ksList("favs").size} 个", 13f, pal.fgMuted(), false)); clear.addView(r1); ogDivider(clear)
+    val r2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(13), dp(14), dp(13)); setOnClickListener { ksSaveList("recent", emptyList()); toast("已清空最近查看"); render() } }
+    r2.addView(ogText("清空最近查看", 14.5f, pal.red, false), LinearLayout.LayoutParams(0, -2, 1f)); r2.addView(ogText("${ksList("recent").size} 条", 13f, pal.fgMuted(), false)); clear.addView(r2)
+    body.addView(clear)
+    body.addView(ogText("商店数据来自 GitHub 搜索与仓库信息；界面统一使用码仓 Material You 风格。", 12.5f, pal.fgMuted(), false).also { it.setPadding(dp(4), dp(14), dp(4), 0); it.setLineSpacing(dp(2).toFloat(), 1.15f) })
+}
 
 private fun MainActivity.ogSettings(body: LinearLayout) {
     fun sec(t: String) { body.addView(ogText(t, 13f, pal.fgMuted(), false).also { it.setPadding(dp(4), dp(18), 0, dp(8)) }) }
