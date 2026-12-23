@@ -163,7 +163,7 @@ fun MainActivity.officialPageView(s: Scr.OfficialPage, g: Int): View {
     val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(8)) }
     val back = ogText("←", 24f, pal.text, false).apply { setPadding(dp(6), dp(2), dp(10), dp(2)); setOnClickListener { pop() } }
     bar.addView(back)
-    val title = when (s.kind) { "hot" -> "热门"; "awesome" -> "精选列表"; "newrepo" -> "新建存储库"; "repos" -> "仓库"; "settings" -> "设置"; "licenses" -> "开源库"; "profile" -> "个人主页"; "starred" -> "已加星标"; "privacy" -> "隐私策略和分析"; "copilot" -> "Copilot"; "applock" -> "应用锁定"; "accounts" -> "帐户"; "codeoptions" -> "代码选项"; "notifications" -> "通知"; "worked it" -> "编辑我的工作"; "issues" -> "议题"; "pulls" -> "拉取请求"; else -> "" }
+    val title = when (s.kind) { "hot" -> "热门"; "awesome" -> "精选列表"; "newrepo" -> "新建存储库"; "repos" -> "仓库"; "settings" -> "设置"; "licenses" -> "开源库"; "profile" -> "个人主页"; "starred" -> "已加星标"; "privacy" -> "隐私策略和分析"; "copilot" -> "Copilot"; "applock" -> "应用锁定"; "accounts" -> "帐户"; "codeoptions" -> "代码选项"; "notifications" -> "通知"; "worked it" -> "编辑我的工作"; "issues" -> "议题"; "pulls" -> "拉取请求"; "copilot_filters" -> "筛选器设置"; "copilot_env" -> "Copilot 环境设置"; else -> "" }
     bar.addView(ogText(title, 21f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
     if (s.kind == "repos") {
         val sc = ogText("⌕", 20f, pal.accent, true).apply { setPadding(dp(8), dp(2), dp(8), dp(2)); setOnClickListener { push(Scr.Search) } }
@@ -197,6 +197,8 @@ fun MainActivity.officialPageView(s: Scr.OfficialPage, g: Int): View {
         "worked it" -> ogWorkEdit(body)
         "issues" -> ogIssueSearch(body, false)
         "pulls" -> ogIssueSearch(body, true)
+        "copilot_filters" -> ogCopilotFilters(body)
+        "copilot_env" -> ogCopilotEnv(body)
     }
     return root
 }
@@ -721,4 +723,119 @@ private fun MainActivity.deleteSelectedNotifs() {
             }
         }
     }.setNegativeButton("取消", null).show()
+}
+
+// ===== Copilot 官方风格首页 / 筛选器 / 环境 / 新会话 =====
+fun MainActivity.ogCopilotHome(s: Scr.Agents, g: Int): View {
+    val holder = FrameLayout(this).apply { setBackgroundColor(pal.bg) }
+    val sc = ScrollView(this); val col = Ui.vbox(this, 16, 8); sc.addView(col); holder.addView(sc, FrameLayout.LayoutParams(-1, -1))
+    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    head.addView(ogText("Copilot", 27f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+    head.addView(ogText("▽", 19f, pal.accent, true).apply { setPadding(dp(10), dp(2), dp(10), dp(2)); setOnClickListener { push(Scr.OfficialPage("copilot_filters")) } })
+    head.addView(ogText("▤", 19f, pal.accent, false).apply { setPadding(dp(10), dp(2), dp(4), dp(2)); setOnClickListener { v -> val pm = android.widget.PopupMenu(this@ogCopilotHome, v); pm.menu.add(0,0,0,"筛选器设置"); pm.menu.add(0,1,1,"Copilot 环境设置"); pm.setOnMenuItemClickListener { if (it.itemId == 0) push(Scr.OfficialPage("copilot_filters")) else push(Scr.OfficialPage("copilot_env")); true }; pm.show() } })
+    col.addView(head)
+    if (ogPrefBool("copilot_banner", true)) {
+        val bc = ogCard(14)
+        val br = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
+        br.addView(ogText("☻", 24f, pal.text, false).apply { setPadding(0, 0, dp(10), 0) })
+        val bcc = Ui.vbox(this)
+        bcc.addView(ogText("认识全新的 Copilot", 17f, pal.text, true))
+        bcc.addView(ogText("Copilot 现在提供无缝衔接的连接体验。开启一个会话，无论你接下来在何处工作，都能无缝衔接。", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(8), 0, dp(4)); it.setLineSpacing(dp(2).toFloat(), 1.15f) })
+        bcc.addView(ogText("查看新增功能", 14f, pal.accent, true).also { it.setPadding(0, dp(8), 0, 0); it.setOnClickListener { openBrowser(this, "https://github.com/features/copilot") } })
+        br.addView(bcc, LinearLayout.LayoutParams(0, -2, 1f))
+        br.addView(ogText("✕", 15f, pal.fgMuted(), false).apply { setPadding(dp(6), 2, 0, 6); setOnClickListener { ogPrefSet("copilot_banner", false); render() } })
+        bc.addView(br); col.addView(bc)
+    }
+    col.addView(ogText("最近使用", 14f, pal.fgMuted(), false).also { it.setPadding(dp(2), dp(18), 0, dp(8)) })
+    val sessions = loadAgentSessions().sortedByDescending { it.lg("time") }
+    if (sessions.isEmpty()) col.addView(ogText("还没有使用记录，点击右下角 + 新建会话", 13.5f, pal.fgMuted(), false).also { it.setPadding(dp(2), dp(8), 0, dp(8)) })
+    for (sess in sessions.take(10)) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP; setPadding(dp(2), dp(10), dp(2), dp(12)); setOnClickListener { push(Scr.NewChat(sess.s("repo").ifBlank { s.full }, sess.s("branch").ifBlank { "main" })) } }
+        row.addView(ogText("◷", 20f, pal.fgMuted(), false), LinearLayout.LayoutParams(dp(32), -2))
+        val cc = Ui.vbox(this)
+        val tr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        tr.addView(ogText(sess.s("repo").ifBlank { s.full }, 12.5f, pal.fgMuted(), false), LinearLayout.LayoutParams(0, -2, 1f))
+        tr.addView(ogText(U.fmtAgo(SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(sess.lg("time")))), 12f, pal.fgMuted(), false))
+        cc.addView(tr); cc.addView(ogText(sess.s("title"), 16f, pal.text, false).also { it.setPadding(0, dp(4), 0, dp(4)) })
+        cc.addView(ogText("已排队   ☁ 云", 12.5f, pal.fgMuted(), false))
+        row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); col.addView(row)
+        val d = View(this); d.setBackgroundColor(pal.border); col.addView(d, LinearLayout.LayoutParams(-1, dp(1)))
+    }
+    col.addView(ogText("存储库", 14f, pal.fgMuted(), false).also { it.setPadding(dp(2), dp(22), 0, dp(8)) })
+    val repos = LinkedHashMap<String, Int>()
+    for (sess in sessions) { val r = sess.s("repo").ifBlank { s.full }; repos[r] = (repos[r] ?: 0) + 1 }
+    if (repos.isEmpty()) repos[s.full.ifBlank { "mcajun87/linux-native-apps" }] = 0
+    for ((repo, cnt) in repos) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(12), dp(2), dp(12)); setOnClickListener { push(Scr.NewChat(repo, "main")) } }
+        row.addView(ogText("▤", 19f, pal.fgMuted(), false), LinearLayout.LayoutParams(dp(32), -2))
+        val cc = Ui.vbox(this); cc.addView(ogText(repo, 15f, pal.text, false)); cc.addView(ogText("$cnt 个最近的会话", 12.5f, pal.fgMuted(), false).also { it.setPadding(0, dp(3), 0, 0) })
+        row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(ogText("›", 20f, pal.fgMuted(), false)); col.addView(row)
+    }
+    col.addView(Ui.spacer(this, 90))
+    val fab = TextView(this).apply { text = "+"; textSize = 27f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Color.parseColor("#0969DA")); cornerRadius = dp(14) * 1f }; elevation = dp(4).toFloat(); setOnClickListener { push(Scr.NewChat(s.full.ifBlank { "mcajun87/linux-native-apps" })) } }
+    holder.addView(fab, FrameLayout.LayoutParams(dp(56), dp(56)).apply { gravity = Gravity.END or Gravity.BOTTOM; setMargins(dp(16), 0, dp(16), dp(18)) })
+    return holder
+}
+private fun MainActivity.ogCopilotFilters(body: LinearLayout) {
+    val state = arrayOf(ogPrefStr("cp_group", "状态"), ogPrefStr("cp_state", "任何"), ogPrefStr("cp_env", "任何"), ogPrefStr("cp_agent", "任何"), ogPrefStr("cp_repo", "任何存储库"), ogPrefStr("cp_scope", "活动"))
+    fun pick(title: String, idx: Int, opts: Array<String>, save: (String) -> Unit) {
+        AlertDialog.Builder(this).setTitle(title).setItems(opts) { _, w -> save(opts[w]); render() }.show()
+    }
+    data class RowDef(val label: String, val idx: Int, val opts: Array<String>)
+    for (r in listOf(RowDef("分组依据", 0, arrayOf("状态", "存储库", "智能体", "环境")), RowDef("状态", 1, arrayOf("任何", "活跃", "已完成", "失败")), RowDef("环境", 2, arrayOf("任何", "云", "本地")), RowDef("智能体", 3, arrayOf("任何", "Copilot", "自定义")), RowDef("存储库", 4, arrayOf("任何存储库", "mcajun87/linux-native-apps", "mcajun87/MIO-KITCHEN-SOURCE")), RowDef("任务范围", 5, arrayOf("活动", "已归档", "所有")))) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, dp(14)); setOnClickListener { pick(r.label, r.idx, r.opts) { v -> ogPrefSetStr(when (r.idx) { 0 -> "cp_group"; 1 -> "cp_state"; 2 -> "cp_env"; 3 -> "cp_agent"; 4 -> "cp_repo"; else -> "cp_scope" }, v) } } }
+        val cc = Ui.vbox(this); cc.addView(ogText(r.label, 17f, pal.text, false)); cc.addView(ogText(state[r.idx], 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, 0) })
+        row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(ogText("›", 20f, pal.fgMuted(), false)); body.addView(row); ogDivider(body)
+    }
+    var count = ogPrefStr("cp_count", "3").toIntOrNull() ?: 3
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(18), 0, dp(18)) }
+    row.addView(ogText("每个分区的会话数", 17f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+    val minus = ogText("−", 22f, pal.accent, true).apply { setPadding(dp(12), dp(2), dp(12), dp(2)); setOnClickListener { count = (count - 1).coerceAtLeast(1); ogPrefSetStr("cp_count", count.toString()); render() } }
+    row.addView(minus); row.addView(ogText(count.toString(), 17f, pal.text, false).also { it.setPadding(dp(10), 0, dp(10), 0) })
+    row.addView(ogText("+", 22f, pal.accent, true).apply { setPadding(dp(12), dp(2), dp(12), dp(2)); setOnClickListener { count = (count + 1).coerceAtMost(10); ogPrefSetStr("cp_count", count.toString()); render() } })
+    body.addView(row); ogDivider(body)
+    val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(20), 0, 0) }
+    actions.addView(ogBtn("重置", false) { listOf("cp_group","cp_state","cp_env","cp_agent","cp_repo","cp_scope","cp_count").forEach { getSharedPreferences("og_prefs", Context.MODE_PRIVATE).edit().remove(it).apply() }; render() }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8) })
+    actions.addView(ogBtn("完成", true) { toast("筛选器设置已保存"); pop() }, LinearLayout.LayoutParams(0, -2, 1f)); body.addView(actions)
+}
+private fun MainActivity.ogCopilotEnv(body: LinearLayout) {
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, dp(14)); setOnClickListener { ogRadioSheet("消息传递", listOf("立即发送", "队列消息"), if (ogPrefStr("cp_send", "now") == "now") 0 else 1) { w -> ogPrefStr("cp_send", if (w == 0) "now" else "queue") } } }
+    val cc = Ui.vbox(this); cc.addView(ogText("消息传递", 17f, pal.text, false)); cc.addView(ogText("中断当前响应并立即发送。", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, 0) })
+    row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(ogText("›", 20f, pal.fgMuted(), false)); body.addView(row); ogDivider(body)
+    body.addView(ogText("可用环境", 17f, pal.text, true).also { it.setPadding(0, dp(18), 0, dp(12)) })
+    body.addView(ogText("没有可用的环境", 17f, pal.text, true))
+    body.addView(ogText("在计算机上启动 Copilot CLI 后才能在此处使用它。", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(6), 0, 0) })
+}
+fun MainActivity.ogNewChatPage(s: Scr.NewChat, g: Int): View {
+    val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(pal.bg) }
+    val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(8)) }
+    bar.addView(ogText("←", 23f, pal.text, false).apply { setPadding(dp(6), dp(2), dp(10), dp(2)); setOnClickListener { pop() } })
+    bar.addView(ogText("新会话", 21f, pal.text, true)); root.addView(bar)
+    val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.BOTTOM; setPadding(dp(14), dp(10), dp(14), dp(14)) }
+    root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
+    val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding(0, 0, 0, dp(12)) }
+    val owner = store.current()?.login ?: "mcajun87"
+    for ((t, kind) in listOf("💬 聊天 ⌄" to "chat", "☁ ${ogPrefStr("cp_env_pick", "云")} ⌄" to "cloud", "▦ $owner ⌄" to "repo")) {
+        val chip = ogText(t, 13f, pal.text, false).apply { setPadding(dp(14), dp(8), dp(14), dp(8)); background = GradientDrawable().apply { setColor(pal.card); setCornerRadius(dp(18) * 1f); setStroke(dp(1), pal.border) }; setOnClickListener { toast(t) } }
+        chips.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+    }
+    body.addView(chips)
+    val comp = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(12), dp(10)); background = GradientDrawable().apply { setColor(pal.card); setCornerRadius(dp(22) * 1f); setStroke(dp(1), pal.border) } }
+    val input = EditText(this).apply { hint = "询问任何信息"; textSize = 16f; setTextColor(pal.text); setHintTextColor(pal.fgMuted()); background = null; minLines = 3; gravity = Gravity.TOP or Gravity.START; setPadding(0, dp(4), 0, dp(8)) }
+    comp.addView(input)
+    val ctr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    ctr.addView(ogText("＋", 22f, pal.text, false).apply { setPadding(dp(4), dp(4), dp(10), dp(4)); setOnClickListener { toast("添加附件") } })
+    ctr.addView(ogText("◯ 交互式 ⌄", 13f, pal.text, false).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = GradientDrawable().apply { setColor(pal.card2); setCornerRadius(dp(16) * 1f) }; setOnClickListener { toast("交互式 / 队列") } })
+    ctr.addView(Ui.hspace(this, 6))
+    ctr.addView(ogText("Copilot Fusion", 13f, pal.text, false).apply { setPadding(dp(10), dp(7), dp(10), dp(7)); background = GradientDrawable().apply { setColor(pal.card2); setCornerRadius(dp(16) * 1f) }; setOnClickListener { toast("Copilot Fusion") } })
+    ctr.addView(LinearLayout(this).also { it.layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
+    val mic = TextView(this).apply { text = "🎙"; textSize = 17f; gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(pal.card2); setShape(GradientDrawable.OVAL) } }
+    mic.setOnClickListener {
+        val v = input.text.toString().trim(); if (v.isEmpty()) { toast("请输入内容"); return@setOnClickListener }
+        saveAgentSession(v.take(24), s.full, s.branch ?: "main")
+        if (stack.lastOrNull() !is Scr.Agents) stack.add(Scr.Agents(s.full))
+        toast("已创建会话"); render()
+    }
+    ctr.addView(mic, LinearLayout.LayoutParams(dp(42), dp(42))); comp.addView(ctr); body.addView(comp)
+    return root
 }
