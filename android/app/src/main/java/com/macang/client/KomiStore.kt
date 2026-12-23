@@ -21,13 +21,21 @@ private val K_MUTED = 0xFF746A5C.toInt()
 private val K_LINE = 0xFFE4D9C2.toInt()
 
 private class KomiGridDrawable(private val bg: Int, private val line: Int) : Drawable() {
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val p = Paint()
+    private var tile: android.graphics.Bitmap? = null
     override fun draw(c: Canvas) {
-        c.drawColor(bg); p.color = line; p.strokeWidth = 1f
-        val step = 28f * c.density; var x = 0f
-        while (x < c.width) { c.drawLine(x, 0f, x, c.height.toFloat(), p); x += step }
-        var y = 0f
-        while (y < c.height) { c.drawLine(0f, y, c.width.toFloat(), y, p); y += step }
+        c.drawColor(bg)
+        val step = (28f * c.density).toInt().coerceAtLeast(8)
+        var bmp = tile
+        if (bmp == null || bmp.width != step) {
+            bmp = android.graphics.Bitmap.createBitmap(step, step, android.graphics.Bitmap.Config.ARGB_8888)
+            val cc = Canvas(bmp); val pp = Paint(); pp.color = line; pp.strokeWidth = 1f
+            cc.drawLine(0f, 0f, 0f, step.toFloat(), pp); cc.drawLine(0f, 0f, step.toFloat(), 0f, pp)
+            tile = bmp
+        }
+        val shader = android.graphics.BitmapShader(bmp, android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
+        p.shader = shader
+        c.drawRect(0f, 0f, c.width.toFloat(), c.height.toFloat(), p)
     }
     override fun setAlpha(a: Int) {}
     override fun setColorFilter(cf: ColorFilter?) {}
@@ -221,12 +229,12 @@ private fun MainActivity.ksStoreQuery(): String {
 private fun MainActivity.loadStoreCards(body: LinearLayout, g: Int, cols: Int) {
     val q = ksStoreQuery()
     body.addView(ksText(kt("正在发现应用…", "正在發現應用…", "Discovering apps…"), 13f, K_MUTED, false).also { it.setPadding(0, dp(16), 0, dp(16)) })
-    bg({ Api.obj(this, "/search/repositories?q=${Net.urlEnc(q)}&sort=stars&order=desc&per_page=16") }) { obj, err ->
+    bg({ Api.obj(this, "/search/repositories?q=${Net.urlEnc(q)}&sort=stars&order=desc&per_page=10") }) { obj, err ->
         body.removeAllViews()
         if (err != null || obj == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         val items = obj.ar("items")?.objs() ?: emptyList()
         if (items.isEmpty()) { body.addView(ksText(kt("没有找到应用，换个分类或平台试试", "沒有找到應用，換個分類或平台試試", "No apps found. Try another category or platform."), 14f, K_MUTED, false).also { it.setPadding(0, dp(24), 0, dp(24)) }); return@bg }
-        fillCards(body, items.take(16), cols, false)
+        fillCards(body, items.take(10), cols, false)
     }
 }
 private fun MainActivity.loadRankCards(body: LinearLayout, g: Int, cols: Int) {
@@ -251,6 +259,7 @@ private fun MainActivity.fillCards(parent: LinearLayout, items: List<JSONObject>
 }
 private fun MainActivity.storeCard(r: JSONObject, ranking: Boolean): View {
     val full = r.s("full_name"); val name = r.s("name").ifBlank { full.substringAfter('/') }
+    val favList = ksList("favs"); val isFav = favList.contains(full)
     val card = ksCard(this, 12)
     val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.TOP }
     val icon = ksText(name.take(1).uppercase(), 22f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_INK); setStroke(dp(2), K_INK) } }
@@ -260,7 +269,7 @@ private fun MainActivity.storeCard(r: JSONObject, ranking: Boolean): View {
     val owner = full.substringBefore('/'); val lang = r.s("language").ifBlank { "—" }
     tc.addView(ksText("@$owner ◆ $lang", 12f, K_MUTED, false).also { it.setPadding(0, dp(4), 0, 0) })
     top.addView(tc, LinearLayout.LayoutParams(0, -2, 1f))
-    val fav = ksText(if (ksList("favs").contains(full)) "★" else "☆", 18f, K_RED, true); fav.setPadding(dp(6), 0, 0, 0)
+    val fav = ksText(if (isFav) "★" else "☆", 18f, K_RED, true); fav.setPadding(dp(6), 0, 0, 0)
     fav.setOnClickListener { ksToggleFav(full); toast(if (ksList("favs").contains(full)) kt("已收藏", "已收藏", "Saved") else kt("已取消收藏", "已取消收藏", "Removed")); render() }
     top.addView(fav)
     card.addView(top)

@@ -10,6 +10,7 @@ data class Account(val login: String, val token: String, val name: String)
 /** 本机配置：账号/令牌、主题、接口地址、最近访问。全部保存在 SharedPreferences。 */
 class Store(private val ctx: Context) {
     private val prefs = ctx.getSharedPreferences("macang", Context.MODE_PRIVATE)
+    @Volatile private var accountsCache: MutableList<Account>? = null
 
     var theme: String
         get() = prefs.getString("theme", "system") ?: "system"
@@ -42,6 +43,7 @@ class Store(private val ctx: Context) {
     }
 
     fun accounts(): MutableList<Account> {
+        accountsCache?.let { return ArrayList(it) }
         val out = ArrayList<Account>()
         try {
             val arr = JSONArray(prefs.getString("accounts", "[]"))
@@ -55,10 +57,12 @@ class Store(private val ctx: Context) {
                 if (login.isNotBlank()) out.add(Account(login, token, name))
             }
         } catch (_: Exception) {}
+        accountsCache = ArrayList(out)
         return out
     }
 
     private fun saveAccounts(list: List<Account>) {
+        accountsCache = ArrayList(list)
         val arr = JSONArray()
         for (a in list) arr.put(JSONObject().put("login", a.login).put("token", a.token).put("name", a.name))
         prefs.edit().putString("accounts", arr.toString()).apply()

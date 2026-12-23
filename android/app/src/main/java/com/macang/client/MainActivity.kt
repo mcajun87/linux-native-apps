@@ -111,17 +111,18 @@ class MainActivity : Activity() {
 
     fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
-    private var lastNav = 0L
-    private fun navAllowed(): Boolean {
+    private var lastNavKey = ""
+    private var lastNavAt = 0L
+    private fun navAllowed(key: String): Boolean {
         val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastNav < 320L) return false
-        lastNav = now; return true
+        if (key == lastNavKey && now - lastNavAt < 260L) return false
+        lastNavKey = key; lastNavAt = now; return true
     }
-    fun push(s: Scr) { if (!navAllowed()) return; stack.add(s); render() }
+    fun push(s: Scr) { if (!navAllowed(s.toString())) return; stack.add(s); render() }
 
-    fun pop() { if (!navAllowed()) return; if (stack.size > 1) { stack.removeAt(stack.size - 1); render() } }
+    fun pop() { if (!navAllowed("pop")) return; if (stack.size > 1) { stack.removeAt(stack.size - 1); render() } }
 
-    fun openRoot(tab: Int) { if (!navAllowed()) return; stack.clear(); stack.add(Scr.Root(tab)); render() }
+    fun openRoot(tab: Int) { if (!navAllowed("root:$tab")) return; stack.clear(); stack.add(Scr.Root(tab)); render() }
 
     fun toggleTheme() {
         val dark = !store.isDark()
@@ -410,7 +411,7 @@ class MainActivity : Activity() {
     }
 
     fun scrollPage(child: View): View {
-        val sc = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(pal.bg) }
+        val sc = ScrollView(this).apply { isFillViewport = true; setBackgroundColor(pal.bg); overScrollMode = View.OVER_SCROLL_NEVER; isVerticalScrollBarEnabled = false }
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(32))
