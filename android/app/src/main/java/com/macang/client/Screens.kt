@@ -1,6 +1,7 @@
 package com.macang.client
 
 import android.app.DownloadManager
+import android.app.ProgressDialog
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -2328,7 +2329,7 @@ fun MainActivity.emptyStateView(icon: String, title: String, bottom: Boolean = f
     return v
 }
 
-fun MainActivity.showBranchSheet(full: String, current: String, branches: List<String>, onPick: (String) -> Unit) {
+fun MainActivity.showBranchSheet(full: String, current: String, branches: List<String>, defaultBranch: String = current, onPick: (String) -> Unit) {
     val dlg = android.app.Dialog(this)
     val box = Ui.vbox(this, 0, 0)
     box.background = Ui.rounded(this, pal.card, 26f)
@@ -2358,7 +2359,7 @@ fun MainActivity.showBranchSheet(full: String, current: String, branches: List<S
             }
             row.addView(pill)
             row.addView(View(this).also { it.layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-            if (b == current) row.addView(pillText("默认", pal.fgMuted(), pal.card2).also { it.setPadding(dp(8), dp(3), dp(8), dp(3)) })
+            if (b == defaultBranch) row.addView(pillText("默认", pal.fgMuted(), pal.card2).also { it.setPadding(dp(8), dp(3), dp(8), dp(3)) })
             row.addView(Ui.hspace(this, 10))
             val chk = Ui.label(this, if (b == current) "✓" else "", 17f, pal.accent, true)
             chk.layoutParams = LinearLayout.LayoutParams(dp(22), -2)
@@ -2513,26 +2514,530 @@ fun MainActivity.issuesScreen(s: Scr.Issues, g: Int): View {
     return root
 }
 
+private class FlowLayout(ctx: Context) : ViewGroup(ctx) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val width = MeasureSpec.getSize(widthMeasureSpec)
+        val avail = (width - paddingLeft - paddingRight).coerceAtLeast(1)
+        var x = 0
+        var y = paddingTop
+        var rowH = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == View.GONE) continue
+            c.measure(MeasureSpec.makeMeasureSpec(avail, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+            val lp = c.layoutParams as? ViewGroup.MarginLayoutParams
+            val cw = c.measuredWidth + (lp?.leftMargin ?: 0) + (lp?.rightMargin ?: 0)
+            if (x > 0 && x + cw > avail) { x = 0; y += rowH; rowH = 0 }
+            x += cw
+            rowH = maxOf(rowH, c.measuredHeight + (lp?.topMargin ?: 0) + (lp?.bottomMargin ?: 0))
+        }
+        val h = (if (rowH == 0) paddingTop + paddingBottom else y + rowH + paddingBottom)
+        setMeasuredDimension(width, resolveSize(h, heightMeasureSpec))
+    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val avail = (width - paddingLeft - paddingRight).coerceAtLeast(1)
+        var x = paddingLeft
+        var y = paddingTop
+        var rowH = 0
+        for (i in 0 until childCount) {
+            val c = getChildAt(i)
+            if (c.visibility == View.GONE) continue
+            val lp = c.layoutParams as? ViewGroup.MarginLayoutParams
+            val lm = lp?.leftMargin ?: 0; val rm = lp?.rightMargin ?: 0
+            val tm = lp?.topMargin ?: 0; val bm = lp?.bottomMargin ?: 0
+            val cw = c.measuredWidth + lm + rm
+            if (x > paddingLeft && x + cw > paddingLeft + avail) { x = paddingLeft; y += rowH; rowH = 0 }
+            c.layout(x + lm, y + tm, x + lm + c.measuredWidth, y + tm + c.measuredHeight)
+            x += cw
+            rowH = maxOf(rowH, c.measuredHeight + tm + bm)
+        }
+    }
+}
+
+private class WorkflowStatusIcon(ctx: Context, private val status: String, private val conclusion: String, sizeDp: Int = 24) : View(ctx) {
+    init { layoutParams = LinearLayout.LayoutParams(ctx.dp(sizeDp), ctx.dp(sizeDp)) }
+    override fun onDraw(canvas: Canvas) {
+        val s = minOf(width, height).toFloat()
+        val cx = width / 2f; val cy = height / 2f
+        val r = s * 0.36f
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND; strokeWidth = s * 0.11f }
+        val green = 0xFF1F883D.toInt(); val red = 0xFFCF222E.toInt(); val yellow = 0xFFD29922.toInt(); val gray = 0xFF8B949E.toInt()
+        val done = status == "completed"
+        if (done && conclusion == "success") {
+            fill.color = green; canvas.drawCircle(cx, cy, r, fill)
+            stroke.color = Color.WHITE; stroke.strokeWidth = s * 0.12f
+            canvas.drawLine(cx - r * 0.45f, cy + r * 0.02f, cx - r * 0.1f, cy + r * 0.38f, stroke)
+            canvas.drawLine(cx - r * 0.1f, cy + r * 0.38f, cx + r * 0.5f, cy - r * 0.38f, stroke)
+        } else if (done && (conclusion == "failure" || conclusion == "timed_out" || conclusion == "startup_failure")) {
+            fill.color = red; canvas.drawCircle(cx, cy, r, fill)
+            stroke.color = Color.WHITE; stroke.strokeWidth = s * 0.12f
+            canvas.drawLine(cx - r * 0.36f, cy - r * 0.36f, cx + r * 0.36f, cy + r * 0.36f, stroke)
+            canvas.drawLine(cx + r * 0.36f, cy - r * 0.36f, cx - r * 0.36f, cy + r * 0.36f, stroke)
+        } else if (done && conclusion == "cancelled") {
+            fill.color = gray; canvas.drawCircle(cx, cy, r, fill)
+            stroke.color = Color.WHITE; stroke.strokeWidth = s * 0.12f
+            canvas.drawLine(cx - r * 0.36f, cy - r * 0.36f, cx + r * 0.36f, cy + r * 0.36f, stroke)
+            canvas.drawLine(cx + r * 0.36f, cy - r * 0.36f, cx - r * 0.36f, cy + r * 0.36f, stroke)
+        } else if (status == "in_progress") {
+            stroke.color = yellow; stroke.strokeWidth = s * 0.10f; canvas.drawCircle(cx, cy, r * 0.92f, stroke)
+            fill.color = yellow; canvas.drawCircle(cx, cy, r * 0.30f, fill)
+        } else if (status == "queued" || status == "waiting" || status == "pending" || status == "requested") {
+            stroke.color = yellow; stroke.strokeWidth = s * 0.10f; canvas.drawCircle(cx, cy, r * 0.92f, stroke)
+            canvas.drawLine(cx, cy, cx, cy - r * 0.45f, stroke)
+            canvas.drawLine(cx, cy, cx + r * 0.35f, cy + r * 0.2f, stroke)
+        } else {
+            stroke.color = gray; stroke.strokeWidth = s * 0.10f; canvas.drawCircle(cx, cy, r * 0.86f, stroke)
+            if (done) { canvas.drawLine(cx - r * 0.4f, cy, cx + r * 0.4f, cy, stroke) }
+        }
+    }
+}
+
+private fun formatDurationSec(sec: Long): String {
+    val s = sec.coerceAtLeast(0)
+    return when {
+        s < 60 -> "$s 秒"
+        s < 3600 -> { val m = s / 60; val r = s % 60; if (r == 0L) "$m 分钟" else "$m 分 $r 秒" }
+        else -> { val h = s / 3600; val m = (s % 3600) / 60; "$h 小时 $m 分" }
+    }
+}
+
+private fun durationBetween(start: String, end: String): String {
+    val a = U.parseIso(start) ?: return ""
+    val b = U.parseIso(end) ?: return ""
+    return formatDurationSec((b.time - a.time) / 1000)
+}
+
+private fun isRunActive(status: String): Boolean = status != "completed"
+
+fun MainActivity.wfRunStatusText(status: String, conclusion: String, listStyle: Boolean = false): String = when {
+    status == "completed" -> when (conclusion) {
+        "success" -> "成功"; "failure", "timed_out", "startup_failure" -> "失败"
+        "cancelled" -> "已取消"; "skipped" -> "已跳过"; "action_required" -> "需要处理"
+        else -> "已完成"
+    }
+    status == "in_progress" -> if (listStyle) "正在进行" else "进行中"
+    status == "queued" -> "排队中"
+    status == "waiting" -> "等待中"
+    status == "requested" -> "已请求"
+    else -> status.ifBlank { "未知" }
+}
+
+fun MainActivity.wfChip(text: String): TextView {
+    val t = Ui.label(this, text, 12.5f, pal.text2, false)
+    t.setPadding(dp(10), dp(5), dp(10), dp(6))
+    t.background = Ui.rounded(this, pal.card, 100f, pal.border, 1f)
+    t.layoutParams = LinearLayout.LayoutParams(-2, -2).apply { setMargins(0, 0, dp(8), dp(8)) }
+    return t
+}
+
 fun MainActivity.workflowsView(s: Scr.Workflows, g: Int): View {
+    val col = Ui.vbox(this, 0, 0)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载工作流…").also { it.setPadding(0, dp(24), 0, dp(24)) })
+    bg({
+        val obj = Api.obj(this, "/repos/${s.full}/actions/workflows", true)
+        val wfs = obj.ar("workflows")?.objs().orEmpty()
+        val out = ArrayList<Pair<JSONObject, Pair<Long, String>>>()
+        for (w in wfs) {
+            var count = 0L; var latest = ""
+            try {
+                val rid = w.lg("id")
+                val ro = Api.obj(this, "/repos/${s.full}/actions/workflows/$rid/runs?per_page=1")
+                count = ro.lg("total_count")
+                latest = ro.ar("workflow_runs")?.objs()?.firstOrNull()?.s("updated_at").orEmpty()
+            } catch (_: Exception) { latest = w.s("updated_at") }
+            out.add(w to Pair(count, latest))
+        }
+        out
+    }) { list, err ->
+        col.removeAllViews()
+        if (err != null || list == null) { col.addView(errorView(err ?: "加载工作流失败") { render() }.also { it.setPadding(dp(16), dp(16), dp(16), 0) }); return@bg }
+        if (list.isEmpty()) { col.addView(emptyStateView("⚙", "暂无工作流", true)); return@bg }
+        for ((w, stat) in list) {
+            val row = Ui.hbox(this); row.gravity = Gravity.CENTER_VERTICAL
+            row.setBackgroundColor(pal.card)
+            row.setPadding(dp(16), dp(14), dp(16), dp(14))
+            val ic = TextView(this).apply {
+                text = "⑂"; textSize = 19f; setTextColor(pal.fgMuted()); gravity = Gravity.CENTER
+                typeface = AppFonts.get(this@workflowsView, false)
+            }
+            row.addView(ic, LinearLayout.LayoutParams(dp(28), -2))
+            row.addView(Ui.hspace(this, 10))
+            val cc = Ui.vbox(this, 0, 0)
+            cc.addView(Ui.label(this, w.s("name").ifBlank { "未命名工作流" }, 17f, pal.text, true))
+            val latest = stat.second
+            cc.addView(Ui.label(this, "最新: " + (if (latest.isBlank()) "暂无运行" else U.fmtAgo(latest).ifBlank { latest.take(10) }), 13f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, 0) })
+            row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(Ui.label(this, stat.first.toString(), 15f, pal.fgMuted(), false))
+            row.setOnClickListener { push(Scr.Workflow(s.full, w.lg("id"), w.s("name"), w.s("path"))) }
+            col.addView(row, LinearLayout.LayoutParams(-1, -2))
+            val line = View(this); line.setBackgroundColor(pal.border); line.layoutParams = LinearLayout.LayoutParams(-1, 1); col.addView(line)
+        }
+    }
+    return page
+}
+
+fun MainActivity.workflowHasDispatch(full: String, path: String, defaultBranch: String, runs: List<JSONObject>): Boolean {
+    if (runs.any { it.s("event") == "workflow_dispatch" }) return true
+    return try {
+        val c = Api.obj(this, "/repos/$full/contents/$path?ref=$defaultBranch")
+        val raw = c.s("content").replace("\n", "").replace("\r", "")
+        if (raw.isBlank()) return false
+        val txt = String(android.util.Base64.decode(raw, android.util.Base64.DEFAULT))
+        txt.contains("workflow_dispatch")
+    } catch (_: Exception) { false }
+}
+
+fun MainActivity.workflowDetailView(s: Scr.Workflow, g: Int): View {
+    val col = Ui.vbox(this, 0, 0)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载工作流运行记录…").also { it.setPadding(0, dp(24), 0, dp(24)) })
+    bg({
+        val wf = Api.obj(this, "/repos/${s.full}/actions/workflows/${s.id}", true)
+        val ro = Api.obj(this, "/repos/${s.full}/actions/workflows/${s.id}/runs?per_page=30", true)
+        val runs = ro.ar("workflow_runs")?.objs().orEmpty()
+        val repo = try { Api.obj(this, "/repos/${s.full}") } catch (_: Exception) { JSONObject() }
+        val def = repo.s("default_branch", runs.firstOrNull()?.s("head_branch").orEmpty().ifBlank { "main" })
+        val hasDispatch = workflowHasDispatch(s.full, s.path, def, runs)
+        Triple(wf, runs, Pair(def, hasDispatch))
+    }) { data, err ->
+        col.removeAllViews()
+        if (err != null || data == null) { col.addView(errorView(err ?: "加载工作流失败") { render() }.also { it.setPadding(dp(16), dp(14), dp(16), 0) }); return@bg }
+        val (wf, runs, meta) = data
+        val def = meta.first; val hasDispatch = meta.second
+        val name = wf.s("name").ifBlank { s.name }
+        if (hasDispatch) {
+            val banner = Ui.vbox(this, 14, 12)
+            banner.background = Ui.rounded(this, ghBlueSoft(), 12f)
+            banner.addView(Ui.label(this, "此工作流具有 workflow_dispatch 事件触发器。", 14.5f, pal.text, false))
+            banner.addView(Ui.spacer(this, 10))
+            val runTxt = Ui.label(this, "运行工作流", 15f, ghBlue(), true)
+            runTxt.gravity = Gravity.END
+            runTxt.setPadding(dp(8), dp(4), dp(4), dp(4))
+            runTxt.setOnClickListener {
+                if (store.token().isBlank()) showLoginDialog { render() } else loadAndShowWorkflowConfig(s, def)
+            }
+            val wrap = Ui.hbox(this); wrap.gravity = Gravity.END
+            wrap.addView(runTxt)
+            banner.addView(wrap)
+            val bwrap = Ui.vbox(this, 16, 10); bwrap.addView(banner)
+            col.addView(bwrap)
+        } else {
+            col.addView(Ui.spacer(this, dp(6)))
+        }
+        if (runs.isEmpty()) {
+            col.addView(emptyStateView("▶", "还没有运行记录", true))
+        }
+        for (r in runs) {
+            val status = r.s("status"); val concl = r.s("conclusion")
+            val row = Ui.hbox(this); row.gravity = Gravity.TOP
+            row.setBackgroundColor(pal.card)
+            row.setPadding(dp(16), dp(14), dp(12), dp(12))
+            val icWrap = Ui.vbox(this, 0, 2); icWrap.addView(WorkflowStatusIcon(this, status, concl, 23))
+            row.addView(icWrap)
+            row.addView(Ui.hspace(this, 12))
+            val main = Ui.vbox(this, 0, 0)
+            val title = Ui.label(this, r.s("display_title").ifBlank { r.s("name").ifBlank { name } }, 15.5f, pal.text, true)
+            title.maxLines = 2; title.ellipsize = TextUtils.TruncateAt.END
+            main.addView(title)
+            val actor = r.ob("actor")?.s("login").orEmpty().ifBlank { "未知用户" }
+            val kind = if (r.s("event") == "workflow_dispatch") "手动请求" else "提交"
+            val num = r.lg("run_number")
+            main.addView(Ui.label(this, "${r.s("name").ifBlank { name }} #$num（通过 $actor 的$kind）", 13f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, dp(8)) })
+            val chips = FlowLayout(this)
+            val stText = wfRunStatusText(status, concl, true)
+            if (status != "completed") chips.addView(wfChip("◉ $stText"))
+            else {
+                val dur = durationBetween(r.s("run_started_at").ifBlank { r.s("created_at") }, r.s("updated_at"))
+                if (dur.isNotBlank()) chips.addView(wfChip("◷ $dur"))
+            }
+            if (r.s("head_branch").isNotBlank()) chips.addView(wfChip("⑂ ${r.s("head_branch")}"))
+            val ago = U.fmtAgo(r.s("updated_at").ifBlank { r.s("created_at") })
+            if (ago.isNotBlank()) chips.addView(wfChip("▦ $ago"))
+            main.addView(chips)
+            row.addView(main, LinearLayout.LayoutParams(0, -2, 1f))
+            val dots = Ui.label(this, "⋯", 19f, pal.fgMuted(), false)
+            dots.setPadding(dp(6), 0, dp(2), dp(8))
+            dots.setOnClickListener { anchor ->
+                val pm = android.widget.PopupMenu(this, anchor)
+                pm.menu.add("查看运行详情"); pm.menu.add("在浏览器打开")
+                pm.setOnMenuItemClickListener { item ->
+                    if (item.title == "查看运行详情") push(Scr.WorkflowRun(s.full, name, r.lg("id")))
+                    else openBrowser(this, r.s("html_url"))
+                    true
+                }
+                pm.show()
+            }
+            row.addView(dots)
+            row.setOnClickListener { push(Scr.WorkflowRun(s.full, name, r.lg("id"))) }
+            col.addView(row, LinearLayout.LayoutParams(-1, -2))
+            val line = View(this); line.setBackgroundColor(pal.border); line.layoutParams = LinearLayout.LayoutParams(-1, 1); col.addView(line)
+        }
+        if (runs.any { isRunActive(it.s("status")) }) {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (g == gen) render() }, 5000)
+        }
+    }
+    return page
+}
+
+fun MainActivity.loadAndShowWorkflowConfig(s: Scr.Workflow, fallbackBranch: String) {
+    val pd = ProgressDialog.show(this, "", "正在加载分支…", true, false)
+    bg({
+        val repo = try { Api.obj(this, "/repos/${s.full}") } catch (_: Exception) { JSONObject() }
+        val def = repo.s("default_branch", fallbackBranch).ifBlank { fallbackBranch }
+        val branches = try { Api.arr(this, "/repos/${s.full}/branches?per_page=100").objs().map { it.s("name") }.filter { it.isNotBlank() } } catch (_: Exception) { listOf(def) }
+        Triple(def, branches, true)
+    }) { data, err ->
+        try { pd.dismiss() } catch (_: Exception) {}
+        if (err != null || data == null) { toast(err ?: "加载分支失败"); return@bg }
+        showWorkflowConfigSheet(s, data.first, data.second.ifEmpty { listOf(data.first) })
+    }
+}
+
+fun MainActivity.showWorkflowConfigSheet(s: Scr.Workflow, defaultBranch: String, branches: List<String>) {
+    val dlg = android.app.Dialog(this)
+    val box = Ui.vbox(this, 0, 0)
+    box.background = Ui.rounded(this, pal.card, 26f)
+    val handleWrap = Ui.hbox(this); handleWrap.gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP
+    handleWrap.setPadding(0, dp(10), 0, dp(2))
+    val handle = View(this); handle.setBackgroundColor(pal.border)
+    handle.background = Ui.rounded(this, pal.border, 3f)
+    handleWrap.addView(handle, LinearLayout.LayoutParams(dp(40), dp(5)))
+    box.addView(handleWrap, LinearLayout.LayoutParams(-1, -2))
+    val inner = Ui.vbox(this, 20, 10)
+    val head = Ui.hbox(this); head.gravity = Gravity.TOP
+    val close = Ui.label(this, "✕", 22f, pal.text, false)
+    close.setPadding(dp(4), dp(4), dp(14), dp(4))
+    close.setOnClickListener { dlg.dismiss() }
+    head.addView(close)
+    val titles = Ui.vbox(this, 0, 0)
+    titles.addView(Ui.label(this, s.name, 14f, pal.fgMuted(), false))
+    titles.addView(Ui.label(this, "配置工作流", 21f, pal.text, true).also { it.setPadding(0, dp(2), 0, 0) })
+    head.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
+    inner.addView(head)
+    inner.addView(Ui.spacer(this, 18))
+    var selected = if (defaultBranch.isBlank()) (branches.firstOrNull() ?: "main") else defaultBranch
+    val branchRow = Ui.hbox(this); branchRow.gravity = Gravity.CENTER_VERTICAL
+    branchRow.setPadding(dp(2), dp(12), dp(2), dp(12))
+    branchRow.addView(Ui.label(this, "⑂", 19f, pal.fgMuted(), true))
+    branchRow.addView(Ui.hspace(this, 10))
+    val branchText = Ui.label(this, selected, 17f, pal.text, false)
+    branchText.typeface = Typeface.MONOSPACE
+    branchRow.addView(branchText, LinearLayout.LayoutParams(0, -2, 1f))
+    val change = Ui.label(this, "更改", 15f, ghBlue(), true)
+    change.setPadding(dp(10), dp(4), dp(4), dp(4))
+    change.setOnClickListener {
+        showBranchSheet(s.full, selected, branches, defaultBranch) { picked ->
+            selected = picked
+            branchText.text = picked
+        }
+    }
+    branchRow.addView(change)
+    inner.addView(branchRow)
+    inner.addView(Ui.spacer(this, 10))
+    val runBtn = Ui.button(this, "▶  运行工作流", 16f, ghBlue(), ghBlueSoft(), 12f, 18, 14, true, if (pal.dark) 0x9958A6FF.toInt() else 0x990969DA.toInt())
+    runBtn.layoutParams = LinearLayout.LayoutParams(-1, -2)
+    runBtn.setOnClickListener {
+        if (store.token().isBlank()) { dlg.dismiss(); showLoginDialog { render() }; return@setOnClickListener }
+        if (selected.isBlank()) { toast("请选择分支"); return@setOnClickListener }
+        dlg.dismiss()
+        val pd = ProgressDialog.show(this, "", "正在请求运行工作流…", true, false)
+        val ref = selected
+        val gNow = gen
+        Thread {
+            var err: String? = null
+            try {
+                Api.send(this, "POST", "/repos/${s.full}/actions/workflows/${s.id}/dispatches", JSONObject().put("ref", ref))
+            } catch (e: Exception) { err = e.message ?: "请求失败" }
+            runOnUiThread {
+                try { pd.dismiss() } catch (_: Exception) {}
+                if (err != null) { toast(err!!) } else {
+                    Api.clearCache()
+                    toast("已成功请求工作流运行。")
+                    if (gNow == gen) render()
+                }
+            }
+        }.start()
+    }
+    inner.addView(runBtn)
+    box.addView(inner)
+    dlg.setContentView(box)
+    dlg.window?.let { w ->
+        w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        w.setGravity(Gravity.BOTTOM); w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+    dlg.show()
+}
+
+fun MainActivity.workflowRunView(s: Scr.WorkflowRun, g: Int): View {
     val col = Ui.vbox(this, 16, 10)
     val page = scrollPage(col)
-    col.addView(loadingView("正在加载工作流…"))
-    bg({ Api.obj(this, "/repos/${s.full}/actions/workflows") }) { obj, err ->
+    col.addView(loadingView("正在加载运行详情…"))
+    bg({
+        val run = Api.obj(this, "/repos/${s.full}/actions/runs/${s.runId}", true)
+        val jobs = Api.obj(this, "/repos/${s.full}/actions/runs/${s.runId}/jobs?per_page=30", true).ar("jobs")?.objs().orEmpty()
+        Pair(run, jobs)
+    }) { data, err ->
         col.removeAllViews()
-        if (err != null || obj == null) { col.addView(errorView(err ?: "加载工作流失败") { render() }); return@bg }
-        val wfs = obj.ar("workflows")?.objs().orEmpty()
-        if (wfs.isEmpty()) { col.addView(emptyStateView("⚙", "暂无工作流", true)); return@bg }
-        col.addView(Ui.label(this, "共 ${obj.lg("total_count")} 个工作流", 12.5f, pal.fgMuted(), false))
-        for (w in wfs) {
-            val row = Ui.hbox(this); row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(2), dp(13), dp(2), dp(13))
-            row.addView(Ui.label(this, "⚙", 20f, pal.fgMuted(), false)); row.addView(Ui.hspace(this, 12))
+        if (err != null || data == null) { col.addView(errorView(err ?: "加载运行详情失败") { render() }); return@bg }
+        val run = data.first; val jobs = data.second
+        val status = run.s("status"); val concl = run.s("conclusion")
+        val uid = s.full.substringBefore('/'); val repoName = s.full.substringAfter('/')
+        val wfName = run.s("name").ifBlank { s.workflowName }
+        col.addView(Ui.label(this, "▣  $uid / $repoName / $wfName", 13f, pal.fgMuted(), false))
+        col.addView(Ui.label(this, wfName, 25f, pal.text, true).also { it.setPadding(0, dp(8), 0, 0) })
+        col.addView(Ui.label(this, "$wfName #${run.lg("run_number")}", 16f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, dp(12)) })
+        val card = Ui.vbox(this, 16, 14)
+        card.background = Ui.rounded(this, pal.card, 16f, pal.border, 1f)
+        val actor = run.ob("actor")?.s("login").orEmpty().ifBlank { "未知用户" }
+        val event = run.s("event")
+        val kind = if (event == "workflow_dispatch") "手动请求" else "提交"
+        val ago = U.fmtAgo(run.s("created_at").ifBlank { run.s("run_started_at") })
+        card.addView(Ui.label(this, "通过 $actor 在 $ago 的$kind 触发", 14.5f, pal.text2, false))
+        card.addView(Ui.spacer(this, 8))
+        val shaRow = Ui.hbox(this); shaRow.gravity = Gravity.CENTER_VERTICAL
+        val sha = run.s("head_sha").take(7)
+        shaRow.addView(Ui.label(this, "● $sha", 14f, pal.text, true).also { it.typeface = Typeface.MONOSPACE })
+        shaRow.addView(Ui.hspace(this, 10))
+        val branch = run.s("head_branch").orEmpty()
+        if (branch.isNotBlank()) {
+            val bchip = Ui.label(this, "⑂  $branch", 12.5f, pal.fgMuted(), false)
+            bchip.setPadding(dp(10), dp(4), dp(10), dp(4))
+            bchip.background = Ui.rounded(this, pal.card, 100f, pal.border, 1f)
+            shaRow.addView(bchip)
+        }
+        card.addView(shaRow)
+        card.addView(Ui.spacer(this, 12))
+        card.addView(Ui.divider(this, pal))
+        val stats = Ui.hbox(this); stats.gravity = Gravity.TOP
+        stats.setPadding(0, dp(10), 0, 0)
+        val start = run.s("run_started_at").ifBlank { run.s("created_at") }
+        val dur = if (status == "completed") durationBetween(start, run.s("updated_at").ifBlank { run.s("completed_at") })
+        else { val a = U.parseIso(start); if (a != null) formatDurationSec((System.currentTimeMillis() - a.time) / 1000) else "0 秒" }
+        fun statCell(label: String, value: String) {
+            val v = Ui.vbox(this, 0, 0)
+            v.addView(Ui.label(this, label, 12.5f, pal.fgMuted(), false))
+            v.addView(Ui.label(this, value, 14.5f, pal.text, true).also { it.setPadding(0, dp(3), 0, 0) })
+            stats.addView(v, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        statCell("状态", wfRunStatusText(status, concl))
+        statCell("持续时间", dur.ifBlank { "-" })
+        statCell("可计费时间", "-")
+        statCell("项目", repoName)
+        card.addView(stats)
+        col.addView(card)
+        col.addView(Ui.spacer(this, 10))
+        val runningJobs = jobs.count { it.s("status") != "completed" }
+        col.addView(Ui.label(this, "作业", 17f, pal.text, true))
+        col.addView(Ui.label(this, if (runningJobs > 0) "$runningJobs 个运行中" else "${jobs.size} 个作业", 13.5f, pal.fgMuted(), false).also { it.setPadding(0, dp(3), 0, dp(8)) })
+        val jobsCard = Ui.vbox(this, 0, 0)
+        jobsCard.background = Ui.rounded(this, pal.card, 14f, pal.border, 1f)
+        if (jobs.isEmpty()) jobsCard.addView(Ui.label(this, "暂无作业信息", 14f, pal.fgMuted(), false).also { it.setPadding(dp(16), dp(16), dp(16), dp(16)) })
+        for ((i, j) in jobs.withIndex()) {
+            val jr = Ui.hbox(this); jr.gravity = Gravity.CENTER_VERTICAL
+            jr.setPadding(dp(16), dp(13), dp(16), dp(13))
+            val jw = Ui.vbox(this, 0, 1); jw.addView(WorkflowStatusIcon(this, j.s("status"), j.s("conclusion"), 21))
+            jr.addView(jw); jr.addView(Ui.hspace(this, 12))
+            val jc = Ui.vbox(this, 0, 0)
+            jc.addView(Ui.label(this, j.s("name").ifBlank { "作业" }, 16f, pal.text, true))
+            jc.addView(Ui.label(this, wfRunStatusText(j.s("status"), j.s("conclusion")), 13f, pal.fgMuted(), false).also { it.setPadding(0, dp(3), 0, 0) })
+            jr.addView(jc, LinearLayout.LayoutParams(0, -2, 1f))
+            jr.setOnClickListener { push(Scr.WorkflowJob(s.full, wfName, s.runId, j.lg("id"), j.s("name").ifBlank { "作业" })) }
+            jobsCard.addView(jr, LinearLayout.LayoutParams(-1, -2))
+            if (i < jobs.size - 1) { val line = View(this); line.setBackgroundColor(pal.border); line.layoutParams = LinearLayout.LayoutParams(-1, 1).apply { setMargins(dp(16), 0, dp(16), 0) }; jobsCard.addView(line) }
+        }
+        col.addView(jobsCard)
+        if (isRunActive(status)) {
+            col.addView(Ui.spacer(this, 22))
+            val cancelWrap = Ui.hbox(this); cancelWrap.gravity = Gravity.END
+            val cancel = Ui.button(this, "✕  取消工作流", 15f, Color.WHITE, 0xFFCF222E.toInt(), 10f, 18, 12, true)
+            cancel.setOnClickListener {
+                cancel.alpha = 0.5f; cancel.isEnabled = false
+                bg({
+                    Api.send(this, "POST", "/repos/${s.full}/actions/runs/${s.runId}/cancel")
+                    true
+                }) { _, e ->
+                    if (e != null) { cancel.alpha = 1f; cancel.isEnabled = true; toast(e) }
+                    else { toast("已请求取消工作流"); Api.clearCache(); render() }
+                }
+            }
+            cancelWrap.addView(cancel)
+            col.addView(cancelWrap, LinearLayout.LayoutParams(-1, -2))
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (g == gen) render() }, 4000)
+        } else {
+            col.addView(Ui.spacer(this, 20))
+        }
+    }
+    return page
+}
+
+fun MainActivity.workflowJobView(s: Scr.WorkflowJob, g: Int): View {
+    val col = Ui.vbox(this, 16, 10)
+    val page = scrollPage(col)
+    col.addView(loadingView("正在加载作业步骤…"))
+    bg({
+        Api.obj(this, "/repos/${s.full}/actions/jobs/${s.jobId}", true)
+    }) { job, err ->
+        col.removeAllViews()
+        if (err != null || job == null) { col.addView(errorView(err ?: "加载作业失败") { render() }); return@bg }
+        val status = job.s("status"); val concl = job.s("conclusion")
+        val head = Ui.hbox(this); head.gravity = Gravity.CENTER_VERTICAL
+        head.addView(WorkflowStatusIcon(this, status, concl, 22))
+        head.addView(Ui.hspace(this, 10))
+        head.addView(Ui.label(this, wfRunStatusText(status, concl), 15f, pal.text2, true))
+        col.addView(head)
+        col.addView(Ui.spacer(this, 8))
+        val steps = job.ar("steps")?.objs().orEmpty()
+        val card = Ui.vbox(this, 0, 0)
+        card.background = Ui.rounded(this, pal.card, 14f, pal.border, 1f)
+        if (steps.isEmpty()) card.addView(Ui.label(this, "该作业还没有步骤信息", 14f, pal.fgMuted(), false).also { it.setPadding(dp(16), dp(16), dp(16), dp(16)) })
+        for ((i, st) in steps.withIndex()) {
+            val stt = st.s("status"); val sc = st.s("conclusion")
+            val row = Ui.hbox(this); row.gravity = Gravity.TOP
+            row.setPadding(dp(16), dp(13), dp(16), dp(13))
+            val iw = Ui.vbox(this, 0, 1); iw.addView(WorkflowStatusIcon(this, stt, sc, 21))
+            row.addView(iw); row.addView(Ui.hspace(this, 12))
             val cc = Ui.vbox(this, 0, 0)
-            cc.addView(Ui.label(this, w.s("name"), 16f, pal.text, false))
-            cc.addView(Ui.label(this, "最新: " + w.s("updated_at").take(10).ifBlank { "暂无运行" }, 12f, pal.fgMuted(), false))
+            val nm = Ui.label(this, st.s("name").ifBlank { "步骤 ${st.n("number")}" }, 15.5f, if (stt == "completed" || stt == "in_progress") pal.text else pal.fgMuted(), false)
+            nm.typeface = Typeface.MONOSPACE
+            nm.maxLines = 2
+            cc.addView(nm)
+            val sub = when {
+                stt == "completed" -> durationBetween(st.s("started_at"), st.s("completed_at")).ifBlank { "完成" }
+                stt == "in_progress" -> {
+                    val a = U.parseIso(st.s("started_at"))
+                    if (a != null) "${((System.currentTimeMillis() - a.time) / 1000).coerceAtLeast(0)} 秒前启动" else "进行中"
+                }
+                stt == "queued" || stt == "waiting" || stt == "pending" -> "未知"
+                else -> "未知"
+            }
+            cc.addView(Ui.label(this, sub, 13f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, 0) })
             row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(Ui.label(this, w.s("state", "active").let { if (it == "active") "启用" else it }, 12.5f, pal.fgMuted(), false))
-            row.setOnClickListener { toast("工作流：${w.s("name")}") }
-            col.addView(row)
+            if (st.s("html_url").isNotBlank()) row.setOnClickListener { openBrowser(this, st.s("html_url")) }
+            card.addView(row, LinearLayout.LayoutParams(-1, -2))
+            if (i < steps.size - 1) { val line = View(this); line.setBackgroundColor(pal.border); line.layoutParams = LinearLayout.LayoutParams(-1, 1); card.addView(line) }
+        }
+        col.addView(card)
+        if (isRunActive(status)) {
+            col.addView(Ui.spacer(this, 22))
+            val cancelWrap = Ui.hbox(this); cancelWrap.gravity = Gravity.END
+            val cancel = Ui.button(this, "✕  取消工作流", 15f, Color.WHITE, 0xFFCF222E.toInt(), 10f, 18, 12, true)
+            cancel.setOnClickListener {
+                cancel.alpha = 0.5f; cancel.isEnabled = false
+                bg({
+                    Api.send(this, "POST", "/repos/${s.full}/actions/runs/${s.runId}/cancel")
+                    true
+                }) { _, e ->
+                    if (e != null) { cancel.alpha = 1f; cancel.isEnabled = true; toast(e) }
+                    else { toast("已请求取消工作流"); Api.clearCache(); render() }
+                }
+            }
+            cancelWrap.addView(cancel)
+            col.addView(cancelWrap, LinearLayout.LayoutParams(-1, -2))
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (g == gen) render() }, 4000)
+        } else {
+            col.addView(Ui.spacer(this, 20))
         }
     }
     return page

@@ -30,6 +30,9 @@ sealed class Scr {
     data class Commits(val full: String, var branch: String? = null) : Scr()
     data class Issues(val full: String, val isPull: Boolean) : Scr()
     data class Workflows(val full: String) : Scr()
+    data class Workflow(val full: String, val id: Long, val name: String, val path: String) : Scr()
+    data class WorkflowRun(val full: String, val workflowName: String, val runId: Long) : Scr()
+    data class WorkflowJob(val full: String, val workflowName: String, val runId: Long, val jobId: Long, val jobName: String) : Scr()
     data class Agents(val full: String) : Scr()
     data class NewChat(val full: String, var branch: String? = null) : Scr()
     data class Blob(val full: String, val path: String, val ref: String) : Scr()
@@ -147,6 +150,9 @@ class MainActivity : Activity() {
             is Scr.Commits -> commitsView(s, g)
             is Scr.Issues -> issuesScreen(s, g)
             is Scr.Workflows -> workflowsView(s, g)
+            is Scr.Workflow -> workflowDetailView(s, g)
+            is Scr.WorkflowRun -> workflowRunView(s, g)
+            is Scr.WorkflowJob -> workflowJobView(s, g)
             is Scr.Agents -> agentsView(s, g)
             is Scr.NewChat -> newChatView(s, g)
             is Scr.Blob -> blobView(s, g)
@@ -171,6 +177,9 @@ class MainActivity : Activity() {
         is Scr.Commits -> "提交"
         is Scr.Issues -> if (s.isPull) "拉取请求" else "议题"
         is Scr.Workflows -> "工作流"
+        is Scr.Workflow -> s.name
+        is Scr.WorkflowRun -> s.workflowName
+        is Scr.WorkflowJob -> "${s.workflowName} / ${s.jobName}"
         is Scr.Agents -> "智能体会话"
         is Scr.NewChat -> "新会话"
         is Scr.Blob -> s.path.substringAfterLast('/')
@@ -186,6 +195,11 @@ class MainActivity : Activity() {
     fun buildTopbar() {
         topbar.removeAllViews()
         topbar.setBackgroundColor(pal.bg)
+        val curScreen = stack.lastOrNull()
+        if (curScreen is Scr.Workflows || curScreen is Scr.Workflow || curScreen is Scr.WorkflowRun || curScreen is Scr.WorkflowJob) {
+            buildWorkflowTopbar(curScreen)
+            return
+        }
         if (stack.size > 1) {
             val back = IconView(this, "back", pal.text, 22f)
             back.background = Ui.rounded(this, pal.card, 18f, pal.border, 1f)
@@ -222,6 +236,60 @@ class MainActivity : Activity() {
         theme.setOnClickListener { toggleTheme() }
         topbar.addView(theme)
     }
+
+    fun buildWorkflowTopbar(s: Scr) {
+        val back = IconView(this, "back", pal.text, 24f)
+        back.layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+        back.setOnClickListener { pop() }
+        topbar.addView(back)
+        topbar.addView(Ui.hspace(this, 8))
+        val titleText = when (s) {
+            is Scr.Workflows -> "工作流"
+            is Scr.Workflow -> s.name
+            is Scr.WorkflowJob -> "${s.workflowName} / ${s.jobName}"
+            else -> ""
+        }
+        val title = Ui.label(this, titleText, 21f, pal.text, true)
+        title.maxLines = 1
+        title.ellipsize = android.text.TextUtils.TruncateAt.END
+        topbar.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+        val url = when (s) {
+            is Scr.Workflows -> "https://github.com/${s.full}/actions"
+            is Scr.Workflow -> "https://github.com/${s.full}/actions/workflows/${s.path.substringAfterLast('/')}"
+            is Scr.WorkflowRun -> "https://github.com/${s.full}/actions/runs/${s.runId}"
+            is Scr.WorkflowJob -> "https://github.com/${s.full}/actions/runs/${s.runId}"
+            else -> ""
+        }
+        val full = when (s) {
+            is Scr.Workflows -> s.full
+            is Scr.Workflow -> s.full
+            is Scr.WorkflowRun -> s.full
+            is Scr.WorkflowJob -> s.full
+            else -> ""
+        }
+        val share = IconView(this, "share", ghBlue(), 23f)
+        share.layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+        share.setPadding(dp(7), dp(7), dp(7), dp(7))
+        share.setOnClickListener { shareDialog(full, url) }
+        topbar.addView(share)
+        val more = IconView(this, "more", ghBlue(), 23f)
+        more.layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
+        more.setPadding(dp(7), dp(7), dp(7), dp(7))
+        more.setOnClickListener { anchor ->
+            val pm = android.widget.PopupMenu(this, anchor)
+            pm.menu.add("刷新")
+            pm.menu.add("在浏览器打开")
+            pm.setOnMenuItemClickListener { item ->
+                if (item.title == "刷新") { render() } else openBrowser(this, url)
+                true
+            }
+            pm.show()
+        }
+        topbar.addView(more)
+    }
+
+    fun ghBlue(): Int = if (pal.dark) 0xFF58A6FF.toInt() else 0xFF0969DA.toInt()
+    fun ghBlueSoft(): Int = if (pal.dark) 0xFF12263A.toInt() else 0xFFDDF4FF.toInt()
 
     fun buildBottomnav() {
         bottomnav.removeAllViews()

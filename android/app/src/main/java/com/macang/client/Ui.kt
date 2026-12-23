@@ -323,6 +323,18 @@ class IconView(ctx: Context, var name: String, private val color: Int, sizeDp: F
                 line(ex, ey, ex + r * 0.42f, ey - r * 0.06f)
                 line(ex, ey, ex - r * 0.05f, ey - r * 0.45f)
             }
+            "share" -> {
+                canvas.drawCircle(cx - r * 0.8f, cy, r * 0.28f, fill)
+                canvas.drawCircle(cx + r * 0.8f, cy - r * 0.75f, r * 0.28f, fill)
+                canvas.drawCircle(cx + r * 0.8f, cy + r * 0.75f, r * 0.28f, fill)
+                line(cx - r * 0.55f, cy - r * 0.12f, cx + r * 0.55f, cy - r * 0.62f)
+                line(cx - r * 0.55f, cy + r * 0.12f, cx + r * 0.55f, cy + r * 0.62f)
+            }
+            "more" -> {
+                canvas.drawCircle(cx, cy - r * 0.86f, r * 0.24f, fill)
+                canvas.drawCircle(cx, cy, r * 0.24f, fill)
+                canvas.drawCircle(cx, cy + r * 0.86f, r * 0.24f, fill)
+            }
             "back" -> {
                 line(cx + r * 0.5f, cy - r * 0.85f, cx - r * 0.45f, cy)
                 line(cx - r * 0.45f, cy, cx + r * 0.5f, cy + r * 0.85f)
