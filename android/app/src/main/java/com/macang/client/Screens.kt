@@ -795,24 +795,16 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     }
     col.addView(acard)
 
-    // 设置入口：GitHub 官方设置 + 商店设置统一放在「我的」
+    // 统一设置入口：GitHub 官方设置与商店设置合并在同一个设置页
     col.addView(sectionTitle("设置"))
-    val settingsCard = card(14, 4)
-    val githubSettings = Ui.hbox(this)
-    githubSettings.setPadding(0, dp(13), 0, dp(13))
-    githubSettings.addView(Ui.label(this, "GitHub 官方设置", 14.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
-    githubSettings.addView(Ui.label(this, "›", 19f, pal.fgMuted(), false))
-    githubSettings.setOnClickListener { push(Scr.OfficialPage("settings")) }
-    settingsCard.addView(githubSettings)
-    val sd = View(this); sd.setBackgroundColor(pal.border); settingsCard.addView(sd, LinearLayout.LayoutParams(-1, dp(1)))
-    val storeSettings = Ui.hbox(this)
-    storeSettings.setPadding(0, dp(13), 0, dp(13))
-    storeSettings.addView(Ui.label(this, "商店设置", 14.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
-    storeSettings.addView(Ui.label(this, "›", 19f, pal.fgMuted(), false))
-    storeSettings.setOnClickListener { push(Scr.OfficialPage("store_settings")) }
-    settingsCard.addView(storeSettings)
+    val settingsCard = card(14, 0)
+    val settingsRow = Ui.hbox(this)
+    settingsRow.setPadding(dp(14), dp(13), dp(14), dp(13))
+    settingsRow.addView(Ui.label(this, "设置", 14.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+    settingsRow.addView(Ui.label(this, "›", 19f, pal.fgMuted(), false))
+    settingsRow.setOnClickListener { push(Scr.OfficialPage("settings")) }
+    settingsCard.addView(settingsRow)
     col.addView(settingsCard)
-
     // 外观
     col.addView(sectionTitle("外观"))
     val tcard = card(14, 6)

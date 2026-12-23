@@ -163,7 +163,7 @@ fun MainActivity.officialPageView(s: Scr.OfficialPage, g: Int): View {
     val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(8)) }
     val back = ogText("←", 24f, pal.text, false).apply { setPadding(dp(6), dp(2), dp(10), dp(2)); setOnClickListener { pop() } }
     bar.addView(back)
-    val title = when (s.kind) { "hot" -> "热门"; "awesome" -> "精选列表"; "newrepo" -> "新建存储库"; "repos" -> "仓库"; "settings" -> "设置"; "licenses" -> "开源库"; "profile" -> "个人主页"; "starred" -> "已加星标"; "privacy" -> "隐私策略和分析"; "copilot" -> "Copilot"; "applock" -> "应用锁定"; "accounts" -> "帐户"; "codeoptions" -> "代码选项"; "notifications" -> "通知"; "worked it" -> "编辑我的工作"; "issues" -> "议题"; "pulls" -> "拉取请求"; "copilot_filters" -> "筛选器设置"; "copilot_env" -> "Copilot 环境设置"; "store_settings" -> "商店设置"; else -> "" }
+    val title = when (s.kind) { "hot" -> "热门"; "awesome" -> "精选列表"; "newrepo" -> "新建存储库"; "repos" -> "仓库"; "settings" -> "设置"; "licenses" -> "开源库"; "profile" -> "个人主页"; "starred" -> "已加星标"; "privacy" -> "隐私策略和分析"; "copilot" -> "Copilot"; "applock" -> "应用锁定"; "accounts" -> "帐户"; "codeoptions" -> "代码选项"; "notifications" -> "通知"; "worked it" -> "编辑我的工作"; "issues" -> "议题"; "pulls" -> "拉取请求"; "copilot_filters" -> "筛选器设置"; "copilot_env" -> "Copilot 环境设置"; "store_settings" -> "设置"; else -> "" }
     bar.addView(ogText(title, 21f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
     if (s.kind == "repos") {
         val sc = ogText("⌕", 20f, pal.accent, true).apply { setPadding(dp(8), dp(2), dp(8), dp(2)); setOnClickListener { push(Scr.Search) } }
@@ -199,7 +199,7 @@ fun MainActivity.officialPageView(s: Scr.OfficialPage, g: Int): View {
         "pulls" -> ogIssueSearch(body, true)
         "copilot_filters" -> ogCopilotFilters(body)
         "copilot_env" -> ogCopilotEnv(body)
-        "store_settings" -> ogStoreSettings(body)
+        "store_settings" -> ogSettings(body)
     }
     return root
 }
@@ -400,12 +400,15 @@ private data class OgMenu(val icon: String, val color: Int, val label: String, v
 
 
 private fun MainActivity.ogStoreSettings(body: LinearLayout) {
+    body.addView(ogText("商店设置", 24f, pal.text, true).also { it.setPadding(dp(2), 0, 0, dp(12)) })
+    ogStoreSettingsBody(body)
+}
+private fun MainActivity.ogStoreSettingsBody(body: LinearLayout) {
     val platforms = listOf("Android", "Windows", "macOS", "Linux", "所有平台")
     val cats = listOf("全部", "人工智能", "隐私", "网络", "媒体", "社交", "阅读", "工具")
     val layouts = listOf("列表", "网格")
     val langs = listOf("简体中文", "繁體中文", "English")
-    body.addView(ogText("商店设置", 24f, pal.text, true).also { it.setPadding(dp(2), 0, 0, dp(12)) })
-    body.addView(ogSection("默认浏览"))
+    body.addView(ogSection("商店"))
     val card = ogCard(0)
     fun row(title: String, value: String, pick: () -> Unit) {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), dp(13), dp(14), dp(13)); setOnClickListener { pick() } }
@@ -458,6 +461,7 @@ private fun MainActivity.ogSettings(body: LinearLayout) {
     row("隐私策略和分析") { push(Scr.OfficialPage("privacy")) }
     row("开源库") { push(Scr.OfficialPage("licenses")) }
     row("注销") { ksPrefs().edit().remove("recent").apply(); toast("已清除本地浏览记录") }
+    ogStoreSettingsBody(body)
     body.addView(ogText("GitHub Mobile v1.288.0 (959) · 码仓原生", 12f, pal.fgMuted(), false).also { it.gravity = Gravity.CENTER; it.setPadding(0, dp(26), 0, dp(10)) })
 }
 private fun MainActivity.ogLicenses(body: LinearLayout) {
