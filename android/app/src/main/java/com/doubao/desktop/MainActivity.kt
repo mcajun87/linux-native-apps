@@ -83,7 +83,7 @@ class MainActivity : Activity() {
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setBackgroundColor(bg); root.addView(col, FrameLayout.LayoutParams(-1, -1))
         val top = LinearLayout(this); top.gravity = Gravity.CENTER_VERTICAL; top.setPadding(dp(18), dp(14), dp(18), dp(8))
         val logo = tv("豆", 17f, true, Color.WHITE); logo.gravity = Gravity.CENTER; logo.background = round(accent, 12); top.addView(logo, LinearLayout.LayoutParams(dp(36), dp(36)))
-        val title = tv("豆包电脑版", 20f, true); top.addView(title, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10) })
+        val title = tv("豆伴", 20f, true); top.addView(title, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(10) })
         top.addView(pill(if (dark) "浅色" else "深色", false) { getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("theme", if (!dark) "dark" else "light").apply(); recreate() })
         col.addView(top)
         val sv = ScrollView(this); sv.isFillViewport = true; content = LinearLayout(this); content.orientation = LinearLayout.VERTICAL; content.setPadding(dp(16), dp(6), dp(16), dp(16)); sv.addView(content, ViewGroup.LayoutParams(-1, -2)); col.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
@@ -133,7 +133,7 @@ class MainActivity : Activity() {
         if (memories.isEmpty()) mc.addView(tv("暂无长期记忆", 13f, false, muted).apply { setPadding(0, dp(8), 0, 0) })
         content.addView(mc, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
 
-        val ab = cardView(); ab.addView(tv("豆包电脑版 $VERSION · Android 原生版", 16f, true)); ab.addView(tv("澎湃 4 / ColorOS 17 / One UI 9.5 胶囊卡片风格 · 思源黑体随包内置。无 WebView、无系统电源动作。", 13f, false, muted).apply { setPadding(0, dp(6), 0, 0) }); content.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+        val ab = cardView(); ab.addView(tv("豆伴 $VERSION · 豆包第三方客户端（非官方）· Android 原生版", 16f, true)); ab.addView(tv("澎湃 4 / ColorOS 17 / One UI 9.5 胶囊卡片风格 · 思源黑体随包内置。无 WebView、无系统电源动作。", 13f, false, muted).apply { setPadding(0, dp(6), 0, 0) }); content.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         content.addView(action("退出软件", false) { finishAffinity() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
     }
     private fun send(raw: String) {

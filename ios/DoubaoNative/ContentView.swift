@@ -82,7 +82,7 @@ struct ContentView: View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Text("豆").font(.custom("SourceHanSansCN-Bold", size: 17)).foregroundStyle(.white).frame(width: 36, height: 36).background(accent).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                Text("豆包电脑版").font(.custom("SourceHanSansCN-Bold", size: 20)).foregroundStyle(text)
+                Text("豆伴").font(.custom("SourceHanSansCN-Bold", size: 20)).foregroundStyle(text)
                 Spacer()
                 Button(store.theme == "dark" ? "浅色" : "深色") { store.theme = store.theme == "dark" ? "light" : "dark" }
                     .font(.custom("SourceHanSansCN-Bold", size: 13)).foregroundStyle(accent).padding(.horizontal, 14).padding(.vertical, 8).background(soft).clipShape(Capsule())
@@ -184,7 +184,7 @@ struct ContentView: View {
             }
         }
         Card(dark: dark) {
-            Text("豆包电脑版 3.6.1 · iOS 原生版").font(.custom("SourceHanSansCN-Bold", size: 16)).foregroundStyle(text)
+            Text("豆伴 3.6.1 · 豆包第三方客户端（非官方）· iOS 原生版").font(.custom("SourceHanSansCN-Bold", size: 16)).foregroundStyle(text)
             Text("SwiftUI 原生界面，无 WebView；思源黑体随包内置。不包含关机、重启、睡眠、休眠或锁屏。").font(.custom("SourceHanSansCN-Regular", size: 13)).foregroundStyle(muted)
             Button { exit(0) } label: { Text("退出软件").font(.custom("SourceHanSansCN-Bold", size: 15)).foregroundStyle(text).frame(maxWidth: .infinity).padding(.vertical, 12).background(dark ? Color(hex: 0x1A1A20) : .white).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 16).stroke(dark ? Color(hex: 0x2B2B34) : Color(hex: 0xE5E5EC))) }
         }
