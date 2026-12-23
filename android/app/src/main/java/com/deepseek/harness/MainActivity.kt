@@ -35,6 +35,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.*
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.webkit.CookieManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -52,10 +55,10 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val DSH_CLIENT_VERSION = "0.4.0-alpha.1"; const val ACCOUNT_PLATFORM = "https://platform.deepseek.com"; const val ACCOUNT_INFERENCE = "https://api.deepseek.com"; const val VERSION = "6.21.0"; const val TOKEN_LIMIT = 1_048_576L
+        const val PREFS = "dsh_native_prefs"; const val DSH_CLIENT_VERSION = "0.4.0-alpha.1"; const val ACCOUNT_PLATFORM = "https://platform.deepseek.com"; const val ACCOUNT_INFERENCE = "https://api.deepseek.com"; const val VERSION = "6.21.6"; const val TOKEN_LIMIT = 1_048_576L
         data class NativePlugin(val id: String, val name: String, val desc: String, val icon: String, val toolName: String)
         // 对齐官方仓库 packages/llm/llm-deepseek/src/models.ts 的 DEFAULT_MODELS（deepseek-flash / deepseek-v4-pro，上下文 1,048,576）
-        val MODELS = listOf("deepseek-flash" to "DeepSeek-V4.1-Flash", "deepseek-v4-pro" to "DeepSeek-V4-Pro")
+        val MODELS = listOf("deepseek-flash" to "DeepSeek-V4.1-Flash-1214", "deepseek-v4-pro" to "DeepSeek-V4-Pro")
         val NAV = listOf("插件" to "grid", "自动化任务" to "clock", "上下文洞察" to "chart", "技能中枢" to "wand", "记忆系统" to "sparkle", "更多" to "more")
         // 官方仓库 deepseek-ai/deepseek-harness 的真实组合包（packages/util/official-bundles/src/bundles.ts + 各包 locale/zh.json）
         val PLG_OFFICIAL = listOf(
@@ -157,6 +160,7 @@ class MainActivity : Activity() {
     @Volatile private var accountLoginSocket: ServerSocket? = null
     @Volatile private var accountLoginCancelled = false
     private var accountLoginDialog: AlertDialog? = null
+    private var accountLoginWebView: WebView? = null
     private var mainView: LinearLayout? = null
     private var sysTop = 0; private var sysBottom = 0; private var imeBottom = 0
     private fun applyWindowInsets() {
@@ -204,13 +208,14 @@ class MainActivity : Activity() {
         if (privateMode) return privateSession ?: Session("private-" + UUID.randomUUID(), "私密聊天", currentProject, isPrivate = true).also { privateSession = it; currentId = it.id }
         return sessions.firstOrNull { it.id == currentId } ?: Session(UUID.randomUUID().toString(), "新会话", currentProject).also { sessions.add(0, it); currentId = it.id; saveAll() }
     }
+    private fun modelNameOf(id: String, label: String): String { val raw = label.ifBlank { id }; return if (id == "deepseek-flash" && !raw.contains("1214")) raw + "-1214" else raw }
     private fun loadExtras() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
         customModels.clear(); runCatching { val a = JSONArray(p.getString("custom_models", "[]") ?: "[]"); for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; val m = CustomModel(o.optString("name"), o.optString("id"), o.optString("desc")); if (m.name.isNotBlank() && m.id.isNotBlank()) customModels.add(m) } }
         customSkills.clear(); runCatching { val a = JSONArray(p.getString("custom_skills", "[]") ?: "[]"); for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; val n = o.optString("name"); if (n.isNotBlank()) customSkills.add(n to o.optString("desc")) } }
         endpoints.clear(); runCatching { val a = JSONArray(p.getString("endpoints", "[]") ?: "[]"); for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; val e = Endpoint(o.optString("name"), o.optString("base"), o.optString("key")); if (e.name.isNotBlank() && e.base.isNotBlank()) endpoints.add(e) } }
         activeEndpoint = p.getInt("active_endpoint", -1); if (activeEndpoint !in endpoints.indices) activeEndpoint = -1
-        accountModels.clear(); runCatching { val a = JSONArray(p.getString("account_models", "[]") ?: "[]"); for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; val id = o.optString("id"); if (id.isNotBlank()) accountModels.add(id to o.optString("name", id)) } }
+        accountModels.clear(); runCatching { val a = JSONArray(p.getString("account_models", "[]") ?: "[]"); for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; val id = o.optString("id"); if (id.isNotBlank()) accountModels.add(id to modelNameOf(id, o.optString("name", id))) } }
         if (customModelId.isNotBlank() && customModels.none { it.id == customModelId }) customModelId = ""
     }
     private fun saveExtras() {
@@ -1412,7 +1417,7 @@ class MainActivity : Activity() {
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) })
             acc.addView(ar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         } else {
-            acc.addView(tv("登录你的 DeepSeek 付费账号后，直接使用账号额度对话，不需要再填写 API Key。登录会打开系统浏览器完成官方授权，再把令牌保存在本机私有存储。", 11.5f, false, muted).apply { setPadding(0, dp(6), 0, 0) })
+            acc.addView(tv("登录你的 DeepSeek 付费账号后，直接使用账号额度对话，不需要再填写 API Key。登录使用内置的 DeepSeek 官方授权页（手机号 / 邮箱 / 验证码 / 密码 / 微信等方式以官方页面为准），授权完成后令牌只保存在本机私有存储。", 11.5f, false, muted).apply { setPadding(0, dp(6), 0, 0) })
             acc.addView(btn("登录 DeepSeek 账号", true) { startAccountLogin() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         }
         val modeOn = signed && preferAccount()
@@ -1476,7 +1481,7 @@ class MainActivity : Activity() {
         settingRow(ab, "功能改进建议", "通过邮件发送建议或问题反馈") { feedback() }
         settingRow(ab, "开源许可证", "Kotlin · Android SDK · 思源黑体") { infoDialog("开源许可证", "DeepSeek Harness Android 原生版使用以下组件：\n\n· Kotlin / kotlin-stdlib — Apache License 2.0\n· Android SDK / org.json — Android Open Source Project\n· 思源黑体 Source Han Sans — SIL Open Font License 1.1\n\n本应用不包含 WebView、React Native 或网页壳。") }
         settingRow(ab, "使用条款与隐私政策", "本机存储与请求说明") { infoDialog("使用条款与隐私政策", "· 本应用为 DeepSeek Harness 的 Android 原生客户端，不提供模型服务本身\n· 你的 DeepSeek 账号令牌、API Key、Base URL 与系统提示词保存在本机私有存储；退出账号会清除默认服务与所有自定义服务的 Key\n· 对话内容、长期记忆与勾选的插件工具结果仅发送到你配置的模型接口；图片在附加发送时以 Base64 随请求发送\n· 私密聊天只保存在运行内存中，退出即销毁，不写入历史与长期记忆与插件写入；但仍会发送到你配置的模型接口\n· 清除全部会话只删除本机记录，不会删除模型服务商侧的记录") }
-        settingRow(ab, "版本更新记录", "6.19.0 DeepSeek 账号登录：官方 PKCE 浏览器授权、账号令牌直连 Anthropic Messages、API Key 保留") { infoDialog("版本更新记录", "6.19.0（当前）\\n· DeepSeek 账号登录：对照官方 deepseek-account 实现 auth_init/auth_exchange + PKCE，系统浏览器授权后本机回环接收回调，令牌只存本机\n· 账号对话：携带 x-dsh-auth-token / x-client-platform / x-client-version 调用官方 api.deepseek.com/anthropic/v1/messages，无需填写 API Key\n· 账号模型目录：登录后 GET /models 拉取你账号可用的模型并写入模型选择器\n· 工具调用与思考：Anthropic Messages 流式解析 thinking/text/tool_use，本机插件工具按 tool_result 回传，最多 5 轮\n· API Key / 自定义 Base URL 保留，可在设置页切换认证方式或接入其他模型\n\\n" + "6.18.0\\n· 删除假功能：移除硬编码「联想/默认项目」项目工作区、假模式选择、无调度的自动化任务页、假技能中枢、假数据上下文洞察、记忆里的假 Provider/项目档案/记忆空间/技能管理\\n· 记忆：修正为真实本机存储，新增“注入长期记忆”开关，去掉每条记忆伪造的当前时间\\n· 上下文：重做为下一次请求真实会发送的系统提示词/长期记忆/最近消息构成与 token 估算，可清理早期消息\\n· 插件：新增 Android 本机可执行插件运行时——联网搜索、网页读取、长期记忆写入三个工具真实注册到 API tools 并执行，回复下方显示真实调用记录；官方桌面端插件清单改为只读参考，不再出现“安装”误导\\n· 交互修复：顶部记忆胶囊悬浮可拖动并记住位置；生成中可点 ■ 停止；未配 Key 不再清空输入；私密聊天打开照片不再被清空；退出账号清除全部服务 Key；拍照改为全尺寸原图\\n· 移除对话页重复的快速/深度切换与技能注入；帮助/隐私文案同步真实功能\\n\\n" + "6.17.1\\n· 实机状态栏/导航栏安全区、下拉箭头、单色鲸鱼、圆角浮层、深色模式修复") }
+        settingRow(ab, "版本更新记录", "6.21.1 内置官方 DSH 运行时 + 应用内官方登录页 + 模型版本明确到 1214") { infoDialog("版本更新记录", "6.21.1（当前）\n· 登录页改为应用内官方 DeepSeek 授权页（手机号 / 邮箱 / 验证码 / 密码 / 微信等方式由官方页面提供），无需跳出 App 到系统浏览器\n· 模型显示明确版本：DeepSeek-V4.1-Flash-1214（接口模型 ID：deepseek-flash），避免误选旧快照\n\n6.21.0\n· 内置真实官方 DeepSeek Harness SDK 运行时：Node 24.24.0 + 裁剪后的官方 @deepseek-ai/dsh 0.3.0-rc.4（279 个官方包）\n· 账号对话改由官方 SDK stdio JSON-RPC 引擎执行，实时记录官方返回的 token 用量\n\n6.19.0\\n· DeepSeek 账号登录：对照官方 deepseek-account 实现 auth_init/auth_exchange + PKCE，系统浏览器授权后本机回环接收回调，令牌只存本机\n· 账号对话：携带 x-dsh-auth-token / x-client-platform / x-client-version 调用官方 api.deepseek.com/anthropic/v1/messages，无需填写 API Key\n· 账号模型目录：登录后 GET /models 拉取你账号可用的模型并写入模型选择器\n· 工具调用与思考：Anthropic Messages 流式解析 thinking/text/tool_use，本机插件工具按 tool_result 回传，最多 5 轮\n· API Key / 自定义 Base URL 保留，可在设置页切换认证方式或接入其他模型\n\\n" + "6.18.0\\n· 删除假功能：移除硬编码「联想/默认项目」项目工作区、假模式选择、无调度的自动化任务页、假技能中枢、假数据上下文洞察、记忆里的假 Provider/项目档案/记忆空间/技能管理\\n· 记忆：修正为真实本机存储，新增“注入长期记忆”开关，去掉每条记忆伪造的当前时间\\n· 上下文：重做为下一次请求真实会发送的系统提示词/长期记忆/最近消息构成与 token 估算，可清理早期消息\\n· 插件：新增 Android 本机可执行插件运行时——联网搜索、网页读取、长期记忆写入三个工具真实注册到 API tools 并执行，回复下方显示真实调用记录；官方桌面端插件清单改为只读参考，不再出现“安装”误导\\n· 交互修复：顶部记忆胶囊悬浮可拖动并记住位置；生成中可点 ■ 停止；未配 Key 不再清空输入；私密聊天打开照片不再被清空；退出账号清除全部服务 Key；拍照改为全尺寸原图\\n· 移除对话页重复的快速/深度切换与技能注入；帮助/隐私文案同步真实功能\\n\\n" + "6.17.1\\n· 实机状态栏/导航栏安全区、下拉箭头、单色鲸鱼、圆角浮层、深色模式修复") }
         settingRow(ab, "关于 DeepSeek Harness", "Android 原生版 $VERSION") { infoDialog("关于", "DeepSeek Harness Android 原生版\n版本 $VERSION（versionCode ${runCatching { packageManager.getPackageInfo(packageName, 0).versionCode }.getOrDefault(760)}）\n\n纯 Android View + Kotlin 实现，无网页壳。\n界面遵循大圆角分组卡片、低对比描边、Tonal 胶囊筛选与胶囊底部导航，支持浅色/深色主题与 Android 12+ 动态取色。") }
         body.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         val foot = LinearLayout(this); foot.orientation = LinearLayout.HORIZONTAL; foot.setPadding(dp(4), dp(8), dp(4), 0); foot.addView(tv("版本 $VERSION · 思源黑体随包内置", 10.5f, false, muted)); body.addView(foot)
@@ -1975,7 +1980,7 @@ class MainActivity : Activity() {
                 val o = arr.optJSONObject(i) ?: continue
                 val id = o.optString("id", "").trim(); if (id.isEmpty()) continue
                 val label = o.optString("display_name", "").ifBlank { o.optString("name", "") }.ifBlank { id }
-                list.add(id to label)
+                list.add(id to modelNameOf(id, label))
             }
             if (list.isNotEmpty()) {
                 accountModels.clear(); accountModels.addAll(list)
@@ -1989,6 +1994,7 @@ class MainActivity : Activity() {
         accountLoginCancelled = true
         runCatching { accountLoginSocket?.close() }
         accountLoginSocket = null
+        runCatching { accountLoginWebView?.stopLoading(); accountLoginWebView?.destroy() }; accountLoginWebView = null
     }
     private fun startAccountLogin() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
@@ -2016,9 +2022,23 @@ class MainActivity : Activity() {
                 if (authorizeUrl.isEmpty()) throw IllegalStateException("平台未返回授权地址")
                 handler.post {
                     if (accountLoginCancelled) return@post
-                    accountLoginDialog?.setMessage("已打开系统浏览器，请登录并确认授权。\n授权完成后会自动回到本应用，无需手动复制。\n\n授权有效期：${expiresIn / 60} 分钟")
-                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authorizeUrl))) }.onFailure {
-                        cancelAccountLogin(); toast("无法打开系统浏览器：${it.message}"); accountLoginDialog?.dismiss()
+                    runCatching {
+                        val wv = WebView(this@MainActivity)
+                        wv.settings.javaScriptEnabled = true
+                        wv.settings.domStorageEnabled = true
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
+                        wv.webViewClient = WebViewClient()
+                        accountLoginWebView = wv
+                        accountLoginDialog?.setMessage(null)
+                        accountLoginDialog?.setView(wv)
+                        accountLoginDialog?.window?.let { w ->
+                            val dm = resources.displayMetrics
+                            w.setLayout((dm.widthPixels * 0.96f).toInt(), (dm.heightPixels * 0.84f).toInt())
+                        }
+                        wv.loadUrl(authorizeUrl)
+                    }.onFailure {
+                        cancelAccountLogin(); toast("无法打开内置登录页：${it.message}"); accountLoginDialog?.dismiss()
                     }
                 }
                 ss.soTimeout = 15000
@@ -2064,12 +2084,14 @@ class MainActivity : Activity() {
                 p.edit().putString("account_token", token).putString("account_name", name).putBoolean("use_account", true).apply(); DshRuntime.writeAccountCredential(this, token)
                 refreshAccountModels()
                 handler.post {
+                    runCatching { accountLoginWebView?.destroy() }; accountLoginWebView = null
                     runCatching { accountLoginDialog?.dismiss() }; accountLoginDialog = null
                     Toast.makeText(applicationContext, "已登录 DeepSeek 账号：$name", Toast.LENGTH_LONG).show()
                     if (!isFinishing && !isDestroyed) { if (page == 0) page = 7; render() }
                 }
             } catch (e: Throwable) {
                 handler.post {
+                    runCatching { accountLoginWebView?.destroy() }; accountLoginWebView = null
                     runCatching { accountLoginDialog?.dismiss() }; accountLoginDialog = null
                     if (!accountLoginCancelled && !isFinishing && !isDestroyed) infoDialog("登录失败", "DeepSeek 账号登录未完成：\n\n${e.message ?: e.javaClass.simpleName}\n\n请检查网络后重试；也可以继续使用 API Key 接入其他模型。")
                 }

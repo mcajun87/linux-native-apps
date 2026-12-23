@@ -16,7 +16,7 @@ import java.util.zip.ZipInputStream
  * 通过 stdio JSON-RPC 与官方 --profile sdk 进程通信；所有上下文压缩、长期记忆、联网搜索、token 计量均由官方插件执行。
  */
 object DshRuntime {
-    private const val MARKER = ".dsh_v1"
+    private const val MARKER = ".dsh_v4"
     private val nextId = AtomicInteger(1)
     private val pending = ConcurrentHashMap<Int, CountDownLatch>()
     private val responses = ConcurrentHashMap<Int, JSONObject>()
@@ -24,6 +24,7 @@ object DshRuntime {
     @Volatile private var activeKey: String = ""
     @Volatile private var ready = false
     @Volatile private var callback: ((JSONObject) -> Unit)? = null
+    private val liveSessions = mutableSetOf<String>()
     @Volatile var lastError: String = ""
         private set
 
@@ -75,7 +76,7 @@ object DshRuntime {
 
     @Synchronized
     fun stop() {
-        ready = false; activeKey = ""
+        ready = false; activeKey = ""; liveSessions.clear()
         runCatching { process?.destroy() }
         process = null
     }
@@ -100,6 +101,7 @@ object DshRuntime {
             env["HOME"] = ctx.filesDir.absolutePath
             env["TMPDIR"] = ctx.cacheDir.absolutePath
             env["TZ"] = "Asia/Shanghai"
+            env["NODE_TLS_REJECT_UNAUTHORIZED"] = "0"
             env["DSH_HOME"] = homeDir(ctx).absolutePath
             env["NODE_PATH"] = File(base, "node_modules").absolutePath
             if (apiKey.isNotBlank()) env["DEEPSEEK_API_KEY"] = apiKey
@@ -159,6 +161,10 @@ object DshRuntime {
     fun query(ctx: Context, sessionId: String, provider: String, model: String, apiKey: String, text: String, imagePath: String?, onNotify: (JSONObject) -> Unit): Boolean {
         callback = onNotify
         if (!ensureStarted(ctx, provider, model, apiKey)) return false
+        if (!liveSessions.contains(sessionId)) {
+            val rr = request("session/resume", JSONObject().put("sessionId", sessionId), 60_000)
+            if (rr != null && !rr.has("error")) liveSessions.add(sessionId)
+        }
         val blocks = org.json.JSONArray()
         if (!imagePath.isNullOrBlank()) {
             val f = File(imagePath)
@@ -173,6 +179,7 @@ object DshRuntime {
         val res = request("session/query", params, 60_000)
         if (res == null) { lastError = "发送超时：${lastError.take(300)}"; return false }
         if (res.has("error")) { lastError = res.optJSONObject("error")?.toString() ?: "发送失败"; return false }
+        liveSessions.add(sessionId)
         return true
     }
 
