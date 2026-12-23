@@ -63,7 +63,7 @@ class MainActivity : Activity() {
     var searchQuery = ""
     var searchType = "repositories"
 
-    val TABS = arrayOf("主页", "通知", "探索", "商店", "我的")
+    val TABS = arrayOf("主页", "Inbox", "探索", "商店", "我的")
     val TAB_ICONS = arrayOf("book", "chart", "flame", "grid", "user")
     var storeKind = 0
     var storeQuery = ""
@@ -209,7 +209,7 @@ class MainActivity : Activity() {
         topbar.setBackgroundColor(pal.bg)
         topbar.visibility = View.VISIBLE
         val curScreen = stack.lastOrNull()
-        if ((curScreen is Scr.Root && (curScreen.tab == 0 || curScreen.tab == 2 || curScreen.tab == 3)) || curScreen is Scr.KomiPage || curScreen is Scr.OfficialPage) {
+        if ((curScreen is Scr.Root && (curScreen.tab == 0 || curScreen.tab == 1 || curScreen.tab == 2 || curScreen.tab == 3)) || curScreen is Scr.KomiPage || curScreen is Scr.OfficialPage) {
             topbar.visibility = View.GONE
             return
         }

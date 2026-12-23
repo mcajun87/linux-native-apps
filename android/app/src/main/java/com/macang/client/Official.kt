@@ -587,3 +587,138 @@ private fun MainActivity.ogIssueSearch(body: LinearLayout, pull: Boolean) {
         }
     }
 }
+
+// ===== Inbox 多选通知（支持删除） =====
+private val ogSelNotifs = mutableSetOf<String>()
+private var ogInboxCache: List<JSONObject>? = null
+private var ogInboxSelecting = false
+
+fun MainActivity.officialInboxTab(col: LinearLayout, g: Int) {
+    if (store.token().isBlank()) { loginPrompt(col, "登录后查看 Inbox 通知"); return }
+    val selecting = ogInboxSelecting || ogSelNotifs.isNotEmpty()
+    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(10)) }
+    if (selecting) {
+        val close = ogText("✕", 22f, pal.text, false).apply { setPadding(dp(6), dp(2), dp(10), dp(2)); setOnClickListener { ogSelNotifs.clear(); ogInboxSelecting = false; render() } }
+        head.addView(close)
+        head.addView(ogText("${ogSelNotifs.size} 个已选择", 21f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val mark = ogText("○", 21f, pal.fgMuted(), false).apply { setPadding(dp(8), dp(2), dp(8), dp(2)); setOnClickListener { markSelectedRead() } }
+        head.addView(mark)
+        val del = ogText("🗑", 19f, pal.red, true).apply { setPadding(dp(8), dp(2), dp(8), dp(2)); setOnClickListener { deleteSelectedNotifs() } }
+        head.addView(del)
+        val more = ogText("⋮", 22f, pal.text, true).apply { setPadding(dp(8), dp(2), dp(4), dp(2)); setOnClickListener { showInboxMenu(it) } }
+        head.addView(more)
+    } else {
+        head.addView(ogText("Inbox", 27f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+        val sel = ogText("☰", 20f, pal.accent, true).apply { setPadding(dp(8), dp(2), dp(8), dp(2)); setOnClickListener { ogInboxSelecting = true; render() } }
+        head.addView(sel)
+        val filter = ogText("▽", 19f, pal.accent, true).apply { setPadding(dp(8), dp(2), dp(8), dp(2)); setOnClickListener { showInboxFilter() } }
+        head.addView(filter)
+        val rf = ogText("↻", 21f, pal.accent, true).apply { setPadding(dp(8), dp(2), dp(4), dp(2)); setOnClickListener { ogInboxCache = null; Api.clearCache(); render() } }
+        head.addView(rf)
+    }
+    col.addView(head)
+    val cached = ogInboxCache
+    if (cached != null) {
+        renderInboxList(col, cached)
+        return
+    }
+    val load = loadingView("正在加载 Inbox 通知…"); col.addView(load)
+    bg({ Api.arr(this, "/notifications?all=true&per_page=50").objs() }) { list, err ->
+        col.removeView(load)
+        if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { ogInboxCache = null; render() }); return@bg }
+        ogInboxCache = list
+        renderInboxList(col, list)
+    }
+}
+private fun MainActivity.renderInboxList(col: LinearLayout, list: List<JSONObject>) {
+    if (list.isEmpty()) { col.addView(emptyView("Inbox 已清空", "没有通知了")); return }
+    for (n in list) {
+        val id = n.s("id"); val unread = n.optBoolean("unread", false)
+        val sub = n.ob("subject"); val title = sub?.s("title").orEmpty(); val type = sub?.s("type").orEmpty()
+        val repo = n.ob("repository")?.s("full_name").orEmpty()
+        val selected = ogSelNotifs.contains(id)
+        val cardView = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(12), dp(12), dp(12))
+            background = GradientDrawable().apply { setColor(if (selected) Color.parseColor("#DDF1FF") else pal.card); setStroke(dp(1), pal.border) }
+        }
+        // 左侧选择圈
+        val check = ogText(if (selected) "◉" else "○", 22f, if (selected) pal.accent else pal.fgMuted(), false).apply {
+            setPadding(dp(4), dp(8), dp(10), dp(8))
+            setOnClickListener { if (selected) ogSelNotifs.remove(id) else ogSelNotifs.add(id); ogInboxSelecting = true; render() }
+        }
+        cardView.addView(check)
+        val badge = ogText(if (type == "CheckSuite" || n.s("reason") == "ci_activity" || title.contains("failed", true)) "✕" else "●", 14f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(if (type == "CheckSuite" || title.contains("failed", true)) Color.parseColor("#DA3633") else Color.parseColor("#1F883D")); setShape(GradientDrawable.OVAL) }
+        }
+        cardView.addView(badge, LinearLayout.LayoutParams(dp(24), dp(24)).apply { marginEnd = dp(10) })
+        val cc = Ui.vbox(this)
+        val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        top.addView(ogText(repo.ifBlank { "GitHub" }, 12.5f, pal.fgMuted(), false), LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(ogText(U.fmtAgo(n.s("updated_at")), 12f, pal.fgMuted(), false)); cc.addView(top)
+        if (unread) cc.addView(ogText("●", 9f, pal.accent, false).also { it.setPadding(0, dp(2), 0, 0) })
+        cc.addView(ogText(title.ifBlank { "(无标题)" }, 15.5f, pal.text, true).also { it.setPadding(0, dp(3), 0, dp(4)); it.setLineSpacing(dp(1).toFloat(), 1.12f) })
+        val reason = when (n.s("reason")) { "mention" -> "提到了你"; "assign" -> "指派给你"; "review_requested" -> "请求你审查"; "comment" -> "评论"; "subscribed" -> "已订阅"; "state_change" -> "状态变化"; "ci_activity" -> "The run has failed."; else -> n.s("reason") }
+        cc.addView(ogText("◉  $reason", 12.5f, pal.fgMuted(), false))
+        cardView.addView(cc, LinearLayout.LayoutParams(0, -2, 1f))
+        cardView.setOnClickListener {
+            if (ogInboxSelecting || ogSelNotifs.isNotEmpty()) {
+                if (selected) ogSelNotifs.remove(id) else ogSelNotifs.add(id); render()
+            } else openNotification(n)
+        }
+        cardView.setOnLongClickListener { ogInboxSelecting = true; ogSelNotifs.add(id); render(); true }
+        col.addView(cardView, LinearLayout.LayoutParams(-1, -2))
+        val div = View(this); div.setBackgroundColor(pal.border); col.addView(div, LinearLayout.LayoutParams(-1, dp(1)))
+    }
+}
+private fun MainActivity.openNotification(n: JSONObject) {
+    val id = n.s("id")
+    bg({ try { Api.call(this, "PATCH", "/notifications/threads/$id"); true } catch (_: Exception) { false } }) { _, _ -> }
+    val url = n.ob("subject")?.s("url").orEmpty(); val after = url.substringAfter("/repos/", ""); val parts = after.split("/")
+    if (parts.size >= 4) {
+        val full = parts[0] + "/" + parts[1]
+        when (parts[2]) { "pulls" -> push(Scr.Issue(full, parts[3].toIntOrNull() ?: 0, true)); "issues" -> push(Scr.Issue(full, parts[3].toIntOrNull() ?: 0, false)); "commits" -> push(Scr.Commit(full, parts[3])); else -> openRepo(full) }
+    } else { val repo = n.ob("repository")?.s("full_name").orEmpty(); if (repo.isNotBlank()) openRepo(repo) }
+}
+private fun MainActivity.showInboxMenu(anchor: View) {
+    val pm = android.widget.PopupMenu(this, anchor)
+    pm.menu.add(0, 0, 0, "全选"); pm.menu.add(0, 1, 1, "取消全选"); pm.menu.add(0, 2, 2, "删除所选")
+    pm.setOnMenuItemClickListener {
+        when (it.itemId) {
+            0 -> { ogInboxCache?.forEach { n -> ogSelNotifs.add(n.s("id")) }; render() }
+            1 -> { ogSelNotifs.clear(); ogInboxSelecting = false; render() }
+            else -> deleteSelectedNotifs()
+        }
+        true
+    }
+    pm.show()
+}
+private fun MainActivity.showInboxFilter() {
+    AlertDialog.Builder(this).setTitle("筛选 Inbox").setItems(arrayOf("全部通知", "仅未读", "仅失败的工作流", "仅提及我的")) { _, w ->
+        val base = ogInboxCache ?: return@setItems
+        val filtered = when (w) { 1 -> base.filter { it.optBoolean("unread", false) }; 2 -> base.filter { it.ob("subject")?.s("title")?.contains("failed", true) == true }; 3 -> base.filter { it.s("reason") == "mention" }; else -> base }
+        ogInboxCache = filtered; render()
+    }.show()
+}
+private fun MainActivity.markSelectedRead() {
+    val ids = ogSelNotifs.toList(); if (ids.isEmpty()) { toast("请先选择通知"); return }
+    bg({
+        for (id in ids) { try { Api.call(this, "PATCH", "/notifications/threads/$id"); true } catch (_: Exception) { false } }
+        true
+    }) { _, err -> toast(if (err == null) "已标记 ${ids.size} 条为已读" else "操作失败：$err"); ogInboxCache = null; ogSelNotifs.clear(); ogInboxSelecting = false; render() }
+}
+private fun MainActivity.deleteSelectedNotifs() {
+    val ids = ogSelNotifs.toList(); if (ids.isEmpty()) { toast("请先选择要删除的通知"); return }
+    AlertDialog.Builder(this).setTitle("删除通知").setMessage("确定删除所选的 ${ids.size} 条通知吗？将从 Inbox 中移除（GitHub 会标记该线程为完成）。").setPositiveButton("删除") { _, _ ->
+        bg({
+            var ok = 0
+            for (id in ids) { try { Api.call(this, "DELETE", "/notifications/threads/$id"); ok++ } catch (_: Exception) {} }
+            ok
+        }) { ok, err ->
+            if (err != null) toast("删除失败：$err") else {
+                val removed = ogInboxCache?.filterNot { it.s("id") in ids } ?: emptyList()
+                ogInboxCache = removed; ogSelNotifs.clear(); ogInboxSelecting = false
+                toast("已删除 ${ids.size} 条通知"); render()
+            }
+        }
+    }.setNegativeButton("取消", null).show()
+}

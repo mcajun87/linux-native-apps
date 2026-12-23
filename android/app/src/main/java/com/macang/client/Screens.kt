@@ -130,7 +130,7 @@ fun MainActivity.rootView(s: Scr.Root, g: Int): View {
     val col = Ui.vbox(this, 0, 0)
     when (s.tab) {
         0 -> officialHomeTab(col, g)
-        1 -> buildCloudTab(col, g)
+        1 -> officialInboxTab(col, g)
         2 -> officialExploreTab(col, g)
         3 -> buildStoreTab(col, g)
         4 -> buildMeTab(col)
