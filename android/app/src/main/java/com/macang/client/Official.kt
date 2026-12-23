@@ -34,54 +34,84 @@ private fun MainActivity.ogBtn(label: String, primary: Boolean = false, onClick:
 private fun MainActivity.ogSection(t: String): View = ogText(t, 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(16), 0, dp(8)) }
 private fun MainActivity.ogDivider(p: LinearLayout) { val v = View(this); v.setBackgroundColor(pal.border); p.addView(v, LinearLayout.LayoutParams(-1, dp(1))) }
 
-// ===== 主页（活动流 + 我的仓库入口） =====
+// ===== 主页（GitHub 官方「我的工作」布局） =====
+private fun MainActivity.ogPrefBool(k: String, d: Boolean = true) = getSharedPreferences("og_prefs", Context.MODE_PRIVATE).getBoolean(k, d)
+private fun MainActivity.ogPrefSet(k: String, v: Boolean) { getSharedPreferences("og_prefs", Context.MODE_PRIVATE).edit().putBoolean(k, v).apply() }
+private fun MainActivity.ogPrefStr(k: String, d: String = "") = getSharedPreferences("og_prefs", Context.MODE_PRIVATE).getString(k, d) ?: d
+private fun MainActivity.ogPrefSetStr(k: String, v: String) { getSharedPreferences("og_prefs", Context.MODE_PRIVATE).edit().putString(k, v).apply() }
+
 fun MainActivity.officialHomeTab(col: LinearLayout, g: Int) {
     val acc = store.current(); val login = acc?.login ?: ""
-    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(10)) }
-    head.addView(ogText("主页", 26f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
-    val repoBtn = ogText("仓库  ›", 13f, pal.accent, true).apply { setPadding(dp(8), dp(6), dp(8), dp(6)); setOnClickListener { push(Scr.OfficialPage("repos")) } }
-    head.addView(repoBtn); col.addView(head)
-    // 发现快捷
-    col.addView(ogSection("发现"))
-    val quick = ogCard(12)
-    for ((icon, color, title, kind) in listOf(OgQuick("🔥", 0xFFDA3633.toInt(), "热门仓库", "hot"), OgQuick("✨", 0xFF8957E5.toInt(), "精选列表", "awesome"))) {
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8)); setOnClickListener { push(Scr.OfficialPage(kind)) } }
-        val ic = ogText(icon, 20f, Color.WHITE, false).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(color); cornerRadius = dp(8) * 1f } }
-        row.addView(ic, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
-        row.addView(ogText(title, 16f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f)); row.addView(ogText("›", 18f, pal.fgMuted()))
-        quick.addView(row)
+    val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(2), dp(4), dp(8)) }
+    head.addView(ogText("主页", 27f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+    fun topIcon(t: String, onClick: () -> Unit): TextView = ogText(t, 20f, pal.accent, true).apply { setPadding(dp(9), dp(4), dp(9), dp(6)); setOnClickListener { onClick() } }
+    head.addView(topIcon("⌕") { push(Scr.Search) })
+    head.addView(topIcon("↻") { Api.clearCache(); render() })
+    val plus = topIcon("⊕") {}; plus.setOnClickListener { showHomePlusMenu(plus) }; head.addView(plus)
+    if (login.isNotBlank()) head.addView(avatarView(login, login.take(1), 30, true).also { it.setOnClickListener { push(Scr.OfficialPage("profile")) } })
+    col.addView(head)
+    val workTitle = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(8), dp(4), dp(6)) }
+    workTitle.addView(ogText("我的工作", 18f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
+    val more = ogText("···", 20f, pal.fgMuted(), true).apply { setPadding(dp(8), 0, dp(4), dp(6)); setOnClickListener { showHomeMoreMenu(it) } }
+    workTitle.addView(more); col.addView(workTitle)
+    val enabled = ogPrefStr("work_enabled", "issues,pulls,discussions,projects,repos,orgs,starred").split(",").toSet()
+    data class WorkItem(val key: String, val icon: String, val color: Int, val title: String, val action: () -> Unit)
+    val all = listOf(
+        WorkItem("issues", "◎", 0xFF2DA44E.toInt(), "议题") { push(Scr.OfficialPage("issues")) },
+        WorkItem("pulls", "⑂", 0xFF1F883D.toInt(), "拉取请求") { push(Scr.OfficialPage("pulls")) },
+        WorkItem("discussions", "▣", 0xFF8250DF.toInt(), "讨论") { toast("讨论") },
+        WorkItem("projects", "▦", 0xFF57606A.toInt(), "项目") { toast("项目") },
+        WorkItem("repos", "▤", 0xFF57606A.toInt(), "排名靠前的存储库") { push(Scr.OfficialPage("repos")) },
+        WorkItem("orgs", "▥", 0xFFD29922.toInt(), "组织") { toast("暂无组织") },
+        WorkItem("starred", "★", 0xFFD4A72C.toInt(), "已加星标") { push(Scr.OfficialPage("starred")) }
+    )
+    for (w in all.filter { it.key in enabled }) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), dp(11), dp(4), dp(11)); setOnClickListener { w.action() } }
+        val ic = ogText(w.icon, 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(w.color); cornerRadius = dp(8) * 1f } }
+        row.addView(ic, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(14) })
+        row.addView(ogText(w.title, 16f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f)); col.addView(row)
     }
-    col.addView(quick)
-    col.addView(ogSection("活动"))
-    val body = Ui.vbox(this, 0, 0); col.addView(body)
-    col.addView(loadingView("正在加载动态…"))
-    val loader = col.getChildAt(col.childCount - 1)
-    bg({
-        val arr = if (login.isNotBlank()) try { Api.arr(this, "/users/$login/received_events?per_page=30") } catch (_: Exception) { Api.arr(this, "/events?per_page=30") } else Api.arr(this, "/events?per_page=30")
-        arr
-    }) { arr, err ->
-        col.removeView(loader); body.removeAllViews()
-        if (err != null || arr == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
-        val evs = arr.objs()
-        if (evs.isEmpty()) { body.addView(ogText("暂无活动", 14f, pal.fgMuted(), false)); return@bg }
-        for (e in evs.take(20)) {
-            val actor = e.ob("actor")?.s("login") ?: "someone"
-            val repo = e.ob("repo")?.s("name") ?: ""
-            val type = e.s("type")
-            val action = when (type) { "WatchEvent" -> "已向 1 个仓库添加星标"; "ForkEvent" -> "复刻了仓库"; "PushEvent" -> "推送了代码"; "IssuesEvent" -> "更新了议题"; "PullRequestEvent" -> "更新了合并请求"; else -> type.replace("Event", "") }
-            val c = ogCard(12)
-            val tr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-            tr.addView(avatarView(actor, actor.take(1), 32, true)); tr.addView(Ui.hspace(this, 8))
-            tr.addView(ogText("$actor $action", 13.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f)); tr.addView(ogText(U.fmtAgo(e.s("created_at")), 11.5f, pal.fgMuted(), false))
-            c.addView(tr)
-            if (repo.isNotBlank()) {
-                c.addView(ogText(repo, 15f, pal.text, true).also { it.setPadding(0, dp(10), 0, 0); it.setOnClickListener { openRepo(repo) } })
-                c.addView(ogText("查看仓库动态 · 点击打开仓库", 12f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, 0) })
-            }
-            c.setOnClickListener { if (repo.isNotBlank()) openRepo(repo) }
-            col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-        }
+    val div = View(this); div.setBackgroundColor(pal.border); col.addView(div, LinearLayout.LayoutParams(-1, dp(1)).apply { setMargins(dp(4), dp(14), dp(4), dp(14)) })
+    col.addView(ogText("收藏夹", 18f, pal.text, true).also { it.setPadding(dp(4), 0, 0, dp(10)) })
+    col.addView(ogText("将仓库加入收藏夹以便随时快速访问，而无需搜索", 14f, pal.fgMuted(), false).also { it.setPadding(dp(4), 0, 0, dp(12)) })
+    val add = ogBtn("添加收藏", false) { showAddFavoriteDialog() }; add.layoutParams = LinearLayout.LayoutParams(-1, -2); col.addView(add)
+    col.addView(ogText("快捷链接", 18f, pal.text, true).also { it.setPadding(dp(4), dp(24), 0, dp(6)) })
+    val links = ogCard(0)
+    for ((t, kind) in listOf("创建议题" to "issue", "新建存储库" to "newrepo", "已加星标" to "starred", "热门仓库" to "hot")) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { if (kind == "issue") showCreateIssueDialog() else push(Scr.OfficialPage(kind)) } }
+        row.addView(ogText("›", 18f, pal.accent, true), LinearLayout.LayoutParams(dp(22), -2)); row.addView(ogText(t, 14.5f, pal.accent, false)); links.addView(row); ogDivider(links)
     }
+    col.addView(links)
+    col.addView(Ui.spacer(this, 70))
+    val fab = ogText("☁  新建会话", 14f, Color.WHITE, true).apply { setPadding(dp(14), dp(11), dp(14), dp(11)); background = GradientDrawable().apply { setColor(Color.parseColor("#1F2328")); cornerRadius = dp(4) * 1f }; setOnClickListener { if (login.isBlank()) showLoginDialog { render() } else push(Scr.Agents(login)) } }
+    col.addView(fab, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END; rightMargin = dp(4) })
+}
+private fun MainActivity.showHomePlusMenu(anchor: View) {
+    val pm = android.widget.PopupMenu(this, anchor); pm.menu.add(0, 0, 0, "◎  创建议题"); pm.menu.add(0, 1, 1, "▤  新建存储库")
+    pm.setOnMenuItemClickListener { if (it.itemId == 0) showCreateIssueDialog() else push(Scr.OfficialPage("newrepo")); true }; pm.show()
+}
+private fun MainActivity.showHomeMoreMenu(anchor: View) {
+    val pm = android.widget.PopupMenu(this, anchor); pm.menu.add(0, 0, 0, "编辑我的工作"); pm.setOnMenuItemClickListener { push(Scr.OfficialPage("workedit")); true }; pm.show()
+}
+private fun MainActivity.showAddFavoriteDialog() {
+    val input = EditText(this).apply { hint = "owner/repo"; setText("mcajun87/linux-native-apps") }
+    val box = FrameLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(input) }
+    AlertDialog.Builder(this).setTitle("添加收藏").setMessage("输入仓库完整名称 owner/repo").setView(box).setPositiveButton("添加") { _, _ ->
+        val f = input.text.toString().trim().ifBlank { "mcajun87/linux-native-apps" }
+        val l = ksList("favs"); if (!l.contains(f)) l.add(f); ksSaveList("favs", l)
+        toast("已添加到收藏夹"); render()
+    }.setNegativeButton("取消", null).show()
+}
+private fun MainActivity.showCreateIssueDialog() {
+    if (store.token().isBlank()) { toast("请先登录 GitHub"); return }
+    val box = Ui.vbox(this, 20, 8)
+    val repo = EditText(this).apply { hint = "仓库 owner/repo"; setSingleLine(true) }; val title = EditText(this).apply { hint = "议题标题"; setSingleLine(true) }; val desc = EditText(this).apply { hint = "描述"; minLines = 3 }
+    box.addView(repo); box.addView(title); box.addView(desc)
+    AlertDialog.Builder(this).setTitle("创建议题").setView(box).setPositiveButton("创建") { _, _ ->
+        val r = repo.text.toString().trim(); val t = title.text.toString().trim()
+        if (r.isBlank() || t.isBlank()) { toast("请填写仓库和标题"); return@setPositiveButton }
+        bg({ Api.send(this, "POST", "/repos/$r/issues", JSONObject().put("title", t).put("body", desc.text.toString())) }) { _, err -> toast(if (err == null) "议题已创建" else "创建失败：$err") }
+    }.setNegativeButton("取消", null).show()
 }
 
 // ===== 探索 =====
@@ -133,7 +163,7 @@ fun MainActivity.officialPageView(s: Scr.OfficialPage, g: Int): View {
     val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(8)) }
     val back = ogText("←", 24f, pal.text, false).apply { setPadding(dp(6), dp(2), dp(10), dp(2)); setOnClickListener { pop() } }
     bar.addView(back)
-    val title = when (s.kind) { "hot" -> "热门"; "awesome" -> "精选列表"; "newrepo" -> "新建存储库"; "repos" -> "仓库"; "settings" -> "设置"; "licenses" -> "开源库"; "profile" -> "个人主页"; "starred" -> "已加星标"; else -> "" }
+    val title = when (s.kind) { "hot" -> "热门"; "awesome" -> "精选列表"; "newrepo" -> "新建存储库"; "repos" -> "仓库"; "settings" -> "设置"; "licenses" -> "开源库"; "profile" -> "个人主页"; "starred" -> "已加星标"; "privacy" -> "隐私策略和分析"; "copilot" -> "Copilot"; "applock" -> "应用锁定"; "accounts" -> "帐户"; "codeoptions" -> "代码选项"; "notifications" -> "通知"; "worked it" -> "编辑我的工作"; "issues" -> "议题"; "pulls" -> "拉取请求"; else -> "" }
     bar.addView(ogText(title, 21f, pal.text, true), LinearLayout.LayoutParams(0, -2, 1f))
     if (s.kind == "repos") {
         val sc = ogText("⌕", 20f, pal.accent, true).apply { setPadding(dp(8), dp(2), dp(8), dp(2)); setOnClickListener { push(Scr.Search) } }
@@ -158,6 +188,15 @@ fun MainActivity.officialPageView(s: Scr.OfficialPage, g: Int): View {
         "licenses" -> ogLicenses(body)
         "profile" -> ogProfile(body, g)
         "starred" -> ogStarred(body, g)
+        "privacy" -> ogPrivacy(body)
+        "copilot" -> ogCopilot(body)
+        "applock" -> ogAppLock(body)
+        "accounts" -> ogAccounts(body)
+        "codeoptions" -> ogCodeOptions(body)
+        "notifications" -> ogNotifications(body)
+        "worked it" -> ogWorkEdit(body)
+        "issues" -> ogIssueSearch(body, false)
+        "pulls" -> ogIssueSearch(body, true)
     }
     return root
 }
@@ -363,21 +402,19 @@ private fun MainActivity.ogSettings(body: LinearLayout) {
         v.addView(ogText(t, 16f, pal.text, false)); if (sub.isNotBlank()) v.addView(ogText(sub, 13f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, 0) })
         c.addView(v); ogDivider(c); body.addView(c)
     }
-    sec("通知"); row("通知选项") { toast("通知选项") }
+    sec("通知"); row("通知选项") { push(Scr.OfficialPage("notifications")) }
     sec("常规")
-    row("主题", when (store.theme) { "light" -> "浅色"; "dark" -> "深色"; else -> "跟随系统" }) {
-        AlertDialog.Builder(this).setTitle("主题").setItems(arrayOf("浅色", "深色", "跟随系统")) { _, w -> store.theme = arrayOf("light", "dark", "system")[w]; recreate() }.show()
-    }
-    row("代码选项") { toast("代码字体与行号") }
-    row("语言", "跟随系统") { AlertDialog.Builder(this).setTitle("语言").setItems(arrayOf("简体中文", "繁體中文", "English")) { _, w -> ksSetStr("lang", listOf("zh", "tw", "en")[w]); toast("已切换商店语言"); render() }.show() }
-    row("帐户") { if (store.current() != null) showLoginDialog { render() } else showLoginDialog { render() } }
-    row("应用锁定") { toast("应用锁定") }
-    sec("订阅"); row("Copilot", "Copilot Free") { toast("Copilot Free · 在探索页进入 Copilot") }
+    row("主题", when (store.theme) { "light" -> "浅色"; "dark" -> "深色"; else -> "跟随系统" }) { ogRadioSheet("主题", listOf("浅色", "深色", "跟随系统"), when (store.theme) { "light" -> 0; "dark" -> 1; else -> 2 }) { w -> store.theme = arrayOf("light", "dark", "system")[w]; recreate() } }
+    row("代码选项") { push(Scr.OfficialPage("codeoptions")) }
+    row("语言", "跟随系统") { ogLanguageSheet() }
+    row("帐户") { push(Scr.OfficialPage("accounts")) }
+    row("应用锁定") { push(Scr.OfficialPage("applock")) }
+    sec("订阅"); row("Copilot", "Copilot Free") { push(Scr.OfficialPage("copilot")) }
     sec("更多选项")
     row("分享反馈") { openBrowser(this, "https://github.com/mcajun87/linux-native-apps/issues") }
     row("获取帮助") { openBrowser(this, "https://docs.github.com") }
     row("服务条款") { openBrowser(this, "https://docs.github.com/site-policy/github-terms/github-terms-of-service") }
-    row("隐私策略和分析") { openBrowser(this, "https://docs.github.com/site-policy/privacy-policies/github-privacy-statement") }
+    row("隐私策略和分析") { push(Scr.OfficialPage("privacy")) }
     row("开源库") { push(Scr.OfficialPage("licenses")) }
     row("注销") { ksPrefs().edit().remove("recent").apply(); toast("已清除本地浏览记录") }
     body.addView(ogText("GitHub Mobile v1.288.0 (959) · 码仓原生", 12f, pal.fgMuted(), false).also { it.gravity = Gravity.CENTER; it.setPadding(0, dp(26), 0, dp(10)) })
@@ -404,5 +441,149 @@ private fun MainActivity.ogStarred(body: LinearLayout, g: Int) {
         val items = arr.objs()
         if (items.isEmpty()) { body.addView(ogText("还没有加星标的仓库", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(30), 0, dp(30)) }); return@bg }
         for (r in items) body.addView(ogRepoCard(r, false, g), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+    }
+}
+
+// ===== 新增官方页面 =====
+private fun MainActivity.ogSwitchRow(parent: LinearLayout, title: String, sub: String = "", key: String, def: Boolean = true) {
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(12), dp(2), dp(12)) }
+    val cc = Ui.vbox(this); cc.addView(ogText(title, 15.5f, pal.text, false))
+    if (sub.isNotBlank()) cc.addView(ogText(sub, 12.5f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, 0); it.setLineSpacing(dp(2).toFloat(), 1.12f) })
+    row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f))
+    val sw = Switch(this).apply { isChecked = ogPrefBool(key, def); setOnCheckedChangeListener { _, v -> ogPrefSet(key, v) } }
+    row.addView(sw); parent.addView(row, LinearLayout.LayoutParams(-1, -2))
+}
+private fun MainActivity.ogRadioSheet(title: String, options: List<String>, selected: Int, onPick: (Int) -> Unit) {
+    val dlg = android.app.Dialog(this); val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(22), dp(12), dp(22), dp(22)); background = GradientDrawable().apply { setColor(pal.card); setCornerRadius(dp(18) * 1f) } }
+    val handle = View(this).apply { background = GradientDrawable().apply { setColor(Color.parseColor("#C9CCD1")); cornerRadius = dp(2) * 1f } }
+    box.addView(handle, LinearLayout.LayoutParams(dp(42), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(16) })
+    val th = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(10)) }
+    th.addView(ogText("✕", 18f, pal.text, false).also { it.setPadding(0, dp(4), dp(16), dp(4)); it.setOnClickListener { dlg.dismiss() } })
+    th.addView(ogText(title, 18f, pal.text, true)); box.addView(th)
+    for ((i, opt) in options.withIndex()) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); setOnClickListener { dlg.dismiss(); onPick(i) } }
+        row.addView(ogText(opt, 15.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(ogText(if (i == selected) "◉" else "○", 20f, if (i == selected) pal.accent else pal.fgMuted(), false)); box.addView(row)
+    }
+    dlg.setContentView(box); dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); dlg.window?.setGravity(Gravity.BOTTOM); dlg.window?.setLayout(-1, -2); dlg.show()
+}
+private fun MainActivity.ogLanguageSheet() {
+    val opts = listOf("跟随系统", "English", "Español", "Português (Brasil)", "日本語", "简体中文", "繁體中文", "Deutsch", "한국어")
+    val keys = listOf("", "en", "es", "pt", "ja", "zh", "tw", "de", "ko")
+    val cur = keys.indexOf(ksStr("lang", "zh")).coerceAtLeast(0)
+    ogRadioSheet("语言", opts, cur) { w -> if (keys[w] == "tw") ksSetStr("lang", "tw") else ksSetStr("lang", if (keys[w] == "zh" || keys[w].isBlank()) "zh" else "en"); toast("语言已更新"); render() }
+}
+private fun MainActivity.ogPrivacy(body: LinearLayout) {
+    body.addView(ogText("可选活动数据跟踪", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(4), 0, dp(8)) })
+    ogSwitchRow(body, "发送故障报告", key = "privacy_crash", def = true); ogSwitchRow(body, "发送分析", key = "privacy_analytics", def = true)
+    body.addView(ogText("${displayName()} 收集故障报告和分析事件，以诊断、分析和修复应用相关问题，并继续改进功能。有关详细信息，请参阅隐私声明。", 13.5f, pal.fgMuted(), false).also { it.setPadding(0, dp(10), 0, dp(16)); it.setLineSpacing(dp(2).toFloat(), 1.2f) })
+    ogDivider(body)
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(16), 0, dp(16)); setOnClickListener { openBrowser(this@ogPrivacy, "https://docs.github.com/site-policy/privacy-policies/github-privacy-statement") } }
+    row.addView(ogText("隐私政策", 16f, pal.text, false)); body.addView(row)
+}
+private fun MainActivity.displayName(): String = "码仓"
+private fun MainActivity.ogCopilot(body: LinearLayout) {
+    val login = store.current()?.login ?: "未登录"
+    body.addView(ogText("订阅", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(8), 0, dp(8)) })
+    body.addView(ogText("Copilot Free", 26f, pal.text, true)); body.addView(ogText("$login 的激活许可证", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(6), 0, dp(14)) })
+    ogDivider(body); body.addView(ogText("用量", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(16), 0, dp(8)) })
+    for ((t, pct) in listOf("代码补全" to 50, "聊天消息" to 60)) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, dp(14)) }
+        row.addView(ogText(t, 16f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f)); row.addView(ogText("已用 $pct%  ◔", 15f, pal.text, false)); body.addView(row)
+    }
+    val up = ogBtn("升级计划", false) { openBrowser(this, "https://github.com/features/copilot/plans") }
+    up.background = GradientDrawable().apply { setColor(Color.parseColor("#DDF4FF")); setCornerRadius(dp(9) * 1f); setStroke(dp(1), Color.parseColor("#54AEFF")) }; up.setTextColor(Color.parseColor("#0969DA")); up.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }; body.addView(up)
+    body.addView(ogText("升级 Copilot 计划，获得更高的用量上限、高级模型、AI 审阅功能等。", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(12), 0, dp(14)); it.setLineSpacing(dp(2).toFloat(), 1.18f) })
+    ogDivider(body); body.addView(ogText("关于", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(16), 0, dp(8)) })
+    for ((t, u) in listOf("Copilot Free" to "https://github.com/features/copilot", "Copilot" to "https://github.com/features/copilot", "隐私策略" to "https://docs.github.com/site-policy/privacy-policies/github-privacy-statement", "Copilot 条款" to "https://docs.github.com/site-policy/github-terms/github-terms-for-additional-products-and-features")) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, dp(14)); setOnClickListener { openBrowser(this@ogCopilot, u) } }
+        row.addView(ogText(t, 16f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f)); row.addView(ogText("›", 18f, pal.fgMuted(), false)); body.addView(row)
+    }
+    body.addView(ogText("Copilot Free 和 Pro 可能会显示与公共代码匹配的代码建议，我们可能会使用你的数据来改进产品。你可以随时更改这些设置。", 13f, pal.fgMuted(), false).also { it.setPadding(0, dp(20), 0, dp(10)); it.setLineSpacing(dp(2).toFloat(), 1.18f) })
+}
+private fun MainActivity.ogAppLock(body: LinearLayout) {
+    ogSwitchRow(body, "使用设备凭据解锁应用", key = "app_lock", def = false)
+    ogDivider(body)
+    body.addView(ogText("开启后，启动或返回码仓时需要验证设备锁屏凭据（PIN / 图案 / 指纹）。", 13.5f, pal.fgMuted(), false).also { it.setPadding(0, dp(20), 0, 0) })
+}
+private fun MainActivity.ogAccounts(body: LinearLayout) {
+    body.addView(ogText("帐户", 24f, pal.text, true).also { it.setPadding(0, 0, 0, dp(10)) })
+    for (a in store.accounts()) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); setOnClickListener { store.currentLogin = a.login; Api.clearCache(); toast("已切换到 @${a.login}"); render() } }
+        row.addView(avatarView(a.login, a.login.take(1), 40, true)); row.addView(Ui.hspace(this, 12))
+        val cc = Ui.vbox(this); cc.addView(ogText(a.login, 16f, pal.text, false)); cc.addView(ogText("● 已登录" + if (a.login == store.current()?.login) " · 当前" else "", 12f, pal.fgMuted(), false))
+        row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f))
+        if (a.login == store.current()?.login) row.addView(ogText("◉", 20f, pal.accent, true)); body.addView(row); ogDivider(body)
+    }
+    val add = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(16), 0, dp(16)); setOnClickListener { showLoginDialog { render() } } }
+    add.addView(ogText("＋", 20f, pal.accent, true), LinearLayout.LayoutParams(dp(32), -2)); add.addView(ogText("添加帐户", 16f, pal.accent, true)); body.addView(add)
+    body.addView(ogText("点按帐户可切换；长按可移除（在“我的”页退出登录）", 12.5f, pal.fgMuted(), false).also { it.setPadding(0, dp(14), 0, 0) })
+}
+private fun MainActivity.ogCodeOptions(body: LinearLayout) {
+    ogSwitchRow(body, "可滚动文件路径", key = "code_scroll_path", def = true)
+    ogSwitchRow(body, "显示行号", key = "code_line_numbers", def = true)
+    ogSwitchRow(body, "始终使用深色主题", key = "code_dark", def = false)
+    ogSwitchRow(body, "覆盖系统字体大小", key = "code_font_override", def = true)
+    val sr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(8)) }
+    sr.addView(ogText("A", 13f, pal.text, false)); val sb = SeekBar(this).apply { max = 6; progress = 3; layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(8), 0, dp(8), 0) } }; sr.addView(sb); sr.addView(ogText("A", 20f, pal.text, false)); body.addView(sr)
+    ogSwitchRow(body, "换行", key = "code_wrap", def = true)
+    ogDivider(body); body.addView(ogText("预览", 16f, pal.text, true).also { it.setPadding(0, dp(16), 0, dp(8)) })
+    val pre = ogCard(12)
+    pre.addView(ogText("▾  .n/code-scanning/new/README.md", 12.5f, pal.text, false).also { it.typeface = Typeface.MONOSPACE; it.setPadding(0, 0, 0, dp(8)) })
+    val code = "1  def fibonacci(n)\n2    # A long comment demonstrating\n3    return n if (0..1).include? n\n4    (fibonacci(n-1) + fibonacci(n-2))\n5  end"
+    pre.addView(ogText(code, 13f, Color.parseColor("#CF222E"), false).also { it.typeface = Typeface.MONOSPACE; it.setLineSpacing(dp(2).toFloat(), 1.2f) })
+    body.addView(pre)
+}
+private fun MainActivity.ogNotifications(body: LinearLayout) {
+    body.addView(ogText("常规", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(8), 0, dp(6)) })
+    val sys = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(12)); setOnClickListener { toast("系统通知设置") } }
+    val sc = Ui.vbox(this); sc.addView(ogText("系统选项", 15.5f, pal.text, false)); sc.addView(ogText("配置此设备的通知", 12.5f, pal.fgMuted(), false))
+    sys.addView(sc, LinearLayout.LayoutParams(0, -2, 1f)); sys.addView(ogText("⚙", 20f, pal.fgMuted(), false)); body.addView(sys)
+    ogSwitchRow(body, "工作时间", "关", "notif_work", false)
+    ogDivider(body); body.addView(ogText("推送通知类型", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(16), 0, dp(6)) })
+    for ((t, k, d) in listOf(Triple("直接提及", "n_mention", true), Triple("已请求审核", "n_review", true), Triple("已分配", "n_assigned", true), Triple("部署审查", "n_deploy", true), Triple("拉取请求审查", "n_pr", true), Triple("工作流运行", "n_workflow", true), Triple("仅失败的工作流", "n_failed", false))) ogSwitchRow(body, t, key = k, def = d)
+    ogDivider(body); body.addView(ogText("实时通知", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(16), 0, dp(6)) })
+    ogSwitchRow(body, "云会话更新", "云会话更新需要 Android 16 或更高版本。如果使用较旧版本，仍将收到智能体的进度通知", "n_cloud", true)
+    ogSwitchRow(body, "远程会话更新", "远程会话更新需要 Android 16 或更高版本。如果使用较旧版本，仍将收到远程控制会话的进度通知", "n_remote", true)
+    ogDivider(body); body.addView(ogText("滑动选项", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(16), 0, dp(6)) })
+    for ((t, sub, action) in listOf(Triple("向左滑动", "标记为完成", "标记为完成"), Triple("向右滑动", "取消订阅", "取消订阅"))) {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(12), 0, dp(8)) }
+        val cc = Ui.vbox(this); cc.addView(ogText(t, 15.5f, pal.text, false)); cc.addView(ogText(sub, 12.5f, pal.fgMuted(), false)); row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f))
+        row.addView(ogText("更改", 14f, pal.accent, true).also { it.setOnClickListener { AlertDialog.Builder(this).setTitle(t).setItems(arrayOf("标记为完成", "取消订阅", "不操作")) { _, _ -> toast("已更新：$action") }.show() } }); body.addView(row)
+    }
+}
+private fun MainActivity.ogWorkEdit(body: LinearLayout) {
+    val all = listOf("issues" to Triple("◎", 0xFF2DA44E.toInt(), "议题"), "pulls" to Triple("⑂", 0xFF1F883D.toInt(), "拉取请求"), "discussions" to Triple("▣", 0xFF8250DF.toInt(), "讨论"), "projects" to Triple("▦", 0xFF57606A.toInt(), "项目"), "repos" to Triple("▤", 0xFF57606A.toInt(), "排名靠前的存储库"), "orgs" to Triple("▥", 0xFFD29922.toInt(), "组织"), "starred" to Triple("★", 0xFFD4A72C.toInt(), "已加星标"))
+    val enabled = ogPrefStr("work_enabled", "issues,pulls,discussions,projects,repos,orgs,starred").split(",").toMutableSet()
+    body.addView(ogText("编辑我的工作", 24f, pal.text, true).also { it.setPadding(0, 0, 0, dp(10)) })
+    for ((key, info) in all) {
+        val (icon, color, title) = info
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)) }
+        val cb = CheckBox(this).apply { isChecked = key in enabled; setOnCheckedChangeListener { _, v -> if (v) enabled.add(key) else enabled.remove(key) } }
+        row.addView(cb, LinearLayout.LayoutParams(dp(36), dp(36)))
+        val ic = ogText(icon, 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(color); cornerRadius = dp(8) * 1f } }
+        row.addView(ic, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(14) })
+        row.addView(ogText(title, 16f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f)); row.addView(ogText("⠿", 18f, pal.fgMuted(), false)); body.addView(row)
+    }
+    val save = ogBtn("保存", true) { ogPrefSetStr("work_enabled", enabled.joinToString(",")); toast("已保存"); pop() }; save.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) }; body.addView(save)
+}
+private fun MainActivity.ogIssueSearch(body: LinearLayout, pull: Boolean) {
+    if (store.token().isBlank()) { body.addView(loginPromptView("登录后查看${if (pull) "拉取请求" else "议题"}")); return }
+    body.addView(ogText(if (pull) "拉取请求" else "议题", 24f, pal.text, true).also { it.setPadding(0, 0, 0, dp(10)) })
+    val load = loadingView("正在加载…"); body.addView(load)
+    bg({ Api.obj(this, "/search/issues?q=${Net.urlEnc("is:${if (pull) "pr" else "issue"} involves:@me")}&sort=updated&per_page=30") }) { obj, err ->
+        body.removeView(load)
+        if (err != null || obj == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
+        val items = obj.ar("items")?.objs() ?: emptyList()
+        if (items.isEmpty()) { body.addView(ogText("暂无${if (pull) "拉取请求" else "议题"}", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(24), 0, dp(24)) }); return@bg }
+        for (it in items) {
+            val c = ogCard(12)
+            val repo = it.s("repository_url").substringAfter("/repos/", "")
+            c.addView(ogText("$repo  #${it.lg("number")}", 12f, pal.fgMuted(), false))
+            c.addView(ogText(it.s("title"), 15.5f, pal.text, true).also { it.setPadding(0, dp(6), 0, dp(6)) })
+            c.addView(ogText("${it.s("state")} · ${U.fmtAgo(it.s("updated_at"))}", 12f, pal.fgMuted(), false))
+            c.setOnClickListener { if (repo.isNotBlank()) openRepo(repo) }
+            body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
     }
 }

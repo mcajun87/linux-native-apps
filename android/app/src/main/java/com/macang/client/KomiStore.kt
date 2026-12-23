@@ -82,10 +82,10 @@ private fun MainActivity.ksWrap(v: View): View = KomiShadow(this, v, 4)
 fun MainActivity.ksPrefs() = getSharedPreferences("komi_store", Context.MODE_PRIVATE)
 private fun MainActivity.ksBool(k: String, d: Boolean) = ksPrefs().getBoolean(k, d)
 private fun MainActivity.ksSet(k: String, v: Boolean) { ksPrefs().edit().putBoolean(k, v).apply() }
-private fun MainActivity.ksStr(k: String, d: String) = ksPrefs().getString(k, d) ?: d
+fun MainActivity.ksStr(k: String, d: String) = ksPrefs().getString(k, d) ?: d
 fun MainActivity.ksSetStr(k: String, v: String) { ksPrefs().edit().putString(k, v).apply() }
-private fun MainActivity.ksList(k: String): MutableList<String> = (ksPrefs().getString(k, "") ?: "").split("\n").filter { it.isNotBlank() }.toMutableList()
-private fun MainActivity.ksSaveList(k: String, v: List<String>) { ksPrefs().edit().putString(k, v.joinToString("\n")).apply() }
+fun MainActivity.ksList(k: String): MutableList<String> = (ksPrefs().getString(k, "") ?: "").split("\n").filter { it.isNotBlank() }.toMutableList()
+fun MainActivity.ksSaveList(k: String, v: List<String>) { ksPrefs().edit().putString(k, v.joinToString("\n")).apply() }
 fun MainActivity.ksAddRecent(full: String) { if (full.isBlank()) return; val l = ksList("recent"); l.remove(full); l.add(0, full); ksSaveList("recent", l.take(30)) }
 fun MainActivity.ksToggleFav(full: String) { val l = ksList("favs"); if (l.contains(full)) l.remove(full) else l.add(full); ksSaveList("favs", l) }
 
