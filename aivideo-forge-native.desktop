@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AIVideoForge
+Comment=AIVideoForge 原生版（纯 Rust + GTK3）
+Exec=aivideo-forge-native
+Icon=aivideo-forge-native
+Terminal=false
+Categories=AudioVideo;Video;Development;
+StartupWMClass=aivideo-forge-native

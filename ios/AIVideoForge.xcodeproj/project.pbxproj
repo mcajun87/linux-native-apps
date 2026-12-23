@@ -1,0 +1,33 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+		A00000000000000000000001 /* AIVideoForgeApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001; };
+		A00000000000000000000002 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002; };
+		A00000000000000000000003 /* SourceHanSansCN-Regular.otf in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000003; };
+		A00000000000000000000004 /* SourceHanSansCN-Bold.otf in Resources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000006; };
+		B00000000000000000000001 /* AIVideoForgeApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIVideoForgeApp.swift; sourceTree = "<group>"; };
+		B00000000000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B00000000000000000000003 /* SourceHanSansCN-Regular.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceHanSansCN-Regular.otf"; sourceTree = "<group>"; };
+		B00000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B00000000000000000000006 /* SourceHanSansCN-Bold.otf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "SourceHanSansCN-Bold.otf"; sourceTree = "<group>"; };
+		B00000000000000000000005 /* AIVideoForge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = AIVideoForge.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C00000000000000000000001 /* Products */ = {isa = PBXGroup; children = (B00000000000000000000005); name = Products; sourceTree = "<group>"; };
+		C00000000000000000000002 /* AIVideoForge */ = {isa = PBXGroup; children = (B00000000000000000000001, B00000000000000000000002, B00000000000000000000003, B00000000000000000000006, B00000000000000000000004); path = AIVideoForge; sourceTree = "<group>"; };
+		C00000000000000000000003 = {isa = PBXGroup; children = (C00000000000000000000002, C00000000000000000000001); sourceTree = "<group>"; };
+		D00000000000000000000001 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000001, A00000000000000000000002); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000002 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000003, A00000000000000000000004); runOnlyForDeploymentPostprocessing = 0; };
+		D00000000000000000000003 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		E00000000000000000000001 /* AIVideoForge */ = {isa = PBXNativeTarget; buildConfigurationList = F00000000000000000000002; buildPhases = (D00000000000000000000001, D00000000000000000000003, D00000000000000000000002); buildRules = (); dependencies = (); name = AIVideoForge; productName = AIVideoForge; productReference = B00000000000000000000005; productType = "com.apple.product-type.application"; };
+		E00000000000000000000002 /* Project object */ = {isa = PBXProject; attributes = {LastSwiftUpdateCheck = 1500; LastUpgradeCheck = 1500; TargetAttributes = {E00000000000000000000001 = {CreatedOnToolsVersion = 15.0;};};}; buildConfigurationList = F00000000000000000000001; compatibilityVersion = "Xcode 14.0"; developmentRegion = zh_CN; hasScannedForEncodings = 0; knownRegions = (zh_CN, en, Base); mainGroup = C00000000000000000000003; productRefGroup = C00000000000000000000001; projectDirPath = ""; projectRoot = ""; targets = (E00000000000000000000001); };
+		F00000000000000000000001 /* Build configuration list for PBXProject */ = {isa = XCConfigurationList; buildConfigurations = (G00000000000000000000001, G00000000000000000000002); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		F00000000000000000000002 /* Build configuration list for AIVideoForge */ = {isa = XCConfigurationList; buildConfigurations = (G00000000000000000000003, G00000000000000000000004); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		G00000000000000000000001 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; }; name = Debug; };
+		G00000000000000000000002 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SDKROOT = iphoneos; }; name = Release; };
+		G00000000000000000000003 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = com.aivideo.forge; PRODUCT_NAME = "$(TARGET_NAME)"; INFOPLIST_FILE = AIVideoForge/Info.plist; GENERATE_INFOPLIST_FILE = NO; CODE_SIGN_STYLE = Automatic; TARGETED_DEVICE_FAMILY = 1; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 16.0; }; name = Debug; };
+		G00000000000000000000004 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_BUNDLE_IDENTIFIER = com.aivideo.forge; PRODUCT_NAME = "$(TARGET_NAME)"; INFOPLIST_FILE = AIVideoForge/Info.plist; GENERATE_INFOPLIST_FILE = NO; CODE_SIGN_STYLE = Automatic; TARGETED_DEVICE_FAMILY = 1; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 16.0; }; name = Release; };
+	};
+	rootObject = E00000000000000000000002;
+}
