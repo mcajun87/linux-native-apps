@@ -25,6 +25,7 @@ class GlyphView(ctx: Context, private val name: String, private val tint: Int, p
             "close" -> { canvas.drawLine(l + iw * .2f, t + ih * .2f, r - iw * .2f, b - ih * .2f, p); canvas.drawLine(r - iw * .2f, t + ih * .2f, l + iw * .2f, b - ih * .2f, p) }
             "check" -> { val path = Path(); path.moveTo(l + iw * .15f, t + ih * .55f); path.lineTo(l + iw * .42f, b - ih * .2f); path.lineTo(r - iw * .12f, t + ih * .2f); canvas.drawPath(path, p) }
             "back" -> { val path = Path(); path.moveTo(l + iw * .6f, t + ih * .1f); path.lineTo(l + iw * .15f, t + ih * .5f); path.lineTo(l + iw * .6f, b - ih * .1f); canvas.drawPath(path, p) }
+            "stop" -> { p.style = Paint.Style.FILL; canvas.drawRoundRect(RectF(l + iw * .22f, t + ih * .22f, r - iw * .22f, b - ih * .22f), iw * .12f, iw * .12f, p) }
             "send" -> { canvas.drawLine(l + iw * .5f, b, l + iw * .5f, t, p); val path = Path(); path.moveTo(l + iw * .2f, t + ih * .32f); path.lineTo(l + iw * .5f, t); path.lineTo(r - iw * .2f, t + ih * .32f); canvas.drawPath(path, p) }
             "mic" -> {
                 canvas.drawRoundRect(RectF(l + iw * .3f, t, r - iw * .3f, t + ih * .55f), iw * .2f, iw * .2f, p)
