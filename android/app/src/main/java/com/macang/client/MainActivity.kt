@@ -35,6 +35,7 @@ sealed class Scr {
     data class WorkflowJob(val full: String, val workflowName: String, val runId: Long, val jobId: Long, val jobName: String) : Scr()
     data class Releases(val full: String) : Scr()
     data class Release(val full: String, val tag: String, val name: String, val isLatest: Boolean = false) : Scr()
+    data class KomiPage(val kind: String) : Scr()
     data class Agents(val full: String) : Scr()
     data class NewChat(val full: String, var branch: String? = null) : Scr()
     data class Blob(val full: String, val path: String, val ref: String) : Scr()
@@ -157,6 +158,7 @@ class MainActivity : Activity() {
             is Scr.WorkflowJob -> workflowJobView(s, g)
             is Scr.Releases -> releasesListView(s, g)
             is Scr.Release -> releaseDetailView(s, g)
+            is Scr.KomiPage -> komiPageView(s, g)
             is Scr.Agents -> agentsView(s, g)
             is Scr.NewChat -> newChatView(s, g)
             is Scr.Blob -> blobView(s, g)
@@ -186,6 +188,7 @@ class MainActivity : Activity() {
         is Scr.WorkflowJob -> "${s.workflowName} / ${s.jobName}"
         is Scr.Releases -> "发行版"
         is Scr.Release -> s.name.ifBlank { s.tag }
+        is Scr.KomiPage -> s.kind
         is Scr.Agents -> "智能体会话"
         is Scr.NewChat -> "新会话"
         is Scr.Blob -> s.path.substringAfterLast('/')
@@ -201,7 +204,12 @@ class MainActivity : Activity() {
     fun buildTopbar() {
         topbar.removeAllViews()
         topbar.setBackgroundColor(pal.bg)
+        topbar.visibility = View.VISIBLE
         val curScreen = stack.lastOrNull()
+        if ((curScreen is Scr.Root && curScreen.tab == 3) || curScreen is Scr.KomiPage) {
+            topbar.visibility = View.GONE
+            return
+        }
         if (curScreen is Scr.Workflows || curScreen is Scr.Workflow || curScreen is Scr.WorkflowRun || curScreen is Scr.WorkflowJob || curScreen is Scr.Releases || curScreen is Scr.Release) {
             buildWorkflowTopbar(curScreen)
             return
@@ -273,6 +281,7 @@ class MainActivity : Activity() {
             is Scr.WorkflowJob -> "${s.workflowName} / ${s.jobName}"
         is Scr.Releases -> "发行版"
         is Scr.Release -> s.name.ifBlank { s.tag }
+        is Scr.KomiPage -> s.kind
             else -> ""
         }
         val title = Ui.label(this, titleText, 21f, pal.text, true)
@@ -320,7 +329,7 @@ class MainActivity : Activity() {
     fun buildBottomnav() {
         bottomnav.removeAllViews()
         val s = stack.lastOrNull()
-        val show = s is Scr.Root && stack.size == 1
+        val show = s is Scr.Root && stack.size == 1 && s.tab != 3
         bottomnav.visibility = if (show) View.VISIBLE else View.GONE
         if (!show) return
         val cur = (s as Scr.Root).tab

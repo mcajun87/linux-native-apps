@@ -126,6 +126,7 @@ fun MainActivity.loginPrompt(container: LinearLayout, text: String) {
 
 // ================== 根页面 ==================
 fun MainActivity.rootView(s: Scr.Root, g: Int): View {
+    if (s.tab == 3) return komiStoreView(s, g)
     val col = Ui.vbox(this, 0, 0)
     when (s.tab) {
         0 -> buildReposTab(col, g)
