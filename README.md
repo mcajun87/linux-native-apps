@@ -159,3 +159,10 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.1.0_amd64.d
 ## OpenHands Agent Canvas 评估结论（不并入）
 
 已对比 `openhands-native` 的功能与现有 DeepSeek Harness：对话与 OpenAI 兼容模型配置已由本软件提供；Automations（任务列表/立即运行）已由本软件「自动化任务」面板覆盖；Agent 预设/多后端能力已由 Fusion 多模型协作节点覆盖；OpenHands 原版的终端/文件/浏览器执行沙箱在当前原生移植中并未实现，仅剩本地演示。强行并入只会重复入口、增加手机端英文认知负担。因此 **不并入**，保持 DeepSeek Harness 现有清晰功能结构。
+
+## Android v6.2.0（官方 App 风格重做）
+
+- 左侧抽屉：deepseek HARNESS 字标、新会话、插件 / 自动化任务 / 上下文洞察 / 技能中枢 / 记忆系统 / 更多、工作区会话列表（搜索/重命名/删除/复制 Session ID）、导出会话日志。
+- 对话页：对话/轨迹双标签、流式 SSE 输出、深度思考 reasoning 折叠卡片、错误码识别（如 ACCOUNT_QUOTA）、消息复制/点赞/点踩/重新生成/分享、上下文占用胶囊与洞察弹窗。
+- 输入栏：＋ 菜单（代码块/指令/新会话）、模型切换胶囊、发送按钮、自动批准提示；会话菜单含复制 Markdown、下载 Session 日志（MediaStore 保存到 Download/DeepSeekHarness）、复制 Session ID、分享、反馈。
+- 其他页面：cordis.run 插件市场实时搜索、自动化任务增删启停与立即运行、上下文 token 构成、技能开关注入系统提示词、长期记忆持久化、API/模型/主题/动态取色设置。
