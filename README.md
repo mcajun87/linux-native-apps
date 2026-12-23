@@ -1,12 +1,3 @@
-# DeepSeek Harness 原生版 6.1.1（Windows / Android / Ubuntu / iOS 四端源码）
-
-- 修复配置文件权限：`config.json`（含 API Key）、`sessions.json`、`fusion.json`、`tasks.json`、`memory.json`、`skills.json`、诊断/预设导出统一 0600，配置/数据目录 0700。
-- 诊断与预设导出不再静默忽略写入错误。
-- 版本同步至 6.1.1，新增 AppImage 打包脚本，产出 Ubuntu deb + AppImage。
-- **平台缺口：当前分支仍只有 Ubuntu 端，缺 Windows 10/11 原生端、Android 16/17/18 APK（澎湃4/ColorOS17/OneUI9.5 风格）、iPhone iOS Swift 工程；按多端标准本项标记为未完成。**
-
----
-
 # DeepSeek Harness Desktop · Linux 原生版 v6.1.0
 
 纯 **Rust + GTK3** 原生桌面客户端（`deepseek-harness-native`）。不是 Electron/Tauri 壳，不内嵌 WebView/WebKit，不含 Python；内置浏览器为纯 Rust 原生文字视图，仅在用户主动打开时使用，需要完整网页交互时可调用系统浏览器外部打开。
@@ -165,3 +156,6 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.1.0_amd64.d
 - 图片附件、工具调用轨迹可视化未实现；助手工具调用通过 dsh-agent 模式由官方 dsh 输出文本回显。
 - 本软件不内置任何第三方私有 API 逆向实现；API Key 由用户自行配置。
 - 内置浏览器为纯 Rust 文字视图（无 JS/CSS 完整排版、无 WebView 引擎），不是 Chromium/WebKit 替代品；需要完整网页交互时使用「用系统浏览器打开」。DeepSeek 豆包 CLI 的真实额度上游未提供，因此只显示不可用原因。
+## OpenHands Agent Canvas 评估结论（不并入）
+
+已对比 `openhands-native` 的功能与现有 DeepSeek Harness：对话与 OpenAI 兼容模型配置已由本软件提供；Automations（任务列表/立即运行）已由本软件「自动化任务」面板覆盖；Agent 预设/多后端能力已由 Fusion 多模型协作节点覆盖；OpenHands 原版的终端/文件/浏览器执行沙箱在当前原生移植中并未实现，仅剩本地演示。强行并入只会重复入口、增加手机端英文认知负担。因此 **不并入**，保持 DeepSeek Harness 现有清晰功能结构。
