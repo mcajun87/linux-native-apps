@@ -33,7 +33,7 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.4.0"; const val TOKEN_LIMIT = 1_000_000L
+        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.5.0"; const val TOKEN_LIMIT = 1_000_000L
         val MODELS = listOf("deepseek-chat" to "DeepSeek V4.1 通用对话", "deepseek-reasoner" to "DeepSeek V4.1 深度思考", "deepseek-v4-1-flash-261017" to "DeepSeek V4.1 Flash")
         val NAV = listOf("插件" to "✦", "自动化任务" to "◷", "上下文洞察" to "▤", "技能中枢" to "✧", "记忆系统" to "◎", "更多" to "⋯")
         val PLG_BUILTIN = listOf(Triple("子智能体", "设置子智能体的递归层级、数量和模型。", "▣"), Triple("网页搜索与获取", "选择网页搜索与网页获取使用的提供方。", "◎"), Triple("代理循环", "控制 Agent 派发工具调用的方式。", "✧"), Triple("终端", "限制每条命令最多能跑多久、最多输出多少内容。", "›_"), Triple("自动电脑操作", "允许智能体直接操作电脑上的应用程序。", "✦"))
@@ -79,9 +79,12 @@ class MainActivity : Activity() {
     private fun cur(): Session = sessions.firstOrNull { it.id == currentId } ?: Session(UUID.randomUUID().toString(), "新会话", "联想").also { sessions.add(0, it); currentId = it.id; saveAll() }
     private fun applyColors() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE); val dyn = p.getBoolean("dynamic", true) && Build.VERSION.SDK_INT >= 31
-        if (dyn) { accent = runCatching { getColor(android.R.color.system_accent1_500) }.getOrDefault(Color.parseColor("#4D6BFE")); soft = runCatching { getColor(android.R.color.system_accent1_100) }.getOrDefault(Color.parseColor("#E4E9FF")) } else { accent = Color.parseColor(if (dark) "#A8B8FF" else "#4D6BFE"); soft = Color.parseColor(if (dark) "#252D4D" else "#E4E9FF") }
-        if (dark) { bg = Color.parseColor("#101217"); card = Color.parseColor("#1B1E26"); text = Color.parseColor("#F1F3F8"); muted = Color.parseColor("#9AA1B0"); stroke = Color.parseColor("#2C313E") } else { bg = Color.parseColor("#F6F7FB"); card = Color.WHITE; text = Color.parseColor("#181A20"); muted = Color.parseColor("#6C7280"); stroke = Color.parseColor("#E4E7EF") }
+        if (dark) { bg = Color.parseColor("#0E1015"); card = Color.parseColor("#1A1C22"); text = Color.parseColor("#F2F4F8"); muted = Color.parseColor("#9AA1B0"); stroke = Color.parseColor("#2A2D36") } else { bg = Color.parseColor("#F4F5F9"); card = Color.WHITE; text = Color.parseColor("#181A20"); muted = Color.parseColor("#6C7280"); stroke = Color.parseColor("#ECEDF2") }
+        if (dyn) { accent = runCatching { getColor(if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_500) }.getOrDefault(Color.parseColor(if (dark) "#A8B8FF" else "#4D6BFE")) } else { accent = Color.parseColor(if (dark) "#A8B8FF" else "#4D6BFE") }
+        soft = blend(accent, card, if (dark) 0.22f else 0.14f)
+        runCatching { window.statusBarColor = bg; window.navigationBarColor = bg; if (Build.VERSION.SDK_INT >= 23) { var fl = window.decorView.systemUiVisibility; fl = if (dark) fl and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() else fl or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR; if (Build.VERSION.SDK_INT >= 26) fl = if (dark) fl and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv() else fl or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR; window.decorView.systemUiVisibility = fl } }
     }
+    private fun blend(a: Int, b: Int, f: Float): Int { val r = (Color.red(a) * f + Color.red(b) * (1 - f)).toInt(); val g = (Color.green(a) * f + Color.green(b) * (1 - f)).toInt(); val bl = (Color.blue(a) * f + Color.blue(b) * (1 - f)).toInt(); return Color.rgb(r, g, bl) }
     private fun dfmt(p: String, t: Long): String = android.text.format.DateFormat.format(p, t).toString()
     private fun dp(v: Int) = (v * resources.displayMetrics.density + .5f).toInt()
     private fun round(c: Int, r: Int, sc: Int? = null): GradientDrawable { val g = GradientDrawable(); g.cornerRadius = dp(r).toFloat(); g.setColor(c); if (sc != null) g.setStroke(dp(1), sc); return g }
@@ -130,6 +133,7 @@ class MainActivity : Activity() {
         sv.addView(body, ViewGroup.LayoutParams(-1, -2)); main.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
         when (page) { 0 -> renderChat(body); 1 -> { if (pluginMarketOpen) renderPluginMarket(body) else renderPlugins(body) }; 2 -> renderAutomations(body); 3 -> renderContext(body); 4 -> renderSkills(body); 5 -> renderMemory(body); 6 -> renderMore(body); 7 -> renderSettings(body) }
         if (page == 0 && !sending && !(cur().msgs.isEmpty() && chatTab == 0)) main.addView(buildInputBar())
+        main.addView(buildBottomNav())
         if (drawerOpen) buildDrawer(r)
         if (page == 0) handler.post { sv.post { sv.fullScroll(View.FOCUS_DOWN) } }
     }
@@ -148,8 +152,9 @@ class MainActivity : Activity() {
         val title = when (page) { 0 -> cur().title; 1 -> if (pluginMarketOpen) "插件市场" else "插件"; 2 -> "自动化任务"; 3 -> "上下文洞察"; 4 -> "技能中枢"; 5 -> "记忆系统"; 6 -> "更多"; else -> "设置" }
         top.addView(tv(title, 16.5f, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(4) })
         if (page == 0) { val tk = sessionTokens(cur()); val pct = (tk * 100 / TOKEN_LIMIT).coerceIn(0, 100); top.addView(pill("上下文 ${if (tk > 1000) "%.1fk".format(tk / 1000f) else "$tk"} · $pct%", false) { page = 3; render() }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(4) }) }
-        val more = tv("⋮", 23f, true, text).apply { gravity = Gravity.CENTER; setPadding(dp(8), 0, dp(8), dp(6)); setOnClickListener { showOverflow(it) } }
-        top.addView(more, LinearLayout.LayoutParams(dp(36), dp(40))); wrap.addView(top)
+        top.addView(pill("🧠 记忆", page == 5) { page = 5; render() }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(2) })
+        val more = tv("⋮", 23f, true, text).apply { gravity = Gravity.CENTER; setPadding(dp(6), 0, dp(6), dp(6)); setOnClickListener { showOverflow(it) } }
+        top.addView(more, LinearLayout.LayoutParams(dp(30), dp(40))); wrap.addView(top)
         if (page == 0) {
             val tabs = LinearLayout(this); tabs.orientation = LinearLayout.HORIZONTAL; tabs.setPadding(dp(6), dp(2), 0, dp(4))
             listOf("对话", "轨迹").forEachIndexed { i, s -> val t = tv(s, 13.5f, chatTab == i, if (chatTab == i) accent else muted).apply { setPadding(dp(6), dp(6), dp(6), dp(6)); setOnClickListener { chatTab = i; render() } }
@@ -158,6 +163,14 @@ class MainActivity : Activity() {
             val div = View(this); div.setBackgroundColor(stroke); wrap.addView(div, LinearLayout.LayoutParams(-1, dp(1)))
         }
         return wrap
+    }
+    private fun buildBottomNav(): LinearLayout {
+        val outer = LinearLayout(this); outer.orientation = LinearLayout.VERTICAL; outer.setPadding(dp(12), dp(5), dp(12), dp(9)); outer.setBackgroundColor(bg)
+        val bar = LinearLayout(this); bar.orientation = LinearLayout.HORIZONTAL; bar.setPadding(dp(5), dp(5), dp(5), dp(5)); bar.background = round(card, 30, stroke); bar.elevation = dp(5).toFloat()
+        val items = listOf("◌" to "对话", "✦" to "插件", "◷" to "自动化", "▤" to "洞察", "✧" to "技能")
+        items.forEachIndexed { i, (ic, lb) -> val sel = page == i; val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.gravity = Gravity.CENTER; col.setPadding(dp(4), dp(7), dp(4), dp(7)); col.background = round(if (sel) soft else Color.TRANSPARENT, 24)
+            col.addView(tv(ic, 15f, true, if (sel) accent else muted).apply { gravity = Gravity.CENTER }); col.addView(tv(lb, 10f, sel, if (sel) accent else muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(1), 0, 0); maxLines = 1 }); col.setOnClickListener { page = i; chatTab = 0; pluginMarketOpen = false; drawerOpen = false; render() }; bar.addView(col, LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) leftMargin = dp(3) }) }
+        outer.addView(bar, LinearLayout.LayoutParams(-1, -2)); return outer
     }
     private fun buildInputBar(): LinearLayout {
         val outer = LinearLayout(this); outer.orientation = LinearLayout.VERTICAL; outer.setPadding(dp(10), dp(4), dp(10), dp(10)); outer.setBackgroundColor(bg)
