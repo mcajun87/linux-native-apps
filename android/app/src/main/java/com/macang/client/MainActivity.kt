@@ -36,6 +36,7 @@ sealed class Scr {
     data class Releases(val full: String) : Scr()
     data class Release(val full: String, val tag: String, val name: String, val isLatest: Boolean = false) : Scr()
     data class KomiPage(val kind: String) : Scr()
+    data class OfficialPage(val kind: String) : Scr()
     data class Agents(val full: String) : Scr()
     data class NewChat(val full: String, var branch: String? = null) : Scr()
     data class Blob(val full: String, val path: String, val ref: String) : Scr()
@@ -62,7 +63,7 @@ class MainActivity : Activity() {
     var searchQuery = ""
     var searchType = "repositories"
 
-    val TABS = arrayOf("仓库", "云端", "热门", "商店", "我的")
+    val TABS = arrayOf("主页", "通知", "探索", "商店", "我的")
     val TAB_ICONS = arrayOf("book", "chart", "flame", "grid", "user")
     var storeKind = 0
     var storeQuery = ""
@@ -159,6 +160,7 @@ class MainActivity : Activity() {
             is Scr.Releases -> releasesListView(s, g)
             is Scr.Release -> releaseDetailView(s, g)
             is Scr.KomiPage -> komiPageView(s, g)
+            is Scr.OfficialPage -> officialPageView(s, g)
             is Scr.Agents -> agentsView(s, g)
             is Scr.NewChat -> newChatView(s, g)
             is Scr.Blob -> blobView(s, g)
@@ -189,6 +191,7 @@ class MainActivity : Activity() {
         is Scr.Releases -> "发行版"
         is Scr.Release -> s.name.ifBlank { s.tag }
         is Scr.KomiPage -> s.kind
+        is Scr.OfficialPage -> s.kind
         is Scr.Agents -> "智能体会话"
         is Scr.NewChat -> "新会话"
         is Scr.Blob -> s.path.substringAfterLast('/')
@@ -206,7 +209,7 @@ class MainActivity : Activity() {
         topbar.setBackgroundColor(pal.bg)
         topbar.visibility = View.VISIBLE
         val curScreen = stack.lastOrNull()
-        if ((curScreen is Scr.Root && curScreen.tab == 3) || curScreen is Scr.KomiPage) {
+        if ((curScreen is Scr.Root && (curScreen.tab == 0 || curScreen.tab == 2 || curScreen.tab == 3)) || curScreen is Scr.KomiPage || curScreen is Scr.OfficialPage) {
             topbar.visibility = View.GONE
             return
         }
@@ -282,6 +285,7 @@ class MainActivity : Activity() {
         is Scr.Releases -> "发行版"
         is Scr.Release -> s.name.ifBlank { s.tag }
         is Scr.KomiPage -> s.kind
+        is Scr.OfficialPage -> s.kind
             else -> ""
         }
         val title = Ui.label(this, titleText, 21f, pal.text, true)

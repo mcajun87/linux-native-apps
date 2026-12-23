@@ -79,11 +79,11 @@ private fun MainActivity.ksBtn(t: String, red: Boolean = false, small: Boolean =
     background = GradientDrawable().apply { setColor(if (red) K_RED else K_PAPER); setStroke(dp(2), K_INK) }
 }
 private fun MainActivity.ksWrap(v: View): View = KomiShadow(this, v, 4)
-private fun MainActivity.ksPrefs() = getSharedPreferences("komi_store", Context.MODE_PRIVATE)
+fun MainActivity.ksPrefs() = getSharedPreferences("komi_store", Context.MODE_PRIVATE)
 private fun MainActivity.ksBool(k: String, d: Boolean) = ksPrefs().getBoolean(k, d)
 private fun MainActivity.ksSet(k: String, v: Boolean) { ksPrefs().edit().putBoolean(k, v).apply() }
 private fun MainActivity.ksStr(k: String, d: String) = ksPrefs().getString(k, d) ?: d
-private fun MainActivity.ksSetStr(k: String, v: String) { ksPrefs().edit().putString(k, v).apply() }
+fun MainActivity.ksSetStr(k: String, v: String) { ksPrefs().edit().putString(k, v).apply() }
 private fun MainActivity.ksList(k: String): MutableList<String> = (ksPrefs().getString(k, "") ?: "").split("\n").filter { it.isNotBlank() }.toMutableList()
 private fun MainActivity.ksSaveList(k: String, v: List<String>) { ksPrefs().edit().putString(k, v.joinToString("\n")).apply() }
 fun MainActivity.ksAddRecent(full: String) { if (full.isBlank()) return; val l = ksList("recent"); l.remove(full); l.add(0, full); ksSaveList("recent", l.take(30)) }
