@@ -2783,6 +2783,20 @@ fun MainActivity.workflowDetailView(s: Scr.Workflow, g: Int): View {
     return page
 }
 
+fun MainActivity.handleWorkflowError(err: String) {
+    val lower = err.lowercase()
+    val permission = err.contains("403") || lower.contains("not accessible by personal access token") ||
+        (lower.contains("workflow") && lower.contains("scope")) || lower.contains("actions") && lower.contains("permission")
+    if (!permission) { toast(err); return }
+    android.app.AlertDialog.Builder(this)
+        .setTitle("令牌缺少工作流写权限")
+        .setMessage("GitHub 返回 403，当前令牌无权触发或取消工作流。\n\n经典令牌：请勾选 repo 和 workflow。\n细粒度令牌：请授权目标仓库，并在仓库权限中把 Actions 设为 Read and write。\n\n修改后请更换令牌再重试。")
+        .setPositiveButton("打开令牌设置") { _, _ -> openBrowser(this, "https://github.com/settings/personal-access-tokens") }
+        .setNeutralButton("更换令牌") { _, _ -> showLoginDialog { render() } }
+        .setNegativeButton("关闭", null)
+        .show()
+}
+
 fun MainActivity.loadAndShowWorkflowConfig(s: Scr.Workflow, fallbackBranch: String) {
     val pd = ProgressDialog.show(this, "", "正在加载分支…", true, false)
     bg({
@@ -2854,7 +2868,7 @@ fun MainActivity.showWorkflowConfigSheet(s: Scr.Workflow, defaultBranch: String,
             } catch (e: Exception) { err = e.message ?: "请求失败" }
             runOnUiThread {
                 try { pd.dismiss() } catch (_: Exception) {}
-                if (err != null) { toast(err!!) } else {
+                if (err != null) { handleWorkflowError(err!!) } else {
                     Api.clearCache()
                     toast("已成功请求工作流运行。")
                     if (gNow == gen) render()
@@ -2960,7 +2974,7 @@ fun MainActivity.workflowRunView(s: Scr.WorkflowRun, g: Int): View {
                     Api.send(this, "POST", "/repos/${s.full}/actions/runs/${s.runId}/cancel")
                     true
                 }) { _, e ->
-                    if (e != null) { cancel.alpha = 1f; cancel.isEnabled = true; toast(e) }
+                    if (e != null) { cancel.alpha = 1f; cancel.isEnabled = true; handleWorkflowError(e) }
                     else { toast("已请求取消工作流"); Api.clearCache(); render() }
                 }
             }
@@ -3031,7 +3045,7 @@ fun MainActivity.workflowJobView(s: Scr.WorkflowJob, g: Int): View {
                     Api.send(this, "POST", "/repos/${s.full}/actions/runs/${s.runId}/cancel")
                     true
                 }) { _, e ->
-                    if (e != null) { cancel.alpha = 1f; cancel.isEnabled = true; toast(e) }
+                    if (e != null) { cancel.alpha = 1f; cancel.isEnabled = true; handleWorkflowError(e) }
                     else { toast("已请求取消工作流"); Api.clearCache(); render() }
                 }
             }

@@ -399,7 +399,7 @@ class MainActivity : Activity() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(4)) }
         box.addView(Ui.label(this, "使用 GitHub 个人访问令牌登录", 15f, pal.text, true))
         box.addView(Ui.spacer(this, 4))
-        box.addView(Ui.label(this, "码仓只在本机保存令牌。classic token 请勾选 repo 与 read:user；fine-grained 令牌请授权仓库读写。", 12f, pal.fgMuted(), false))
+        box.addView(Ui.label(this, "码仓只在本机保存令牌。运行工作流需写入权限：classic token 请勾选 repo、workflow 与 read:user；fine-grained 令牌请授权目标仓库，并把 Actions 设为 Read and write。", 12f, pal.fgMuted(), false))
         box.addView(Ui.spacer(this, 10))
         val input = EditText(this).apply {
             hint = "粘贴令牌（ghp_ 或 github_pat_ 开头）"
