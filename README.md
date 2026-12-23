@@ -295,3 +295,7 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.1.0_amd64.d
 - **Anthropic Messages 流式与工具**：解析 `message_start` / `content_block_start` / `content_block_delta`（text_delta、thinking_delta、signature_delta、input_json_delta）/ `message_delta` / `error`；`thinking: enabled` + `output_config.effort`；本机插件工具以 `tool_use` / `tool_result` 回传，最多 5 轮；支持图片 base64 块；HTTP 401 自动清除失效令牌并提示重新登录。
 - **API Key / 其他模型保留**：原 OpenAI 兼容 `Base URL + API Key` 接入完整保留；设置页可在「DeepSeek 账号」与「API Key / 自定义服务」之间切换，也可同时配置；退出账号只删除本机令牌并通知官方 logout，不影响 API Key。
 - **实机验收**：`versionCode 790 / versionName 6.19.0`。Galaxy Note10 5G（Android 17 / SDK 37）实机验证：设置页显示账号登录卡片；点击登录成功向官方申请授权并在系统浏览器打开 `platform.deepseek.com/sign_in?variant=harness&authorize_id=…` 官方登录页；返回应用后等待授权弹窗保持在设置页。完整回调兑换与真实账号对话需要用户本人完成手机验证码授权后验证。
+
+## Android v6.20.1（2026-12-23，撤回远程网页模式）
+- 6.20.0 曾加入「远程电脑（dsh-pocket）」WebView 远程网页窗口；经核对 `shaobeichen/dsh-pocket` 源码，它是运行在电脑 DSH 上的反向代理插件（把电脑 `dsh web` 页面通过局域网 / Cloudflare 隧道投到手机浏览器），不是在手机本地运行插件，也不只是「同账号自动同步」，仍需连接指定电脑地址。该方向不符合纯原生与本地内置插件目标，6.20.1 已完整撤回（移除 PocketActivity、设置入口、WebView 与明文流量开关），本机原生代码回到 6.19.0 基础上。
+- 后续功能范围以 `dsh-tauri/deepseek-harness-desktop` 与其依赖的 `deepseek-ai/deepseek-harness` 为准；桌面版同样通过官方账号 OAuth 授权（桌面回调 `dsh://oauth/callback`），模型/提供商/API Key 配置在桌面版存在（DSH Tauri Model / Unified Provider）。

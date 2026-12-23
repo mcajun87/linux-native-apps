@@ -52,7 +52,7 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val DSH_CLIENT_VERSION = "0.4.0-alpha.1"; const val ACCOUNT_PLATFORM = "https://platform.deepseek.com"; const val ACCOUNT_INFERENCE = "https://api.deepseek.com"; const val VERSION = "6.19.0"; const val TOKEN_LIMIT = 1_048_576L
+        const val PREFS = "dsh_native_prefs"; const val DSH_CLIENT_VERSION = "0.4.0-alpha.1"; const val ACCOUNT_PLATFORM = "https://platform.deepseek.com"; const val ACCOUNT_INFERENCE = "https://api.deepseek.com"; const val VERSION = "6.20.1"; const val TOKEN_LIMIT = 1_048_576L
         data class NativePlugin(val id: String, val name: String, val desc: String, val icon: String, val toolName: String)
         // 对齐官方仓库 packages/llm/llm-deepseek/src/models.ts 的 DEFAULT_MODELS（deepseek-flash / deepseek-v4-pro，上下文 1,048,576）
         val MODELS = listOf("deepseek-flash" to "DeepSeek-V4.1-Flash", "deepseek-v4-pro" to "DeepSeek-V4-Pro")
