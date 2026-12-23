@@ -52,7 +52,7 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val DSH_CLIENT_VERSION = "0.4.0-alpha.1"; const val ACCOUNT_PLATFORM = "https://platform.deepseek.com"; const val ACCOUNT_INFERENCE = "https://api.deepseek.com"; const val VERSION = "6.20.1"; const val TOKEN_LIMIT = 1_048_576L
+        const val PREFS = "dsh_native_prefs"; const val DSH_CLIENT_VERSION = "0.4.0-alpha.1"; const val ACCOUNT_PLATFORM = "https://platform.deepseek.com"; const val ACCOUNT_INFERENCE = "https://api.deepseek.com"; const val VERSION = "6.21.0"; const val TOKEN_LIMIT = 1_048_576L
         data class NativePlugin(val id: String, val name: String, val desc: String, val icon: String, val toolName: String)
         // 对齐官方仓库 packages/llm/llm-deepseek/src/models.ts 的 DEFAULT_MODELS（deepseek-flash / deepseek-v4-pro，上下文 1,048,576）
         val MODELS = listOf("deepseek-flash" to "DeepSeek-V4.1-Flash", "deepseek-v4-pro" to "DeepSeek-V4-Pro")
@@ -182,7 +182,7 @@ class MainActivity : Activity() {
         autoTier = p.getInt("auto_tier", 1).coerceIn(0, 2); customModelId = p.getString("custom_model_id", "") ?: ""
         permPreset = p.getInt("perm_preset", 1).coerceIn(0, 2); reasoningEffort = p.getString("reasoning_effort", "high")?.takeIf { it in effortKeys } ?: "high"
         loadExtras()
-        loadAll(); loadAgents(); loadProjects(); applyColors(); root = FrameLayout(this).apply { setBackgroundColor(bg) }; setContentView(root)
+        loadAll(); loadAgents(); loadProjects(); accountToken().takeIf { it.isNotEmpty() }?.let { DshRuntime.writeAccountCredential(this, it) }; applyColors(); root = FrameLayout(this).apply { setBackgroundColor(bg) }; setContentView(root)
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
             root?.setOnApplyWindowInsetsListener { _, insets ->
@@ -1404,7 +1404,7 @@ class MainActivity : Activity() {
         val signed = accountToken().isNotEmpty()
         if (signed) {
             acc.addView(tv("已登录：${accountName().ifBlank { "DeepSeek 用户" }}", 13.5f, true, accent).apply { setPadding(0, dp(8), 0, 0) })
-            acc.addView(tv("付费账号直接使用：对话请求携带账号令牌发往官方 api.deepseek.com/anthropic/v1/messages，按你账号内的余额/额度计费，不需要填写 API Key。", 11.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) })
+            acc.addView(tv("付费账号直接使用：账号令牌写入官方凭证存储，由内置官方 DeepSeek Harness SDK 运行时执行对话与插件，按你账号内的余额/额度计费，不需要填写 API Key。", 11.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) })
             val ar = LinearLayout(this); ar.orientation = LinearLayout.HORIZONTAL
             ar.addView(btn("重新登录", false) { startAccountLogin() }, LinearLayout.LayoutParams(0, -2, 1f))
             ar.addView(btn("退出 DeepSeek 账号", false) {
@@ -2061,7 +2061,7 @@ class MainActivity : Activity() {
                     if (pc in 200..299) name = extractAccountName(JSONObject(ptxt).optJSONObject("data")?.optJSONObject("biz_data"))
                 }
                 if (name.isEmpty()) name = "DeepSeek 用户"
-                p.edit().putString("account_token", token).putString("account_name", name).putBoolean("use_account", true).apply()
+                p.edit().putString("account_token", token).putString("account_name", name).putBoolean("use_account", true).apply(); DshRuntime.writeAccountCredential(this, token)
                 refreshAccountModels()
                 handler.post {
                     runCatching { accountLoginDialog?.dismiss() }; accountLoginDialog = null
@@ -2079,6 +2079,7 @@ class MainActivity : Activity() {
     private fun signOutAccount() {
         val tok = accountToken(); val p = getSharedPreferences(PREFS, MODE_PRIVATE)
         p.edit().remove("account_token").remove("account_name").remove("account_models").apply()
+        DshRuntime.clearAccountCredential(this)
         accountModels.clear()
         if (tok.isNotEmpty()) thread { runCatching { accountHttp("$ACCOUNT_PLATFORM/auth-api/v0/users/logout", "POST", null, accountHeaders(tok)) } }
     }
@@ -2242,6 +2243,75 @@ class MainActivity : Activity() {
         sendOpenAiPrompt(raw, appendUser, image)
     }
     private fun sendAccountPrompt(prompt: String, appendUser: Boolean, image: String?) {
+        val tok = accountToken()
+        if (tok.isEmpty()) { toast("请先登录 DeepSeek 账号"); page = 7; render(); return }
+        DshRuntime.writeAccountCredential(this, tok)
+        val s = cur()
+        if (appendUser) addMsg(s, Msg("user", prompt, image = image.orEmpty()))
+        if (s.title == "新会话") s.title = prompt.replace("\n", " ").take(20)
+        val asst = Msg("assistant", "正在启动官方 DSH 运行时…"); addMsg(s, asst)
+        sending = true; cancelRequested = false; chatTab = 0; render()
+        val custom = getSharedPreferences(PREFS, MODE_PRIVATE).getString("custom", "")?.trim().orEmpty()
+        val model = if (custom.isNotEmpty()) custom else effectiveModel(prompt)
+        val p = getSharedPreferences(PREFS, MODE_PRIVATE)
+        thread {
+            fun ui(f: () -> Unit) { runOnUiThread { f(); if (!isFinishing && !isDestroyed) render() } }
+            val ok = DshRuntime.query(applicationContext, s.id, "deepseek-account", model, "", prompt, image) { msg ->
+                val params = msg.optJSONObject("params") ?: return@query
+                val sid = params.optString("sessionId", s.id)
+                if (sid != s.id) return@query
+                when (msg.optString("method")) {
+                    "session.event" -> {
+                        val ev = params.optJSONObject("event") ?: return@query
+                        val data = ev.optJSONObject("data") ?: JSONObject()
+                        when (ev.optString("type")) {
+                            "assistant/message" -> {
+                                val content = data.optJSONObject("message")?.optJSONArray("content") ?: JSONArray()
+                                val tx = StringBuilder(); val rz = StringBuilder()
+                                for (i in 0 until content.length()) { val b = content.optJSONObject(i) ?: continue; when (b.optString("type")) { "text" -> tx.append(b.optString("text")); "reasoning" -> rz.append(b.optString("text")) } }
+                                if (tx.isNotEmpty()) asst.content = tx.toString()
+                                if (rz.isNotEmpty()) asst.reasoning = rz.toString()
+                                val u = data.optJSONObject("usage")
+                                if (u != null && u.optInt("inputTokens", 0) + u.optInt("outputTokens", 0) > 0) {
+                                    val inp = u.optInt("inputTokens", 0); val outp = u.optInt("outputTokens", 0)
+                                    p.edit().putLong("real_tokens_in", p.getLong("real_tokens_in", 0) + inp).putLong("real_tokens_out", p.getLong("real_tokens_out", 0) + outp).apply()
+                                    asst.toolTrace = "官方运行时用量：输入 $inp · 输出 $outp tokens"
+                                }
+                                ui { if (asst.content == "正在启动官方 DSH 运行时…") asst.content = "正在思考…" }
+                            }
+                            "tool/call" -> {
+                                val line = "• " + data.optString("name") + "(" + data.optString("arguments").take(180) + ")"
+                                asst.toolTrace = (if (asst.toolTrace.isBlank()) "" else asst.toolTrace + "\n") + line
+                                if (asst.content == "正在启动官方 DSH 运行时…" || asst.content.isBlank()) asst.content = "正在调用工具…"
+                                ui {}
+                            }
+                            "tool/result" -> {
+                                val r = data.optString("result").ifBlank { data.optString("content") }.replace("\n", " ").take(200)
+                                if (r.isNotBlank()) asst.toolTrace += "\n  → $r"
+                                ui {}
+                            }
+                            "turn/end" -> {
+                                val reason = data.optString("reason")
+                                if (reason.isNotBlank() && reason != "completed" && reason != "stop" && asst.errorCode.isEmpty()) { asst.errorCode = "TURN_" + reason.uppercase(); asst.errorMsg = "本轮结束：$reason" }
+                            }
+                        }
+                    }
+                    "session.status" -> {
+                        if (params.optString("status") == "idle") ui { sending = false; cancelRequested = false; saveAll() }
+                    }
+                    "session.query.completed" -> ui {
+                        val fr = params.optString("finalResponse"); if (fr.isNotBlank() && asst.content.isBlank()) asst.content = fr
+                        asst.errorCode = if (params.optString("finishReason") == "error") "DSH_ERROR" else asst.errorCode
+                        sending = false; saveAll()
+                    }
+                }
+            }
+            if (!ok) {
+                ui { asst.errorCode = "DSH_RUNTIME"; asst.errorMsg = "官方 DSH 运行时启动失败：" + DshRuntime.lastError.take(500); asst.content = ""; sending = false; saveAll() }
+            }
+        }
+    }
+    private fun sendAccountPromptDirect(prompt: String, appendUser: Boolean, image: String?) {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE); val tok = accountToken()
         if (tok.isEmpty()) { toast("请先登录 DeepSeek 账号"); page = 7; render(); return }
         val s = cur()
