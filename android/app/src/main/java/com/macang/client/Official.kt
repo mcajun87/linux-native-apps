@@ -569,22 +569,79 @@ private fun MainActivity.ogWorkEdit(body: LinearLayout) {
     }
     val save = ogBtn("保存", true) { ogPrefSetStr("work_enabled", enabled.joinToString(",")); toast("已保存"); pop() }; save.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(20) }; body.addView(save)
 }
+private var ogIssueScope = "involves:@me"
+private var ogIssueState = "open"
+private var ogIssueSort = "updated"
 private fun MainActivity.ogIssueSearch(body: LinearLayout, pull: Boolean) {
     if (store.token().isBlank()) { body.addView(loginPromptView("登录后查看${if (pull) "拉取请求" else "议题"}")); return }
-    body.addView(ogText(if (pull) "拉取请求" else "议题", 24f, pal.text, true).also { it.setPadding(0, 0, 0, dp(10)) })
+    val typeWord = if (pull) "拉取请求" else "议题"
+    // 搜索栏
+    val search = TextView(this).apply {
+        text = "⌕  搜索${typeWord}"; textSize = 14f; setTextColor(pal.fgMuted()); setPadding(dp(14), dp(10), dp(14), dp(10))
+        background = GradientDrawable().apply { setColor(pal.card); setCornerRadius(dp(10) * 1f); setStroke(dp(1), pal.border) }
+        setOnClickListener { push(Scr.Search) }
+    }
+    body.addView(search, LinearLayout.LayoutParams(-1, -2))
+    // 范围与状态筛选行
+    val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(2)) }
+    val scopeLabel = when (ogIssueScope) { "assignee:@me" -> "已分配给你"; "mentions:@me" -> "提及你"; "author:@me" -> "创建者"; "involves:@me" -> "参与"; else -> "全部" }
+    val stateLabel = when (ogIssueState) { "closed" -> "已关闭"; "all" -> "全部状态"; else -> "打开" }
+    val sortLabel = when (ogIssueSort) { "created" -> "最新创建"; "comments" -> "评论最多"; else -> "最近更新" }
+    chips.addView(ogChip(scopeLabel) {
+        ogRadioSheet("筛选范围", listOf("参与", "已分配给你", "提及你", "创建者"), listOf("involves:@me", "assignee:@me", "mentions:@me", "author:@me").indexOf(ogIssueScope).coerceAtLeast(0)) { idx ->
+            ogIssueScope = listOf("involves:@me", "assignee:@me", "mentions:@me", "author:@me")[idx]; render()
+        }
+    })
+    chips.addView(Ui.hspace(this, 8))
+    chips.addView(ogChip(stateLabel) {
+        ogRadioSheet("状态", listOf("打开", "已关闭", "全部状态"), listOf("open", "closed", "all").indexOf(ogIssueState).coerceAtLeast(0)) { idx ->
+            ogIssueState = listOf("open", "closed", "all")[idx]; render()
+        }
+    })
+    chips.addView(Ui.hspace(this, 8))
+    chips.addView(ogChip(sortLabel) {
+        ogRadioSheet("排序方式", listOf("最近更新", "最新创建", "评论最多"), listOf("updated", "created", "comments").indexOf(ogIssueSort).coerceAtLeast(0)) { idx ->
+            ogIssueSort = listOf("updated", "created", "comments")[idx]; render()
+        }
+    })
+    body.addView(chips)
     val load = loadingView("正在加载…"); body.addView(load)
-    bg({ Api.obj(this, "/search/issues?q=${Net.urlEnc("is:${if (pull) "pr" else "issue"} involves:@me")}&sort=updated&per_page=30") }) { obj, err ->
+    val q = "is:${if (pull) "pr" else "issue"} ${ogIssueScope}" + if (ogIssueState != "all") " state:$ogIssueState" else ""
+    bg({ Api.obj(this, "/search/issues?q=${Net.urlEnc(q)}&sort=$ogIssueSort&order=desc&per_page=30") }) { obj, err ->
         body.removeView(load)
         if (err != null || obj == null) { body.addView(errorView(err ?: "加载失败") { render() }); return@bg }
         val items = obj.ar("items")?.objs() ?: emptyList()
-        if (items.isEmpty()) { body.addView(ogText("暂无${if (pull) "拉取请求" else "议题"}", 14f, pal.fgMuted(), false).also { it.setPadding(0, dp(24), 0, dp(24)) }); return@bg }
-        for (it in items) {
-            val c = ogCard(12)
-            val repo = it.s("repository_url").substringAfter("/repos/", "")
-            c.addView(ogText("$repo  #${it.lg("number")}", 12f, pal.fgMuted(), false))
-            c.addView(ogText(it.s("title"), 15.5f, pal.text, true).also { it.setPadding(0, dp(6), 0, dp(6)) })
-            c.addView(ogText("${it.s("state")} · ${U.fmtAgo(it.s("updated_at"))}", 12f, pal.fgMuted(), false))
-            c.setOnClickListener { if (repo.isNotBlank()) openRepo(repo) }
+        body.addView(ogText("${obj.lg("total_count")} 个结果", 12.5f, pal.fgMuted(), false).also { it.setPadding(dp(2), dp(12), 0, dp(4)) })
+        if (items.isEmpty()) { body.addView(emptyView("暂无$typeWord", "换个筛选条件试试")); return@bg }
+        for (item in items) {
+            val c = ogCard(0)
+            val cc = Ui.vbox(this)
+            val repo = item.s("repository_url").substringAfter("/repos/", "")
+            val num = item.lg("number").toInt()
+            val isPull = pull || item.has("pull_request") || item.s("html_url").contains("/pull/")
+            val login = item.ob("user")?.s("login").orEmpty()
+            val row0 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            val st = if (item.s("state") == "open") "◉" else "✓"
+            val stColor = if (item.s("state") == "open") Color.parseColor("#1F883D") else Color.parseColor("#8250DF")
+            row0.addView(ogText(st, 15f, stColor, true).also { it.setPadding(0, 0, dp(8), 0) })
+            row0.addView(avatarView(login.ifBlank { "ghost" }, login.take(1).ifBlank { "?" }, 22, false))
+            row0.addView(ogText(" $repo  #$num", 13f, pal.fgMuted(), false), LinearLayout.LayoutParams(0, -2, 1f))
+            row0.addView(ogText(U.fmtAgo(item.s("updated_at")), 12f, pal.fgMuted(), false))
+            cc.addView(row0)
+            cc.addView(ogText(item.s("title"), 16f, pal.text, true).also { it.setPadding(0, dp(8), 0, dp(6)); it.setLineSpacing(dp(1).toFloat(), 1.12f) })
+            val labels = item.ar("labels")?.objs() ?: emptyList()
+            if (labels.isNotEmpty()) {
+                val lr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(4)) }
+                var count = 0
+                for (lb in labels) { if (count >= 3) break; val chip = ogText(lb.s("name"), 11.5f, pal.text, false).apply { setPadding(dp(8), dp(3), dp(8), dp(3)); background = GradientDrawable().apply { setColor(pal.bg); setCornerRadius(dp(9) * 1f); setStroke(dp(1), pal.border) } }; lr.addView(chip); lr.addView(Ui.hspace(this, 6)); count++ }
+                cc.addView(lr)
+            }
+            val info = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(4), 0, 0) }
+            info.addView(ogText("🗨 ${item.lg("comments")}", 12.5f, pal.fgMuted(), false))
+            item.ob("assignee")?.s("login")?.takeIf { it.isNotBlank() }?.let { info.addView(ogText("  ·  指派给 $it", 12.5f, pal.fgMuted(), false)) }
+            cc.addView(info)
+            val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(12), dp(14), dp(12)); setOnClickListener { if (repo.isNotBlank()) push(Scr.Issue(repo, num, isPull)) } }
+            wrap.addView(cc); c.addView(wrap)
             body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
         }
     }
