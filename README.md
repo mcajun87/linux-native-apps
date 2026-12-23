@@ -242,3 +242,8 @@ bash build_deb.sh            # 生成 dist/deepseek-harness-native_6.1.0_amd64.d
 - **按官方 ui-radius / web-styling 继续收敛**：卡片统一 R16（原 18/20），边框改 0.75dp 低对比中性线，分区标题间距收紧。
 - **减少满屏蓝色**：更多页图标改中性色 + 中性 Tonal 底；提示卡、技能中枢、内置版徽章、社区市场标题改中性灰阶；强调色只留在选中态、主按钮与发送键。
 - 构建：`versionCode 730 / versionName 6.13.0`，`aapt` 与 `apksigner` 校验通过。
+
+## Android v6.14.0（2026-12-23）
+- 细节收尾：上下文洞察五个小标题 19→16.5sp / 上边距收至 12dp；消息卡片圆角 20→16。
+- 全部弹窗统一 R20，模型/技能/语音弹窗标题与语音图标（64→56dp）收紧。
+- 构建：`versionCode 740 / versionName 6.14.0`，校验通过。

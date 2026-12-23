@@ -45,7 +45,7 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.13.0"; const val TOKEN_LIMIT = 1_000_000L
+        const val PREFS = "dsh_native_prefs"; const val VERSION = "6.14.0"; const val TOKEN_LIMIT = 1_000_000L
         val MODELS = listOf("deepseek-chat" to "DeepSeek V4.1 通用对话", "deepseek-reasoner" to "DeepSeek V4.1 深度思考", "deepseek-v4-1-flash-261017" to "DeepSeek V4.1 Flash")
         val NAV = listOf("插件" to "grid", "自动化任务" to "clock", "上下文洞察" to "chart", "技能中枢" to "wand", "记忆系统" to "sparkle", "更多" to "more")
         // 官方仓库 deepseek-ai/deepseek-harness 的真实组合包（packages/util/official-bundles/src/bundles.ts + 各包 locale/zh.json）
@@ -482,7 +482,7 @@ class MainActivity : Activity() {
                 rc.setOnClickListener { if (open) expanded.remove(key) else expanded.add(key); render() }; col.addView(rc, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
             if (m.content.isNotBlank()) {
-                val c = cardView(14); c.background = round(card, 20, stroke)
+                val c = cardView(12); c.background = round(card, 16, stroke)
                 val t = tv(m.content, 14.5f, false, text); t.setTextIsSelectable(true); c.addView(t)
                 if (sending && idx == s.msgs.lastIndex && m.content == "正在思考…") { c.addView(tv("生成中… 可点击右上角菜单查看会话选项", 11f, false, muted).apply { setPadding(0, dp(6), 0, 0) }) }
                 if (s.isPrivate && m.content.isNotBlank() && m.content != "正在思考…") c.addView(tv("私密回复 · 不写入历史", 10.5f, false, muted).apply { setPadding(0, dp(6), 0, 0) })
@@ -833,7 +833,7 @@ class MainActivity : Activity() {
         val kb = "%.1f".format(totalBytes / 1024.0)
         when (memTab) {
             0 -> {
-                body.addView(tv("系统状态", 19f, true, text).apply { setPadding(dp(2), dp(16), 0, 0) }); body.addView(tv("dsh-mnemon、记忆 Provider 与各层存储的运行状态。", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(4)) })
+                body.addView(tv("系统状态", 16.5f, true, text).apply { setPadding(dp(2), dp(12), 0, 0) }); body.addView(tv("dsh-mnemon、记忆 Provider 与各层存储的运行状态。", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(4)) })
                 val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(2), dp(8), dp(2), dp(6)); row.addView(pill("系统正常", false) { toast("记忆引擎运行正常") }); row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); row.addView(pill("版本", false) { AlertDialog.Builder(this@MainActivity).setTitle("版本信息").setMessage("DSH-mnemon 0.5.68（Android 本机实现）\n存储：SharedPreferences · 应用私有目录\n当前占用：$kb KB").setPositiveButton("知道了", null).show() }); body.addView(row)
                 val line = View(this); line.setBackgroundColor(stroke); body.addView(line, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(4) })
                 memStatCard(body, "记忆引擎", "DSH-mnemon 0.5.68", "插件运行正常")
@@ -846,7 +846,7 @@ class MainActivity : Activity() {
                 val rootPath = "$filesDir/mnemon"; val rootBox = LinearLayout(this); rootBox.orientation = LinearLayout.VERTICAL; rootBox.setPadding(dp(12), dp(12), dp(12), dp(12)); rootBox.background = round(if (dark) 0xFF222837.toInt() else 0xFFF3F5F9.toInt(), 14); rootBox.addView(tv("全局 · 当前读写根", 11.5f, false, muted)); rootBox.addView(tv(rootPath, 11.5f, false, text).apply { setPadding(0, dp(5), 0, dp(10)) }); rootBox.addView(tv("$kb KB", 17f, true, text)); rootBox.addView(tv("目录可用", 11.5f, false, muted).apply { setPadding(0, dp(4), 0, 0) }); store.addView(rootBox); body.addView(store, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
             }
             1 -> {
-                body.addView(tv("运行时记忆", 19f, true, text).apply { setPadding(dp(2), dp(16), 0, 0) }); body.addView(tv("每轮对话常驻的精简上下文。", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(8)) }); body.addView(pill("${memories.size} 条记忆", false) {}, LinearLayout.LayoutParams(-2, -2))
+                body.addView(tv("运行时记忆", 16.5f, true, text).apply { setPadding(dp(2), dp(12), 0, 0) }); body.addView(tv("每轮对话常驻的精简上下文。", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(8)) }); body.addView(pill("${memories.size} 条记忆", false) {}, LinearLayout.LayoutParams(-2, -2))
                 val note = tv("当前可在本机增删运行时记忆；已有内容会自动注入每次对话。", 12.5f, false, muted).apply { setPadding(dp(14), dp(12), dp(14), dp(12)); background = round(if (dark) 0xFF232838.toInt() else 0xFFF0F2F7.toInt(), 14) }; body.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
                 val userCard = cardView(14); userCard.addView(tv("USER.md", 10.5f, false, muted)); val ur = LinearLayout(this); ur.orientation = LinearLayout.HORIZONTAL; ur.gravity = Gravity.CENTER_VERTICAL; ur.addView(tv("用户画像", 15f, true), LinearLayout.LayoutParams(0, -2, 1f)); ur.addView(tv("0", 12f, true, muted).apply { setPadding(dp(10), dp(4), dp(10), dp(4)); background = round(if (dark) 0xFF2A3040.toInt() else 0xFFF0F2F7.toInt(), 100) }); userCard.addView(ur, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }); body.addView(userCard, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                 segTabs(body, listOf("全部 ${memories.size}", "工作记忆 ${memories.size}"), 0) { }
@@ -857,7 +857,7 @@ class MainActivity : Activity() {
                 filtered.forEach { mem -> val idx = memories.indexOf(mem); val c = cardView(14); val h = LinearLayout(this); h.orientation = LinearLayout.HORIZONTAL; h.gravity = Gravity.CENTER_VERTICAL; h.addView(tv("MEMORY.md", 10.5f, true, accent).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); background = round(soft, 8) }); h.addView(tv("关键", 10.5f, true, Color.parseColor("#A15C00")).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); background = round(Color.parseColor(if (dark) "#33291A" else "#FFF4E0"), 8) }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }); h.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); h.addView(tv("${dfmt("yyyy/MM/dd HH:mm:ss", System.currentTimeMillis())}", 10.5f, false, muted)); c.addView(h); c.addView(tv(mem, 14.5f, false, text).apply { setPadding(0, dp(10), 0, dp(6)) }); c.addView(tv("删除", 12f, true, Color.parseColor("#E5484D")).apply { setPadding(0, dp(4), 0, 0); setOnClickListener { if (idx >= 0) { memories.removeAt(idx); saveAll(); render() } } }); body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
             }
             2 -> {
-                body.addView(tv("项目档案", 19f, true, text).apply { setPadding(dp(2), dp(16), 0, 0) }); body.addView(tv("按需检索的工作区文档，超限时自动归档。", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(8)) }); body.addView(pill("$kb KB / 10.0 MB", false) {}, LinearLayout.LayoutParams(-2, -2))
+                body.addView(tv("项目档案", 16.5f, true, text).apply { setPadding(dp(2), dp(12), 0, 0) }); body.addView(tv("按需检索的工作区文档，超限时自动归档。", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(8)) }); body.addView(pill("$kb KB / 10.0 MB", false) {}, LinearLayout.LayoutParams(-2, -2))
                 val sr = LinearLayout(this); sr.orientation = LinearLayout.HORIZONTAL; sr.setPadding(0, dp(12), 0, 0); val c1 = cardView(14); c1.addView(tv("活跃档案", 12f, false, muted)); c1.addView(tv("${sessions.size}", 24f, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }); c1.addView(tv("近场检索范围", 11.5f, false, muted).apply { setPadding(0, dp(4), 0, 0) }); val c2 = cardView(14); c2.addView(tv("归档", 12f, false, muted)); c2.addView(tv("0", 24f, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }); c2.addView(tv("不占活跃容量", 11.5f, false, muted).apply { setPadding(0, dp(4), 0, 0) }); sr.addView(c1, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) }); sr.addView(c2, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) }); body.addView(sr)
                 val cap = cardView(14); val pct = (kb.toDouble() / 10240.0 * 100).coerceIn(0.0, 100.0); cap.addView(tv("活跃容量", 12f, false, muted)); cap.addView(tv("${"%.1f".format(pct)}%", 21f, true), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) }); val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply { max = 1000; progress = (pct * 10).toInt() }; cap.addView(bar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }); cap.addView(tv("按实际 UTF-8 文件大小计算", 11.5f, false, muted).apply { setPadding(0, dp(8), 0, 0) }); body.addView(cap, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
                 val searchRow = LinearLayout(this); searchRow.orientation = LinearLayout.HORIZONTAL; searchRow.gravity = Gravity.CENTER_VERTICAL; searchRow.addView(edit("搜索档案…", archiveSearch), LinearLayout.LayoutParams(0, -2, 1f)); searchRow.addView(pill("检索", false) { val f = (searchRow.getChildAt(0) as EditText).text.toString(); archiveSearch = f; render() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(6) }); body.addView(searchRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -865,7 +865,7 @@ class MainActivity : Activity() {
                 list.forEach { ss -> val last = ss.msgs.lastOrNull { it.content.isNotBlank() }?.content ?: "暂无消息"; val bytes = ss.msgs.sumOf { (it.content.length + it.reasoning.length).toLong() * 2 }; val c = cardView(14); val h = LinearLayout(this); h.orientation = LinearLayout.HORIZONTAL; h.addView(tv(ss.title, 14f, true), LinearLayout.LayoutParams(0, -2, 1f)); h.addView(tv(dfmt("yyyy/MM/dd", ss.updated), 11f, false, muted)); c.addView(h); c.addView(tv(last.replace("\n", " ").take(110), 12f, false, muted).apply { setPadding(0, dp(6), 0, dp(6)) }); c.addView(tv("${"%.1f".format(bytes / 1024.0)} KB", 11f, false, muted)); c.setOnClickListener { currentId = ss.id; page = 0; chatTab = 0; render() }; body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
             }
             3 -> {
-                body.addView(tv("记忆空间", 19f, true, text).apply { setPadding(dp(2), dp(16), 0, 0) }); body.addView(tv("由 Mnemon Native 或第三方 Provider 承载的长期记忆；已激活的空间参与召回。", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(8)) }); body.addView(pill("仅可切换激活状态", false) {}, LinearLayout.LayoutParams(-2, -2))
+                body.addView(tv("记忆空间", 16.5f, true, text).apply { setPadding(dp(2), dp(12), 0, 0) }); body.addView(tv("由 Mnemon Native 或第三方 Provider 承载的长期记忆；已激活的空间参与召回。", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(8)) }); body.addView(pill("仅可切换激活状态", false) {}, LinearLayout.LayoutParams(-2, -2))
                 val br = LinearLayout(this); br.orientation = LinearLayout.HORIZONTAL; br.setPadding(0, dp(12), 0, dp(4)); br.addView(btn("存入记忆", true) { addMemoryDialog() }, LinearLayout.LayoutParams(0, -2, 1f)); br.addView(btn("空间策略", false) { AlertDialog.Builder(this@MainActivity).setTitle("空间策略").setMessage("本机记忆空间参与每轮对话召回；超出 10 MB 自动归档策略仅桌面端 dsh-mnemon 支持。").setPositiveButton("知道了", null).show() }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) }); body.addView(br)
                 hTabs(body, listOf("概览", "检索", "内容", "实体"), 0) { }
                 body.addView(tv("记忆空间目录", 14.5f, true).apply { setPadding(dp(2), dp(12), 0, 0) }); body.addView(tv("点击卡片检查连接，开关决定它是否参与召回。", 12f, false, muted).apply { setPadding(dp(2), dp(4), 0, dp(8)) }); body.addView(pill("${if (spaceOn) memories.size else 0} / ${memories.size} 已激活", false) {}, LinearLayout.LayoutParams(-2, -2))
@@ -873,7 +873,7 @@ class MainActivity : Activity() {
                 else { val c = cardView(14); val hr = LinearLayout(this); hr.orientation = LinearLayout.HORIZONTAL; hr.gravity = Gravity.CENTER_VERTICAL; hr.addView(tv("◈ 本机记忆空间", 15f, true), LinearLayout.LayoutParams(0, -2, 1f)); val sw = Switch(this); sw.isChecked = spaceOn; sw.setOnCheckedChangeListener { _, v -> spaceOn = v; render() }; hr.addView(sw); c.addView(hr); c.addView(tv("${memories.size} 条 · 最后更新 ${dfmt("MM-dd HH:mm", System.currentTimeMillis())}", 11.5f, false, muted).apply { setPadding(0, dp(6), 0, dp(6)) }); memories.take(4).forEach { m -> c.addView(tv("• ${m.take(80)}", 12.5f).apply { setPadding(0, dp(6), 0, 0) }) }; body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
             }
             else -> {
-                body.addView(tv("技能管理", 19f, true, text).apply { setPadding(dp(2), dp(16), 0, 0) }); body.addView(tv("DSH 技能的管理与自进化", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(8)) }); body.addView(pill("只读", false) {}, LinearLayout.LayoutParams(-2, -2))
+                body.addView(tv("技能管理", 16.5f, true, text).apply { setPadding(dp(2), dp(12), 0, 0) }); body.addView(tv("DSH 技能的管理与自进化", 12.5f, false, muted).apply { setPadding(dp(2), dp(6), 0, dp(8)) }); body.addView(pill("只读", false) {}, LinearLayout.LayoutParams(-2, -2))
                 hTabs(body, listOf("技能", "进化", "评测", "市场", "回收站"), 0) { }
                 val sr = LinearLayout(this); sr.orientation = LinearLayout.HORIZONTAL; sr.gravity = Gravity.CENTER_VERTICAL; sr.setPadding(0, dp(12), 0, dp(4)); sr.addView(edit("搜索技能", ""), LinearLayout.LayoutParams(0, -2, 1f)); sr.addView(pill("＋ 新建", false) { AlertDialog.Builder(this@MainActivity).setTitle("新建技能").setMessage("技能创建请在「技能中枢」页使用「新建技能」，或桌面端使用 skill-creator 生成 SKILL.md。").setPositiveButton("去技能中枢") { _, _ -> page = 4; render() }.setNegativeButton("关闭", null).show() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) }); body.addView(sr)
                 SKILLS.forEach { (n, d) -> val c = cardView(14); val h = LinearLayout(this); h.orientation = LinearLayout.HORIZONTAL; h.gravity = Gravity.CENTER_VERTICAL; val cc = LinearLayout(this); cc.orientation = LinearLayout.VERTICAL; cc.addView(tv(n, 14.5f, true)); cc.addView(tv(d, 12f, false, muted).apply { setPadding(0, dp(4), 0, 0) }); h.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); val sw = Switch(this); sw.isChecked = skills.contains(n); sw.setOnCheckedChangeListener { _, v -> if (v) skills.add(n) else skills.remove(n); getSharedPreferences(PREFS, MODE_PRIVATE).edit().putStringSet("skills", skills).apply() }; h.addView(sw); c.addView(h); body.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }) }
@@ -1116,7 +1116,7 @@ class MainActivity : Activity() {
         settingRow(ab, "功能改进建议", "通过邮件发送建议或问题反馈") { feedback() }
         settingRow(ab, "开源许可证", "Kotlin · Android SDK · 思源黑体") { infoDialog("开源许可证", "DeepSeek Harness Android 原生版使用以下组件：\n\n· Kotlin / kotlin-stdlib — Apache License 2.0\n· Android SDK / org.json — Android Open Source Project\n· 思源黑体 Source Han Sans — SIL Open Font License 1.1\n\n本应用不包含 WebView、React Native 或网页壳。") }
         settingRow(ab, "使用条款与隐私政策", "本机存储与请求说明") { infoDialog("使用条款与隐私政策", "· 本应用为 DeepSeek Harness 的 Android 原生客户端，不提供模型服务本身\n· 你的 API Key、Base URL 与系统提示词保存在本机私有存储\n· 对话内容仅发送到你配置的模型接口；照片仅在附加发送时以 Base64 随请求发送\n· 私密聊天只保存在内存中，退出即销毁，不写入历史与长期记忆\n· 清除全部会话只删除本机记录，不会删除模型服务商侧的记录") }
-        settingRow(ab, "版本更新记录", "6.13.0 延续官方 ui-radius / web-styling：更细描边、更克制用色、统一 16 圆角") { infoDialog("版本更新记录", "6.13.0（当前）\n· 参考官方 ui-radius / web-styling 规范继续收敛：卡片统一为 R16（原 18/20），描边改为 0.75dp 低对比线，分隔区标题间距收紧\n· 减少满屏蓝色：更多页分组图标由强调色改为中性色 + 中性 Tonal 底，提示卡、技能中枢、内置版徽章、社区市场标题改为中性灰阶；强调色只保留在选中态、主按钮与发送键\n· 插件目录与 8980 条社区索引、紧凑圆角与尺寸保持 6.12.0 行为\n\n" + "6.12.0\n· 插件目录切换官方真实组合包/连接器/子智能体清单；社区插件市场切换 awesome-dsh-plugin format 1 索引\n· 全局圆角与控件尺寸收紧") }
+        settingRow(ab, "版本更新记录", "6.14.0 收尾细节：上下文洞察小标题/弹层圆角/消息卡片统一") { infoDialog("版本更新记录", "6.14.0（当前）\n· 上下文洞察页五个小标题 19→16.5sp、上边距 16→12dp；消息卡片圆角 20→16\n· 全部弹窗统一 R20（原 22/24/26），模型/技能/语音弹窗标题 18~19→16.5sp，语音图标 64→56dp\n· 6.13.0 的 0.75dp 细描边、R16 卡片、减少蓝色与 6.12.0 的插件真实化保持不变\n\n" + "6.13.0\n· 卡片统一 R16，0.75dp 中性描边，减少满屏蓝色\n\n6.12.0\n· 官方真实插件清单与 8980 条社区索引；全局圆角与尺寸收紧") }
         settingRow(ab, "关于 DeepSeek Harness", "Android 原生版 $VERSION") { infoDialog("关于", "DeepSeek Harness Android 原生版\n版本 $VERSION（versionCode 710）\n\n纯 Android View + Kotlin 实现，无网页壳。\n界面遵循大圆角分组卡片、低对比描边、Tonal 胶囊筛选与胶囊底部导航，支持浅色/深色主题与 Android 12+ 动态取色。") }
         body.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         val foot = LinearLayout(this); foot.orientation = LinearLayout.HORIZONTAL; foot.setPadding(dp(4), dp(8), dp(4), 0); foot.addView(tv("版本 $VERSION · 思源黑体随包内置", 10.5f, false, muted)); body.addView(foot)
@@ -1126,7 +1126,7 @@ class MainActivity : Activity() {
         val w = (resources.displayMetrics.widthPixels * 0.84f).toInt()
         val panel = LinearLayout(this); panel.orientation = LinearLayout.VERTICAL; panel.setBackgroundColor(bg); panel.setPadding(dp(12), dp(12), dp(10), dp(10))
         val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL
-        head.addView(tv("deepseek", 18f, true, text).apply { isSingleLine = true }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8); gravity = Gravity.CENTER_VERTICAL })
+        head.addView(tv("deepseek", 17f, true, text).apply { isSingleLine = true }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8); gravity = Gravity.CENTER_VERTICAL })
         head.addView(tv("HARNESS", 10.5f, true, Color.WHITE).apply { gravity = Gravity.CENTER; setPadding(dp(7), dp(4), dp(7), dp(4)); background = round(Color.parseColor("#1A1D24"), 5) }, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER_VERTICAL })
         head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); head.addView(icon("search", 17, muted, 0) { searchDialog() }, LinearLayout.LayoutParams(dp(32), dp(32))); head.addView(icon("close", 15, muted, 0) { drawerOpen = false; render() }, LinearLayout.LayoutParams(dp(32), dp(32))); panel.addView(head)
         panel.addView(btn("＋ 新会话", true) { newSession(); page = 0; chatTab = 0; drawerOpen = false; render() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
@@ -1187,7 +1187,7 @@ class MainActivity : Activity() {
     }
     private fun pickModel() {
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(18), dp(16), dp(18), dp(12))
-        col.addView(tv("选择模型", 18f, true, text)); col.addView(tv("自动模式按档位选择内置模型，也可指定内置模型或自定义 OpenAI 兼容模型。", 11f, false, muted).apply { setPadding(0, dp(3), 0, 2) })
+        col.addView(tv("选择模型", 16.5f, true, text)); col.addView(tv("自动模式按档位选择内置模型，也可指定内置模型或自定义 OpenAI 兼容模型。", 11f, false, muted).apply { setPadding(0, dp(3), 0, 2) })
         var d: AlertDialog? = null
         fun row(title: String, sub: String, badge: String = "", sel: Boolean, onClick: () -> Unit, onLong: (() -> Unit)? = null) {
             val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(dp(10), dp(7), dp(10), dp(7)); r.background = round(if (sel) soft else card, 13, if (sel) soft else stroke)
@@ -1213,7 +1213,7 @@ class MainActivity : Activity() {
         col.addView(tv("长按自定义模型可删除；模型 ID 会直接作为请求的 model 字段，发送前请确认你的服务已部署该模型。", 10.5f, false, muted).apply { setPadding(dp(2), dp(6), dp(2), 0) })
         val sv = ScrollView(this); sv.addView(col)
         d = AlertDialog.Builder(this).setView(sv).create(); d.show()
-        d.window?.setBackgroundDrawable(round(card, 22, stroke)); d.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).toInt(), (resources.displayMetrics.heightPixels * 0.70f).toInt())
+        d.window?.setBackgroundDrawable(round(card, 20, stroke)); d.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).toInt(), (resources.displayMetrics.heightPixels * 0.70f).toInt())
     }
     private fun addModelDialog() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(2)) }
@@ -1229,7 +1229,7 @@ class MainActivity : Activity() {
         var d: AlertDialog? = null
         val s = cur(); val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(18), dp(14), dp(18), dp(12))
         val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL
-        head.addView(tv("选择技能", 19f, true, text), LinearLayout.LayoutParams(0, -2, 1f))
+        head.addView(tv("选择技能", 16.5f, true, text), LinearLayout.LayoutParams(0, -2, 1f))
         head.addView(tv("创建技能", 12f, true, accent).apply { setPadding(dp(12), dp(7), dp(12), dp(7)); background = round(soft, 100); setOnClickListener { d?.dismiss(); createSkillDialog { pickSkill() } } })
         head.addView(tv("×", 20f, true, muted).apply { setPadding(dp(14), dp(2), dp(4), dp(2)); setOnClickListener { d?.dismiss() } }); col.addView(head)
         val cats = listOf("推荐", "联网", "文件", "开发", "效率", "自定义")
@@ -1256,7 +1256,7 @@ class MainActivity : Activity() {
         col.addView(tv("技能只作用于当前会话；再次点选可停用。自定义技能由你填写的说明注入，不调用外部服务。", 10.5f, false, muted).apply { setPadding(dp(2), dp(8), dp(2), 0) })
         sv.layoutParams = LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.52f).toInt())
         d = AlertDialog.Builder(this).setView(col).create(); d.show()
-        d.window?.setBackgroundDrawable(round(card, 22, stroke)); d.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).toInt(), -2)
+        d.window?.setBackgroundDrawable(round(card, 20, stroke)); d.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).toInt(), -2)
     }
     private fun pickService() {
         var d: AlertDialog? = null
@@ -1276,7 +1276,7 @@ class MainActivity : Activity() {
         endpoints.forEachIndexed { i, e -> svcRow(e.name, e.base + (if (e.key.isNotBlank()) " · Key 已保存" else " · 未填 Key"), if (i == activeEndpoint) "使用中" else "自定义", i == activeEndpoint, onClick = { activeEndpoint = i; saveExtras(); render(); toast("已切换服务：${e.name}") }, onLong = { AlertDialog.Builder(this).setTitle("删除服务").setMessage("确定删除「${e.name}」？").setPositiveButton("删除") { _, _ -> endpoints.removeAt(i); if (activeEndpoint == i) activeEndpoint = -1 else if (activeEndpoint > i) activeEndpoint--; saveExtras(); render(); d?.dismiss(); pickService() }.setNegativeButton("取消", null).show() }) }
         col.addView(tv("长按自定义服务可删除。默认服务使用「设置 → 模型与连接」里的 Base URL 与 API Key。", 10.5f, false, muted).apply { setPadding(dp(2), dp(10), dp(2), 0) })
         d = AlertDialog.Builder(this).setView(col).create(); d.show()
-        d.window?.setBackgroundDrawable(round(card, 22, stroke)); d.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).toInt(), -2)
+        d.window?.setBackgroundDrawable(round(card, 20, stroke)); d.window?.setLayout((resources.displayMetrics.widthPixels * 0.90f).toInt(), -2)
     }
     private fun addEndpointDialog() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), dp(2)) }
@@ -1370,8 +1370,8 @@ class MainActivity : Activity() {
     private fun showVoiceDialog(inp: EditText) {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { toast("当前设备没有可用的语音识别服务"); return }
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.gravity = Gravity.CENTER_HORIZONTAL; col.setPadding(dp(20), dp(22), dp(20), dp(16))
-        col.addView(icon("mic", 30, Color.WHITE, accent), LinearLayout.LayoutParams(dp(64), dp(64)))
-        col.addView(tv("语音输入", 18f, true, text).apply { setPadding(0, dp(12), 0, 0) })
+        col.addView(icon("mic", 26, Color.WHITE, accent), LinearLayout.LayoutParams(dp(56), dp(56)))
+        col.addView(tv("语音输入", 16.5f, true, text).apply { setPadding(0, dp(10), 0, 0) })
         voiceStatus = tv("正在聆听，请说话…", 12.5f, false, muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(7), 0, dp(8)) }; col.addView(voiceStatus)
         voiceText = tv("识别结果会显示在这里", 14f, false, text).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(10), dp(10), dp(10)); background = round(card, 16, stroke); minHeight = dp(76) }; col.addView(voiceText, LinearLayout.LayoutParams(-1, -2))
         val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.setPadding(0, dp(12), 0, 0)
@@ -1411,7 +1411,7 @@ class MainActivity : Activity() {
             else { listening = true; voiceText?.text = "识别结果会显示在这里"; voiceStopBtn?.text = "说完了 · 停止"; start() }
         }
         d.setOnDismissListener { runCatching { rec.destroy() }; if (recognizer === rec) recognizer = null; voiceDialog = null }
-        d.show(); d.window?.setBackgroundDrawable(round(card, 24, stroke)); d.window?.setLayout((resources.displayMetrics.widthPixels * 0.9f).toInt(), -2)
+        d.show(); d.window?.setBackgroundDrawable(round(card, 20, stroke)); d.window?.setLayout((resources.displayMetrics.widthPixels * 0.9f).toInt(), -2)
         start()
     }
     private fun pickImage(req: Int) {
