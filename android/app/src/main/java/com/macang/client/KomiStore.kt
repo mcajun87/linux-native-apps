@@ -323,7 +323,7 @@ private fun MainActivity.renderProfile(body: LinearLayout) {
     body.addView(KomiShadow(this, app), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(14) })
 }
 private fun MainActivity.profileRow(parent: LinearLayout, icon: String, title: String, sub: String, kind: String) {
-    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { if (kind == "settings") push(Scr.OfficialPage("settings")) else push(Scr.KomiPage(kind)) } }
+    val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12)); setOnClickListener { if (kind == "settings") openRoot(4) else push(Scr.KomiPage(kind)) } }
     val ic = ksText(icon, 18f, K_RED, true).apply { gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(K_CREAM); setCornerRadius(dp(12) * 1f); setStroke(dp(1), K_LINE) } }
     row.addView(ic, LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) })
     val cc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; cc.addView(ksText(title, 15f, K_INK)); cc.addView(ksText(sub, 12f, K_MUTED, false).also { it.setPadding(0, dp(3), 0, 0) })

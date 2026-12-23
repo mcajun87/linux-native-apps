@@ -795,16 +795,50 @@ fun MainActivity.buildMeTab(col: LinearLayout) {
     }
     col.addView(acard)
 
-    // 统一设置入口：GitHub 官方设置与商店设置合并在同一个设置页
-    col.addView(sectionTitle("设置"))
-    val settingsCard = card(14, 0)
-    val settingsRow = Ui.hbox(this)
-    settingsRow.setPadding(dp(14), dp(13), dp(14), dp(13))
-    settingsRow.addView(Ui.label(this, "设置", 14.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
-    settingsRow.addView(Ui.label(this, "›", 19f, pal.fgMuted(), false))
-    settingsRow.setOnClickListener { push(Scr.OfficialPage("settings")) }
-    settingsCard.addView(settingsRow)
-    col.addView(settingsCard)
+    // GitHub 与商店的全部设置直接放在「我的」，不单独进入设置页
+    col.addView(sectionTitle("GitHub 设置"))
+    val gh = card(14, 2)
+    fun ghRow(title: String, sub: String = "", onClick: () -> Unit) {
+        val r = Ui.hbox(this); r.setPadding(0, dp(12), 0, dp(12))
+        val cc = Ui.vbox(this); cc.addView(Ui.label(this, title, 14.5f, pal.text, false))
+        if (sub.isNotBlank()) cc.addView(Ui.label(this, sub, 12f, pal.fgMuted(), false).also { it.setPadding(0, dp(3), 0, 0) })
+        r.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(Ui.label(this, "›", 19f, pal.fgMuted(), false)); r.setOnClickListener { onClick() }
+        gh.addView(r); val d = View(this); d.setBackgroundColor(pal.border); gh.addView(d, LinearLayout.LayoutParams(-1, dp(1)))
+    }
+    ghRow("通知选项", "通知与 Inbox 显示方式") { push(Scr.OfficialPage("notifications")) }
+    ghRow("代码选项", "字体大小、主题与代码显示") { push(Scr.OfficialPage("codeoptions")) }
+    ghRow("语言", "应用显示语言") { ogLanguageSheet() }
+    ghRow("帐户", "切换、添加或移除 GitHub 帐户") { push(Scr.OfficialPage("accounts")) }
+    ghRow("应用锁定", "使用设备凭据锁定应用") { push(Scr.OfficialPage("applock")) }
+    ghRow("Copilot", "Copilot Free 订阅与用量") { push(Scr.OfficialPage("copilot")) }
+    ghRow("隐私策略和分析", "故障报告、分析开关与隐私说明") { push(Scr.OfficialPage("privacy")) }
+    ghRow("开源库", "使用的开源组件与许可证") { push(Scr.OfficialPage("licenses")) }
+    ghRow("分享反馈", "前往 GitHub 反馈问题") { openBrowser(this, "https://github.com/mcajun87/linux-native-apps/issues") }
+    ghRow("获取帮助", "GitHub 帮助文档") { openBrowser(this, "https://docs.github.com") }
+    ghRow("服务条款", "GitHub 服务条款") { openBrowser(this, "https://docs.github.com/site-policy/github-terms/github-terms-of-service") }
+    col.addView(gh)
+
+    col.addView(sectionTitle("商店设置"))
+    val st = card(14, 2)
+    fun storeRow(title: String, value: String, pick: () -> Unit) {
+        val r = Ui.hbox(this); r.setPadding(0, dp(12), 0, dp(12))
+        r.addView(Ui.label(this, title, 14.5f, pal.text, false), LinearLayout.LayoutParams(0, -2, 1f))
+        r.addView(Ui.label(this, value, 13f, pal.accent, false)); r.addView(Ui.label(this, "  ›", 18f, pal.fgMuted(), false))
+        r.setOnClickListener { pick() }; st.addView(r); val d = View(this); d.setBackgroundColor(pal.border); st.addView(d, LinearLayout.LayoutParams(-1, dp(1)))
+    }
+    fun pick(title: String, opts: List<String>, cur: String, onPick: (String) -> Unit) {
+        android.app.AlertDialog.Builder(this).setTitle(title).setItems(opts.toTypedArray()) { _, w -> onPick(opts[w]); render() }.show()
+    }
+    val platforms = listOf("Android", "Windows", "macOS", "Linux", "所有平台")
+    val cats = listOf("全部", "人工智能", "隐私", "网络", "媒体", "社交", "阅读", "工具")
+    storeRow("默认平台", ksStr("platform", "Android")) { pick("默认平台", platforms, ksStr("platform", "Android")) { ksSetStr("platform", it) } }
+    storeRow("默认分类", ksStr("cat", "全部")) { pick("默认分类", cats, ksStr("cat", "全部")) { ksSetStr("cat", it) } }
+    storeRow("卡片布局", if (ksStr("layout", "list") == "grid") "网格" else "列表") { pick("卡片布局", listOf("列表", "网格"), "") { ksSetStr("layout", if (it == "网格") "grid" else "list") } }
+    storeRow("商店语言", when (ksStr("lang", "zh")) { "en" -> "English"; "tw" -> "繁體中文"; else -> "简体中文" }) { pick("商店语言", listOf("简体中文", "繁體中文", "English"), "") { ksSetStr("lang", when (it) { "繁體中文" -> "tw"; "English" -> "en"; else -> "zh" }) } }
+    storeRow("清空商店收藏", "${ksList("favs").size} 个") { ksSaveList("favs", emptyList()); toast("已清空商店收藏"); render() }
+    storeRow("清空最近查看", "${ksList("recent").size} 条") { ksSaveList("recent", emptyList()); toast("已清空最近查看"); render() }
+    col.addView(st)
+
     // 外观
     col.addView(sectionTitle("外观"))
     val tcard = card(14, 6)
@@ -3074,6 +3108,11 @@ fun MainActivity.loadAgentSessions(): MutableList<JSONObject> {
     val out = mutableListOf<JSONObject>()
     runCatching { val a = JSONArray(getSharedPreferences("macang_agents", Context.MODE_PRIVATE).getString("sessions", "[]")); for (i in 0 until a.length()) out.add(a.getJSONObject(i)) }
     return out
+}
+fun MainActivity.deleteAgentSession(time: Long) {
+    val list = loadAgentSessions().filter { it.lg("time") != time }
+    val a = JSONArray(); for (o in list) a.put(o)
+    getSharedPreferences("macang_agents", Context.MODE_PRIVATE).edit().putString("sessions", a.toString()).apply()
 }
 fun MainActivity.saveAgentSession(title: String, full: String, branch: String) {
     val list = loadAgentSessions()

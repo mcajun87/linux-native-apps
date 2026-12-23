@@ -174,7 +174,7 @@ fun MainActivity.officialPageView(s: Scr.OfficialPage, g: Int): View {
     if (s.kind == "profile") {
         val sh = ogText("⇪", 18f, pal.accent, true).apply { setPadding(dp(8), dp(2), dp(8), dp(2)); setOnClickListener { shareText("https://github.com/${store.current()?.login ?: ""}") } }
         bar.addView(sh)
-        val st = ogText("⚙", 20f, pal.accent, false).apply { setPadding(dp(8), dp(2), dp(2), dp(2)); setOnClickListener { push(Scr.OfficialPage("settings")) } }
+        val st = ogText("⚙", 20f, pal.accent, false).apply { setPadding(dp(8), dp(2), dp(2), dp(2)); setOnClickListener { openRoot(4) } }
         bar.addView(st)
     }
     root.addView(bar)
@@ -512,7 +512,7 @@ private fun MainActivity.ogRadioSheet(title: String, options: List<String>, sele
     }
     dlg.setContentView(box); dlg.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); dlg.window?.setGravity(Gravity.BOTTOM); dlg.window?.setLayout(-1, -2); dlg.show()
 }
-private fun MainActivity.ogLanguageSheet() {
+fun MainActivity.ogLanguageSheet() {
     val opts = listOf("跟随系统", "English", "Español", "Português (Brasil)", "日本語", "简体中文", "繁體中文", "Deutsch", "한국어")
     val keys = listOf("", "en", "es", "pt", "ja", "zh", "tw", "de", "ko")
     val cur = keys.indexOf(ksStr("lang", "zh")).coerceAtLeast(0)
@@ -727,7 +727,20 @@ fun MainActivity.officialInboxTab(col: LinearLayout, g: Int) {
     val load = loadingView("正在加载 Inbox 通知…"); col.addView(load)
     bg({ Api.arr(this, "/notifications?all=true&per_page=30").objs() }) { list, err ->
         col.removeView(load)
-        if (err != null || list == null) { col.addView(errorView(err ?: "加载失败") { ogInboxCache = null; render() }); return@bg }
+        if (err != null || list == null) {
+            val msg = err ?: "加载失败"
+            if (msg.contains("403") || msg.contains("Resource not accessible", true)) {
+                val c = ogCard(14)
+                c.addView(ogText("没有读取通知的权限（403）", 16f, pal.red, true))
+                c.addView(ogText("当前 GitHub 令牌缺少 Notifications 权限。请在 GitHub 令牌设置中为 fine-grained token 开启 Notifications: Read-only，或为 classic token 勾选 notifications / repo 权限后重新登录。", 13.5f, pal.text, false).also { it.setPadding(0, dp(8), 0, dp(12)); it.setLineSpacing(dp(2).toFloat(), 1.15f) })
+                val b1 = ogBtn("打开令牌设置", true) { openBrowser(this, "https://github.com/settings/tokens") }
+                b1.layoutParams = LinearLayout.LayoutParams(-1, -2); c.addView(b1)
+                val b2 = ogBtn("重试") { ogInboxCache = null; Api.clearCache(); render() }
+                b2.layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) }; c.addView(b2)
+                col.addView(c, LinearLayout.LayoutParams(-1, -2))
+            } else col.addView(errorView(msg) { ogInboxCache = null; render() })
+            return@bg
+        }
         ogInboxCache = list
         renderInboxList(col, list)
     }
@@ -858,7 +871,16 @@ fun MainActivity.ogCopilotHome(s: Scr.Agents, g: Int): View {
         tr.addView(ogText(U.fmtAgo(SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(sess.lg("time")))), 12f, pal.fgMuted(), false))
         cc.addView(tr); cc.addView(ogText(sess.s("title"), 16f, pal.text, false).also { it.setPadding(0, dp(4), 0, dp(4)) })
         cc.addView(ogText("已排队   ☁ 云", 12.5f, pal.fgMuted(), false))
-        row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); col.addView(row)
+        row.addView(cc, LinearLayout.LayoutParams(0, -2, 1f))
+        val tStamp = sess.lg("time")
+        val del = ogText("🗑", 17f, pal.red, true).apply {
+            setPadding(dp(10), dp(4), dp(6), dp(4))
+            setOnClickListener {
+                AlertDialog.Builder(this@ogCopilotHome).setTitle("删除会话").setMessage("确定删除「${sess.s("title")}」吗？").setPositiveButton("删除") { _, _ -> deleteAgentSession(tStamp); toast("已删除会话"); render() }.setNegativeButton("取消", null).show()
+            }
+        }
+        row.addView(del)
+        col.addView(row)
         val d = View(this); d.setBackgroundColor(pal.border); col.addView(d, LinearLayout.LayoutParams(-1, dp(1)))
     }
     col.addView(ogText("存储库", 14f, pal.fgMuted(), false).also { it.setPadding(dp(2), dp(22), 0, dp(8)) })
