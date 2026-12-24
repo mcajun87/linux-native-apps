@@ -8,7 +8,8 @@
 - **Linux 外观不变**：保持 2.0/2.1 的官方 foobar2000 v2.25.10 汉化版 foobox8 浅色布局，不改成网页壳或其他风格。
 - **Android 端加入 Material You 3**：Android 12+ 从系统壁纸动态调色板（`system_accent1_*` / `system_accent2_*`）取色，自动生成浅色/深色明暗层级、低对比描边与 Tonal 容器；支持系统深浅色初始化与手动切换并持久化。
 - **Android 端 Material 3 Expressive**：34dp 大圆角渐变播放 Hero 卡、悬浮胶囊底部导航、Tonal 胶囊筛选（预设、播放模式）、28dp 圆角分组卡片、放大胶囊播放键、Source Han Sans 思源黑体随包分发。
-- **Android 真实功能补齐**：5 段系统均衡器手动频段滑条（播放后实时生效并自动切换为自定义预设）、10 段界面标注修正、Monkey 无损页保留官方 13.72 SDK `.ape` 流式解码与 WAV 增益，版本 1.3.0（versionCode 130，SDK 36）。
+- **Android 真实功能补齐**：5 段系统均衡器手动频段滑条（播放后实时生效并自动切换为自定义预设）、Monkey 无损页保留官方 13.72 SDK `.ape` 流式解码与 WAV 增益，版本 1.3.1（versionCode 131，SDK 36）。
+- **Android 1.3.1 错误修复**：修复切页返回后正在播放曲目标题/播放键/状态丢失、播放准备与 APE 解码状态被界面刷新覆盖、非 APE 首次播放不显示曲名、APE 顺序播放与随机/单曲模式不生效、顺序播放末曲不停止；移除未实际实现的“无缝”假开关；补全真实 SAF 文件夹递归导入；大文件仅读取 1 MB 头部避免 OOM；修复预设选择在未播放时不更新频段、低音强度标题不实时刷新、Monkey 文件信息切换页面后丢失。
 
 ## 2.1.0：加入真实波形进度条与音频效果（参考 UAPP 功能，保持 foobar2000 外观）
 
@@ -68,4 +69,4 @@ chmod +x foobar2000-plus-native_2.2.0_x86_64.AppImage
 
 ## 四端说明
 
-本分支保留此前已交付的 Android / iOS / Windows 源码与包。2.2.0 将 Monkey's Audio 无损工具并入 foobar2000 Plus，Android 1.3.0 接入 Material You 3 动态色与 Material 3 Expressive；Linux 桌面端继续保持官方 v2.25.10 foobox8 浅色外观，纯 GTK3 原生界面，无 WebView。
+本分支保留此前已交付的 Android / iOS / Windows 源码与包。2.2.0 将 Monkey's Audio 无损工具并入 foobar2000 Plus，Android 1.3.1 接入 Material You 3 动态色与 Material 3 Expressive；Linux 桌面端继续保持官方 v2.25.10 foobox8 浅色外观，纯 GTK3 原生界面，无 WebView。

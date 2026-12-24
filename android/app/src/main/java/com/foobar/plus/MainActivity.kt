@@ -22,6 +22,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
@@ -43,7 +44,6 @@ class MainActivity : Activity() {
     private var tab = 0
     private var repeatMode = 0 // 0 顺序 1 列表循环 2 单曲
     private var shuffle = false
-    private var gapless = true
     private var eqEnabled = true
     private var bassStrength = 0
     private var eqPreset = 0
@@ -58,6 +58,19 @@ class MainActivity : Activity() {
     )
     private val eqPresetNames = listOf("Flat 原声", "Rock 摇滚", "Pop 流行", "Jazz 爵士", "Classical 古典", "Dance 舞曲", "Bass 低音")
     private val bandLevels = FloatArray(8) { 0f }
+    private var uiStatus = "就绪 · 点击下方「添加音频」一次可选择多个文件"
+    private fun setStatus(s: String) { uiStatus = s; if (::status.isInitialized) status.text = s }
+    private fun updateNowPlayingUi() {
+        if (tab != 0) return
+        val t = tracks.getOrNull(idx) ?: return
+        if (!prepared && !apeMode) return
+        if (::nowTitle.isInitialized) nowTitle.text = t.title
+        if (::nowSub.isInitialized) nowSub.text = "${t.artist} · ${t.fmt}" + (if (t.rate > 0) " · ${t.rate / 1000}kHz/${t.bits}bit/${t.ch}ch" else "") + " · ${mmss(t.durMs)}"
+        if (::playBtn.isInitialized) {
+            val playing = if (apeMode) prepared && !apePaused else prepared && try { player.isPlaying } catch (_: Throwable) { false }
+            playBtn.text = if (playing) "⏸" else "▶"
+        }
+    }
 
     // Material You 3 动态取色（Android 12+ 从系统壁纸调色板读取 accent 色，低版本回退）
     private var accent = 0xFF5B8DEF.toInt()
@@ -179,9 +192,9 @@ class MainActivity : Activity() {
         refreshPalette(); styleWindow()
         player = MediaPlayer()
         status = TextView(this); playBtn = TextView(this); nowTitle = TextView(this); nowSub = TextView(this)
-        player.setOnCompletionListener { if (repeatMode == 2) { play(idx) } else play(if (shuffle) (0 until tracks.size).random() else idx + 1) }
-        player.setOnPreparedListener { prepared = true; attachFx(); player.start(); updateProgress(); if (::status.isInitialized) status.text = "▶ 正在播放 · 输出 " + outputSummary() }
-        player.setOnErrorListener { _, what, extra -> prepared = false; if (::status.isInitialized) status.text = "播放错误（$what/$extra）"; true }
+        player.setOnCompletionListener { advanceAfterCompletion() }
+        player.setOnPreparedListener { prepared = true; attachFx(); player.start(); updateProgress(); setStatus("▶ 正在播放 · 输出 " + outputSummary()); updateNowPlayingUi() }
+        player.setOnErrorListener { _, what, extra -> prepared = false; setStatus("播放错误（$what/$extra）"); updateNowPlayingUi(); true }
         root = FrameLayout(this).apply { setBackgroundColor(bg()) }
         setContentView(root); renderAll(); handler.post(tick)
     }
@@ -236,8 +249,11 @@ class MainActivity : Activity() {
         val heroBottom = blend(accent2, 0.22f, cardC)
         val pc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(18)); background = roundGrad(heroTop, heroBottom, 34) }
         pc.addView(txt("NOW PLAYING · HI-RES · MONKEY SDK", 10.5f, onContainerC, true))
-        nowTitle = txt(if (apeMode) (tracks.getOrNull(idx)?.title ?: "未播放") else "未播放", 23f, if (dark) Color.WHITE else fgC, true).apply { setPadding(0, dp(8), 0, 0) }; pc.addView(nowTitle)
-        nowSub = txt("选择音频文件加入（支持 APE 官方 SDK 无损 / FLAC / WAV / MP3 / OGG / Opus / AAC）", 12f, if (dark) 0xFFD6DEEC.toInt() else subC).apply { setPadding(0, dp(6), 0, dp(14)) }; pc.addView(nowSub)
+        val curT = tracks.getOrNull(idx)
+        val showNow = curT != null && (prepared || apeMode)
+        nowTitle = txt(if (showNow) curT!!.title else "未播放", 23f, if (dark) Color.WHITE else fgC, true).apply { setPadding(0, dp(8), 0, 0) }; pc.addView(nowTitle)
+        val subText = if (showNow) "${curT!!.artist} · ${curT.fmt}" + (if (curT.rate > 0) " · ${curT.rate / 1000}kHz/${curT.bits}bit/${curT.ch}ch" else "") + " · ${mmss(curT.durMs)}" else "选择音频文件加入（支持 APE 官方 SDK 无损 / FLAC / WAV / MP3 / OGG / Opus / AAC）"
+        nowSub = txt(subText, 12f, if (dark) 0xFFD6DEEC.toInt() else subC).apply { setPadding(0, dp(6), 0, dp(14)) }; pc.addView(nowSub)
         seek = SeekBar(this).apply {
             max = 1000; tintSeek(this)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -257,7 +273,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER; background = round(fill, r); setOnClickListener { act() }
         }
         val prev = btn("◀◀", surfaceVarC, fgC, 54, 27) { play(idx - 1) }
-        val pp = btn("▶", accent, onAccent, 64, 32) { toggle() }
+        val playingNow = if (apeMode) prepared && !apePaused else prepared && try { player.isPlaying } catch (_: Throwable) { false }
+        val pp = btn(if (playingNow) "⏸" else "▶", accent, onAccent, 64, 32) { toggle() }
         val next = btn("▶▶", surfaceVarC, fgC, 54, 27) { play(idx + 1) }
         playBtn = pp
         ctrl.addView(prev, LinearLayout.LayoutParams(0, dp(54), 1f))
@@ -267,13 +284,12 @@ class MainActivity : Activity() {
         val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0) }
         val rep = pill(listOf("顺序播放", "列表循环", "单曲循环")[repeatMode], repeatMode != 0) { repeatMode = (repeatMode + 1) % 3; renderAll() }
         val sh = pill(if (shuffle) "随机 ✓" else "随机", shuffle) { shuffle = !shuffle; renderAll() }
-        val gl = pill(if (gapless) "无缝 ✓" else "无缝", gapless) { gapless = !gapless; renderAll() }
-        for (v in listOf(rep, sh, gl)) modes.addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
+        for (v in listOf(rep, sh)) modes.addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
         pc.addView(modes); body.addView(pc)
-        status = txt("就绪 · 点击下方「添加音频」一次可选择多个文件", 11f, sub()).apply { setPadding(dp(4), dp(12), dp(4), dp(8)) }; body.addView(status)
+        status = txt(uiStatus, 11f, sub()).apply { setPadding(dp(4), dp(12), dp(4), dp(8)) }; body.addView(status)
         val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val add = txt("＋ 添加音频", 13f, onAccent, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); background = round(accent, 26); setOnClickListener { pickFiles() } }
-        val folder = txt("＋ 添加文件夹", 13f, fgC, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); background = round(surfaceVarC, 26, outlineVarC); setOnClickListener { pickFiles() } }
+        val folder = txt("＋ 添加文件夹", 13f, fgC, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); background = round(surfaceVarC, 26, outlineVarC); setOnClickListener { pickFolder() } }
         quick.addView(add, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)); quick.addView(folder, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(10) }); body.addView(quick)
         val lc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(10)); background = round(card(), 28, outlineVarC) }
         lc.addView(txt("播放列表 · ${tracks.size} 首", 15f, fg(), true).apply { setPadding(dp(4), 0, 0, dp(8)) })
@@ -341,9 +357,9 @@ class MainActivity : Activity() {
         }
         body.addView(c)
         val bc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(18), dp(18), dp(18)); background = round(card(), 28, outlineVarC) }
-        bc.addView(txt("低音增强 · ${bassStrength}%", 14f, fg(), true))
+        val bassTitle = txt("低音增强 · ${bassStrength}%", 14f, fg(), true); bc.addView(bassTitle)
         bc.addView(txt("BassBoost 硬件/软件低音增强；仅在均衡器启用且强度大于 0 时生效。", 11f, sub()).apply { setPadding(0, dp(5), 0, dp(6)) })
-        val bs = SeekBar(this).apply { max = 100; progress = bassStrength; tintSeek(this); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) { if (u) { bassStrength = p; applyBass(); if (s != null) { /* 只更新标题，避免重建打断拖动 */ } } }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) { renderAll() } }) }
+        val bs = SeekBar(this).apply { max = 100; progress = bassStrength; tintSeek(this); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) { if (u) { bassStrength = p; bassTitle.text = "低音增强 · $p%"; applyBass() } }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) }
         bc.addView(bs); body.addView(bc, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
         val hw = txt(dspInfo(), 11f, sub()).apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(12), dp(4), 0) }; body.addView(hw)
     }
@@ -376,15 +392,15 @@ class MainActivity : Activity() {
     private fun outputSummary(): String { val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager; val d = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET } ?: am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull(); if (d == null) return "默认输出"; val nm = when (d.type) { AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB DAC"; AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "蓝牙 A2DP"; AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "有线耳机"; else -> "内置/默认" }; return "$nm · ${d.sampleRates.joinToString("/") { (it / 1000).toString() }}kHz" }
 
     // Monkey's Audio 无损工具（WAV 增益 / APE 头解析 / 官方 MAC 13.72 SDK 流式解码）
-    private var mData: ByteArray? = null; private var mName = ""; private var mDb = 3f; private lateinit var mInfo: TextView; private lateinit var mStatus: TextView; private lateinit var mGainVal: TextView
+    private var mData: ByteArray? = null; private var mUri: Uri? = null; private var mName = ""; private var mDb = 3f; private var mInfoText = "选择 .wav / .ape 后显示真实格式信息。"; private var mStatusText = "尚未选择文件"; private lateinit var mInfo: TextView; private lateinit var mStatus: TextView; private lateinit var mGainVal: TextView
     private fun pageMonkey() {
         val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(18), dp(18), dp(18)); background = round(card(), 28, outlineVarC) }
         c.addView(txt("Monkey's Audio 无损", 20f, fg(), true))
         c.addView(txt("已内置官方 Monkey's Audio 13.72 SDK 原生库（arm64-v8a / armeabi-v7a），可直接实时解码播放 .ape；同时保留 16-bit PCM WAV 音量增益与另存。", 11.5f, fg()).apply { setLineSpacing(0f, 1.22f); setPadding(0, dp(6), 0, dp(14)) })
         val pick = txt("选择 WAV / APE 文件", 13f, onAccent2, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); background = round(accent2, 26); setOnClickListener { val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }; @Suppress("DEPRECATION") startActivityForResult(i, 4002) } }
         c.addView(pick, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        mStatus = txt("尚未选择文件", 11.5f, sub()).apply { setPadding(dp(2), dp(11), dp(2), dp(8)) }; c.addView(mStatus)
-        mInfo = txt("选择 .wav / .ape 后显示真实格式信息。", 12.5f, fg()).apply { setLineSpacing(0f, 1.2f); setPadding(dp(4), dp(4), dp(4), dp(12)); background = round(surfaceVarC, 20, outlineVarC); setPadding(dp(14), dp(12), dp(14), dp(12)) }; c.addView(mInfo)
+        mStatus = txt(mStatusText, 11.5f, sub()).apply { setPadding(dp(2), dp(11), dp(2), dp(8)) }; c.addView(mStatus)
+        mInfo = txt(mInfoText, 12.5f, fg()).apply { setLineSpacing(0f, 1.2f); setPadding(dp(4), dp(4), dp(4), dp(12)); background = round(surfaceVarC, 20, outlineVarC); setPadding(dp(14), dp(12), dp(14), dp(12)) }; c.addView(mInfo)
         c.addView(txt("WAV 音量增益（16-bit PCM）", 13f, fg(), true).apply { setPadding(0, dp(16), 0, dp(4)) })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         row.addView(txt("增益", 12f, sub())); val sb = SeekBar(this).apply { max = 48; progress = 27; tintSeek(this); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean) { mDb = (p - 24) * 0.5f; mGainVal.text = String.format(Locale.US, "%+.1f dB", mDb) }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) }
@@ -396,12 +412,13 @@ class MainActivity : Activity() {
     private fun bb(b: ByteArray) = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
     private fun nameOf(uri: Uri): String { var n = "audio.bin"; contentResolver.query(uri, null, null, null, null)?.use { c -> if (c.moveToFirst()) { val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0) n = c.getString(i) ?: n } }; return n }
     private fun readBytes(uri: Uri): ByteArray = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+    private fun readHead(uri: Uri, max: Int = 1 shl 20): ByteArray = contentResolver.openInputStream(uri)!!.use { input -> val buf = ByteArray(max); var off = 0; while (off < max) { val n = input.read(buf, off, max - off); if (n <= 0) break; off += n }; buf.copyOf(off) }
     private fun wavInfo(b: ByteArray): String {
         if (b.size < 44 || String(b, 0, 4) != "RIFF" || String(b, 8, 4) != "WAVE") return "不是标准 RIFF/WAVE 文件"
         var pos = 12; var fmt = ""; var ch = 0; var rate = 0; var bits = 0
         while (pos + 8 <= b.size) { val id = String(b, pos, 4); val size = bb(b).getInt(pos + 4); val bd = pos + 8; if (size < 0) break
             if (id == "fmt " && bd + 16 <= b.size) { val tag = bb(b).getShort(bd).toInt() and 0xffff; fmt = if (tag == 1) "PCM" else if (tag == 3) "IEEE Float" else "格式 $tag"; ch = bb(b).getShort(bd + 2).toInt() and 0xffff; rate = bb(b).getInt(bd + 4); bits = bb(b).getShort(bd + 14).toInt() and 0xffff }
-            else if (id == "data") { val len = size.coerceAtMost(b.size - bd); val bps = ((bits + 7) / 8).coerceAtLeast(1); val frames = len / (ch.coerceAtLeast(1) * bps); return "WAV · $fmt\n${ch} 声道 · ${rate} Hz · ${bits} bit\n时长 ${"%.2f".format(frames.toDouble() / rate.coerceAtLeast(1))} 秒\n数据 ${len} 字节 · ${frames} 帧\n${if (bits == 16 && fmt == "PCM") "✔ 可进行下方原生音量增益" else "仅支持 16-bit PCM 增益"}" }
+            else if (id == "data") { val actual = Integer.toUnsignedLong(size); val bps = ((bits + 7) / 8).coerceAtLeast(1); val frames = actual / (ch.coerceAtLeast(1) * bps); return "WAV · $fmt\n${ch} 声道 · ${rate} Hz · ${bits} bit\n时长 ${"%.2f".format(frames.toDouble() / rate.coerceAtLeast(1))} 秒\n数据 ${actual} 字节 · ${frames} 帧\n${if (bits == 16 && fmt == "PCM") "✔ 可进行下方原生音量增益" else "仅支持 16-bit PCM 增益"}" }
             pos = bd + size + (size and 1) }
         return "未找到 data 数据块"
     }
@@ -415,9 +432,12 @@ class MainActivity : Activity() {
         return "Monkey's Audio v${"%.2f".format(ver / 1000.0)} · 压缩档 $comp（$name）\n$ch 声道 · $rate Hz · $bits bit\n总帧 $total · 每帧块 $blocks · 估算时长 ${"%.2f".format(secs)} 秒\n\n✔ 官方 Monkey SDK 可实时解码播放（24/32-bit 自动转换为 PCM 16-bit 输出）。"
     }
     private fun applyGain() {
-        val b = mData; if (b == null) { mStatus.text = "请先选择 WAV 文件"; return }
-        if (!mName.lowercase().endsWith(".wav") || b.size < 44) { mStatus.text = "请选择 WAV 文件"; return }
+        if (mUri == null) { mStatus.text = "请先选择 WAV 文件"; return }
+        if (!mName.lowercase().endsWith(".wav")) { mStatus.text = "请选择 WAV 文件"; return }
         try {
+            val b = try { readBytes(mUri!!) } catch (e: Throwable) { mStatus.text = "读取 WAV 失败：${e.message}"; return }
+            if (b.size < 44) { mStatus.text = "WAV 文件过小或不完整"; return }
+            mData = b
             var pos = 12; var dataOff = -1; var dataLen = 0; var bits = 0; var fmtTag = 0
             while (pos + 8 <= b.size) { val id = String(b, pos, 4); val size = bb(b).getInt(pos + 4); val bd = pos + 8; if (size < 0) break
                 if (id == "fmt ") { fmtTag = bb(b).getShort(bd).toInt() and 0xffff; bits = bb(b).getShort(bd + 14).toInt() and 0xffff }
@@ -425,26 +445,61 @@ class MainActivity : Activity() {
             if (dataOff < 0 || bits != 16 || fmtTag != 1) { mStatus.text = "仅支持 16-bit PCM WAV 增益"; return }
             val f = Math.pow(10.0, mDb.toDouble() / 20.0).toFloat(); val out = b.copyOf(); var i = dataOff; val end = dataOff + dataLen
             while (i + 2 <= end) { val s = bb(b).getShort(i) * f; val v = s.coerceIn(-32768f, 32767f).toInt().toShort(); out[i] = (v.toInt() and 0xff).toByte(); out[i + 1] = ((v.toInt() shr 8) and 0xff).toByte(); i += 2 }
-            val dir = File(getExternalFilesDir(null), "Music").apply { mkdirs() }; val fo = File(dir, mName.replace(".wav", "_gain_${"%+.1f".format(mDb)}dB.wav")); fo.writeBytes(out); mStatus.text = "✔ 已保存：${fo.absolutePath}（${"%+.1f".format(mDb)} dB）"
-        } catch (e: Throwable) { mStatus.text = "处理失败：${e.message}" }
+            val dir = File(getExternalFilesDir(null), "Music").apply { mkdirs() }; val fo = File(dir, mName.replace(".wav", "_gain_${"%+.1f".format(mDb)}dB.wav")); fo.writeBytes(out); mStatusText = "✔ 已保存：${fo.absolutePath}（${"%+.1f".format(mDb)} dB）"; mStatus.text = mStatusText
+        } catch (e: Throwable) { mStatusText = "处理失败：${e.message}"; mStatus.text = mStatusText }
     }
     private fun pickFiles() { val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "audio/*"; putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) }; @Suppress("DEPRECATION") startActivityForResult(i, 4001) }
-    @Deprecated("Deprecated in Java") override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data); if (resultCode != Activity.RESULT_OK) return
-        if (requestCode == 4002) { data?.data?.let { uri -> try { mName = nameOf(uri); val b = readBytes(uri); mData = b; mStatus.text = "已读取：$mName · ${b.size} 字节"; mInfo.text = if (mName.lowercase().endsWith(".wav")) wavInfo(b) else if (mName.lowercase().endsWith(".ape")) apeInfo(b) else "仅支持 .wav / .ape 文件" } catch (e: Throwable) { mStatus.text = "读取失败：${e.message}" } }; return }
-        if (requestCode != 4001) return
-        val uris = ArrayList<Uri>(); val c = data?.clipData
-        if (c != null) for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) else data?.data?.let { uris.add(it) }
+    private fun pickFolder() { val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply { addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }; @Suppress("DEPRECATION") startActivityForResult(i, 4003) }
+    private fun collectTree(treeUri: Uri, out: MutableList<Uri>, depth: Int = 0) {
+        val rootId = try { DocumentsContract.getTreeDocumentId(treeUri) } catch (_: Throwable) { return }
+        collectChildren(treeUri, rootId, out, depth)
+    }
+    private fun collectChildren(treeUri: Uri, docId: String, out: MutableList<Uri>, depth: Int) {
+        if (depth > 12) return
+        var c: android.database.Cursor? = null
+        try {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+            c = contentResolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+            while (c != null && c.moveToNext()) {
+                val id = c.getString(0) ?: continue
+                val mime = c.getString(1) ?: ""
+                val name = c.getString(2) ?: ""
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) collectChildren(treeUri, id, out, depth + 1)
+                else if (name.substringAfterLast('.', "").lowercase() in setOf("mp3","flac","wav","ape","ogg","opus","aac","m4a","wma","dsf","aiff","alac","wv","mpc","tak","tta","dff")) out.add(DocumentsContract.buildDocumentUriUsingTree(treeUri, id))
+            }
+        } catch (_: Throwable) {} finally { c?.close() }
+    }
+    private fun addUris(uris: List<Uri>) {
         for (u in uris) {
             try {
                 val name = nameOf(u); val fmt = name.substringAfterLast('.', "?").uppercase(); val size = contentResolver.openAssetFileDescriptor(u, "r")?.use { it.length } ?: 0L
                 var rate = 0; var bits = 0; var ch = 0; var dur = 0L
-                try { val head = readBytes(u); if (fmt == "WAV") { val h = wavInfo(head); Regex("(\\d+) Hz · (\\d+) bit").find(h)?.let { rate = it.groupValues[1].toInt(); bits = it.groupValues[2].toInt() }; Regex("(\\d+) 声道").find(h)?.let { ch = it.groupValues[1].toInt() } }; if (fmt == "APE") { Regex("(\\d+) 声道 · (\\d+) Hz · (\\d+) bit").find(apeInfo(head))?.let { ch = it.groupValues[1].toInt(); rate = it.groupValues[2].toInt(); bits = it.groupValues[3].toInt() } } } catch (_: Throwable) {}
+                try { val head = readHead(u); if (fmt == "WAV") { val h = wavInfo(head); Regex("(\\d+) Hz · (\\d+) bit").find(h)?.let { rate = it.groupValues[1].toInt(); bits = it.groupValues[2].toInt() }; Regex("(\\d+) 声道").find(h)?.let { ch = it.groupValues[1].toInt() } }; if (fmt == "APE") { Regex("(\\d+) 声道 · (\\d+) Hz · (\\d+) bit").find(apeInfo(head))?.let { ch = it.groupValues[1].toInt(); rate = it.groupValues[2].toInt(); bits = it.groupValues[3].toInt() } } } catch (_: Throwable) {}
                 val mmr = MediaMetadataRetriever(); try { mmr.setDataSource(this, u); dur = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L } catch (_: Throwable) {}; mmr.release()
-                tracks.add(Track(u, name, fmt, size, name.substringBeforeLast('.'), "未知艺术家", dur, rate, bits, ch))
-            } catch (e: Throwable) { status.text = "读取失败：${e.message}" }
+                if (tracks.none { it.uri == u }) tracks.add(Track(u, name, fmt, size, name.substringBeforeLast('.'), "未知艺术家", dur, rate, bits, ch))
+            } catch (e: Throwable) { setStatus("读取失败：${e.message}") }
         }
-        if (idx < 0 && tracks.isNotEmpty()) play(0) else renderAll()
+    }
+    @Deprecated("Deprecated in Java") override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data); if (resultCode != Activity.RESULT_OK) return
+        if (requestCode == 4002) { data?.data?.let { uri -> try {
+            mUri = uri; mName = nameOf(uri); val head = readHead(uri); mData = null
+            val total = contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: head.size.toLong()
+            mStatusText = "已读取：$mName · $total 字节"
+            mInfoText = if (mName.lowercase().endsWith(".wav")) wavInfo(head) + "\n（完整文件将在应用增益时读取）" else if (mName.lowercase().endsWith(".ape")) apeInfo(head) else "仅支持 .wav / .ape 文件"
+            mStatus.text = mStatusText; mInfo.text = mInfoText
+        } catch (e: Throwable) { mStatus.text = "读取失败：${e.message}" } }; return }
+        if (requestCode == 4003) {
+            val before = tracks.size
+            data?.data?.let { tree -> val uris = ArrayList<Uri>(); collectTree(tree, uris); uris.sortBy { nameOf(it).lowercase() }; if (uris.isEmpty()) setStatus("所选文件夹中没有支持的音频文件") else addUris(uris) }
+            if (tracks.size > before && idx < 0 && !prepared && !apeMode) play(0) else renderAll(); return
+        }
+        if (requestCode != 4001) return
+        val before = tracks.size
+        val uris = ArrayList<Uri>(); val c = data?.clipData
+        if (c != null) for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) else data?.data?.let { uris.add(it) }
+        addUris(uris)
+        if (tracks.size > before && idx < 0 && !prepared && !apeMode) play(0) else renderAll()
     }
     private fun play(i: Int) {
         if (tracks.isEmpty()) return
@@ -452,9 +507,9 @@ class MainActivity : Activity() {
         stopApe(); stopMedia()
         if (t.fmt == "APE") { startApe(t); return }
         apeMode = false; prepared = false
-        try { player.reset(); player.setDataSource(this, t.uri); player.prepareAsync(); status.text = "正在准备：${t.title}"; renderAll() } catch (e: Throwable) { status.text = "无法播放：${e.message}" }
+        try { player.reset(); player.setDataSource(this, t.uri); player.prepareAsync(); setStatus("正在准备：${t.title}"); renderAll() } catch (e: Throwable) { setStatus("无法播放：${e.message}") }
     }
-    private fun stopMedia() { try { player.reset() } catch (_: Throwable) {}; nextPlayer?.let { try { it.release() } catch (_: Throwable) {} }; nextPlayer = null }
+    private fun stopMedia() { try { player.reset() } catch (_: Throwable) {} }
     private fun stopApe() {
         if (!apeMode && apeTrackObj == null && apeThread == null) return
         apeStop = true; apePaused = false
@@ -463,7 +518,7 @@ class MainActivity : Activity() {
     }
     private fun startApe(t: Track) {
         apeMode = true; prepared = false; apeStop = false; apePaused = false; apeSeekReq = -1L; apePos = 0L
-        status.text = "官方 Monkey's Audio SDK 解码中…"; renderAll()
+        setStatus("官方 Monkey's Audio SDK 解码中…"); renderAll()
         apeThread = Thread {
             var h = 0L; var tr: AudioTrack? = null
             try {
@@ -476,7 +531,7 @@ class MainActivity : Activity() {
                 tr = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()).setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(apeRate).setChannelMask(chMask).build()).setTransferMode(AudioTrack.MODE_STREAM).setBufferSizeInBytes(maxOf(apeRate * 2 * 2 / 2, 8192)).build()
                 apeTrackObj = tr
                 val hand = h
-                runOnUiThread { prepared = true; attachFxTo(tr.audioSessionId); tr.play(); nowTitle.text = t.title; nowSub.text = "${t.artist} · APE · ${apeRate / 1000}kHz/${info[2]}bit/${apeCh}ch · 官方 MAC ${"%.2f".format(info[5] / 1000.0)}"; status.text = "▶ APE 无损解码中 · 官方 Monkey's Audio SDK · ${info[7] / 1000} kHz 输出 PCM16"; playBtn.text = "⏸" }
+                runOnUiThread { prepared = true; attachFxTo(tr.audioSessionId); tr.play(); nowTitle.text = t.title; nowSub.text = "${t.artist} · APE · ${apeRate / 1000}kHz/${info[2]}bit/${apeCh}ch · 官方 MAC ${"%.2f".format(info[5] / 1000.0)}"; setStatus("▶ APE 无损解码中 · 官方 Monkey's Audio SDK · ${info[7] / 1000} kHz 输出 PCM16"); playBtn.text = "⏸" }
                 val buf = ByteArray(2048 * apeCh * 2)
                 while (!apeStop) {
                     if (apePaused) { Thread.sleep(20); continue }
@@ -488,9 +543,9 @@ class MainActivity : Activity() {
                     while (off < len && !apeStop) { val w = tr.write(buf, off, len - off); if (w <= 0) break; off += w }
                     apePos += got
                 }
-                if (!apeStop) runOnUiThread { status.text = "APE 播放完毕"; play(nextIndex(idx)) }
+                if (!apeStop) runOnUiThread { advanceAfterCompletion() }
             } catch (e: Throwable) {
-                runOnUiThread { status.text = "APE 解码失败：${e.message}" }
+                runOnUiThread { setStatus("APE 解码失败：${e.message}") }
             } finally {
                 if (apeTrackObj === tr) apeTrackObj = null
                 runCatching { tr?.stop(); tr?.release() }
@@ -498,23 +553,33 @@ class MainActivity : Activity() {
             }
         }.also { it.start() }
     }
-    private var nextPlayer: MediaPlayer? = null
-    private fun prepareNext(t: Track): MediaPlayer { nextPlayer?.release(); val p = MediaPlayer(); p.setAudioSessionId(player.audioSessionId); p.setDataSource(this, t.uri); p.prepare(); nextPlayer = p; return p }
-    private fun nextIndex(cur: Int): Int = if (tracks.isEmpty()) 0 else (cur + 1) % tracks.size
+    private fun advanceAfterCompletion() {
+        if (tracks.isEmpty()) return
+        when {
+            repeatMode == 2 -> play(idx)
+            shuffle -> play((0 until tracks.size).random())
+            idx + 1 < tracks.size -> play(idx + 1)
+            else -> { prepared = false; apeMode = false; setStatus("播放列表已播放完毕"); updateNowPlayingUi() }
+        }
+    }
     private fun toggle() {
-        if (apeMode) { if (!prepared) return; apePaused = !apePaused; try { if (apePaused) { apeTrackObj?.pause(); status.text = "⏸ 已暂停（APE）"; playBtn.text = "▶" } else { apeTrackObj?.play(); status.text = "▶ APE 正在播放"; playBtn.text = "⏸" } } catch (_: Throwable) {}; return }
-        if (!prepared) { if (tracks.isNotEmpty()) play(if (idx < 0) 0 else idx); return }; try { if (player.isPlaying) { player.pause(); status.text = "⏸ 已暂停"; if (playBtn != null) playBtn.text = "▶" } else { player.start(); status.text = "▶ 正在播放 · " + outputSummary(); if (playBtn != null) playBtn.text = "⏸" } } catch (_: Throwable) {}; updateProgress() }
+        if (apeMode) { if (!prepared) return; apePaused = !apePaused; try { if (apePaused) { apeTrackObj?.pause(); setStatus("⏸ 已暂停（APE）"); playBtn.text = "▶" } else { apeTrackObj?.play(); setStatus("▶ APE 正在播放"); playBtn.text = "⏸" } } catch (_: Throwable) {}; return }
+        if (!prepared) { if (tracks.isNotEmpty()) play(if (idx < 0) 0 else idx); return }; try { if (player.isPlaying) { player.pause(); setStatus("⏸ 已暂停"); if (::playBtn.isInitialized) playBtn.text = "▶" } else { player.start(); setStatus("▶ 正在播放 · " + outputSummary()); if (::playBtn.isInitialized) playBtn.text = "⏸" } } catch (_: Throwable) {}; updateProgress() }
     private fun updateProgress() { if (!::seek.isInitialized || !::timeTv.isInitialized) return; if (!prepared) { timeTv.text = "0:00 / 0:00"; return }
         if (apeMode) { val dur = if (apeRate > 0) apeTotal * 1000L / apeRate else 0L; val pos = if (apeRate > 0) apePos * 1000L / apeRate else 0L; try { seek.progress = (pos * 1000 / dur.coerceAtLeast(1)).toInt(); timeTv.text = mmss(pos) + " / " + mmss(dur) } catch (_: Throwable) {}; return }; try { val pos = player.currentPosition.toLong(); val dur = player.duration.toLong().coerceAtLeast(1); seek.progress = (pos * 1000 / dur).toInt(); timeTv.text = mmss(pos) + " / " + mmss(dur) } catch (_: Throwable) {} }
     private fun attachFx() { attachFxTo(try { player.audioSessionId } catch (_: Throwable) { 0 }) }
     private fun attachFxTo(sid: Int) { try { eq?.release(); bass?.release(); if (sid == 0) return; eq = Equalizer(0, sid); bass = BassBoost(0, sid); applyEq(); applyBass() } catch (_: Throwable) {} }
     private fun applyEq() {
-        val e = eq ?: return
+        val p = if (eqPreset in eqPresets.indices) eqPresets[eqPreset] else null
+        val e = eq
+        if (e == null) {
+            if (p != null) for (b in bandLevels.indices) bandLevels[b] = p[b % p.size]
+            return
+        }
         try {
             e.enabled = eqEnabled
             if (eqEnabled) {
                 val r = e.bandLevelRange
-                val p = if (eqPreset in eqPresets.indices) eqPresets[eqPreset] else null
                 for (b in 0 until e.numberOfBands) {
                     val raw = if (p != null) p[b % p.size] else bandLevels[b % bandLevels.size]
                     val v = raw.coerceIn(r[0].toFloat() / 100f, r[1].toFloat() / 100f)
@@ -525,5 +590,5 @@ class MainActivity : Activity() {
         } catch (_: Throwable) {}
     }
     private fun applyBass() { try { bass?.enabled = bassStrength > 0 && eqEnabled; bass?.setStrength(bassStrength.toShort()) } catch (_: Throwable) {} }
-    override fun onDestroy() { handler.removeCallbacks(tick); stopApe(); try { player.release(); nextPlayer?.release(); eq?.release(); bass?.release() } catch (_: Throwable) {}; super.onDestroy() }
+    override fun onDestroy() { handler.removeCallbacks(tick); stopApe(); try { player.release(); eq?.release(); bass?.release() } catch (_: Throwable) {}; super.onDestroy() }
 }
