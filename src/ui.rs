@@ -839,7 +839,7 @@ impl Ui {
         }
         set_nav_scroll.add(&settings_nav);
         settings_left.add(&set_nav_scroll);
-        let version_lbl = label("豆包 3.10.0 · 原生版", "set-acc-id");
+        let version_lbl = label("豆包 3.10.1 · 原生版", "set-acc-id");
         version_lbl.set_halign(Align::Start);
         version_lbl.set_margin_top(4);
         settings_left.add(&version_lbl);
@@ -3337,7 +3337,7 @@ impl Ui {
             }
             "关于" => {
                 let card = self.add_group("豆包 Linux 原生桌面客户端");
-                let v = label("3.10.0", "set-val");
+                let v = label("3.10.1", "set-val");
                 card.add(&set_row("豆", "tile-blue", "版本", "Rust + GTK3 原生实现（非 Electron、非 WebView、不加载网页）", &v));
                 let a = label("x86_64 · Ubuntu 22.04+", "set-val");
                 card.add(&set_row("芯", "tile-teal", "架构 / 平台", "纯 Rust + 系统 GTK3（libgtk-3-0）与 Noto CJK 字体，无 WebView / Electron", &a));
@@ -3721,7 +3721,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 open_official_login(&ui2, &st2);
             }
             "plugins" => {
-                let body = "本原生版内置 11 类本地任务技能，由纯 Rust 本地任务引擎真实执行：\n\nW  Word 文档 — 项目周报、报告、方案、总结（.docx）\nP  PPT 演示文稿 — 封面、目录、内容页（.pptx）\nX  Excel 表格 — 数据表、汇总表（.xlsx）\nPDF  PDF 文档 — Word 排版后由 LibreOffice 导出真实 PDF（无 LibreOffice 时走内置纯 Rust PDF 写入器）\n▥  数据分析 — 读取附件 CSV/TSV，计算均值/中位数/极值/合计并生成报告与 SVG 图表\n◔  可视化图表 — 原生绘制 SVG 图表与说明\nR  开题报告 — 摘要/背景/研究问题/文献/方法/进度/预期成果/参考文献\n📖  论文精读 — 附件 PDF/TXT 抽取原文 + 结构化精读笔记与可复现清单\n>_ 脚本 / 终端 — 在所选目录执行命令，执行前需确认\nM  Markdown — 结构化需求说明 / 方案文档\n▤  文件夹整理 — 分类、确认后移动、生成汇总表\n\n使用方式：直接在输入框描述任务（如“写一份项目周报”），本地引擎会自动识别类型；也可以点输入框下方「技能·插件」快速填入。\n\n官方插件市场需要登录官方账号并加载网页，本原生版未接入；豆包网页版请在系统浏览器打开，官方 Windows 客户端是独立的 Wine 软件包。";
+                let body = "本原生版内置 11 类本地任务技能，由纯 Rust 本地任务引擎真实执行：\n\nW  Word 文档 — 项目周报、报告、方案、总结（.docx）\nP  PPT 演示文稿 — 封面、目录、内容页（.pptx）\nX  Excel 表格 — 数据表、汇总表（.xlsx）\nPDF  PDF 文档 — Word 排版后由 LibreOffice 导出真实 PDF（缺少 LibreOffice 时明确报错并提示安装，不生成丢失中文的残次文件）\n▥  数据分析 — 读取附件 CSV/TSV，计算均值/中位数/极值/合计并生成报告与 SVG 图表\n◔  可视化图表 — 原生绘制 SVG 图表与说明\nR  开题报告 — 摘要/背景/研究问题/文献/方法/进度/预期成果/参考文献\n📖  论文精读 — 附件 PDF/TXT 抽取原文 + 结构化精读笔记与可复现清单\n>_ 脚本 / 终端 — 在所选目录执行命令，执行前需确认\nM  Markdown — 结构化需求说明 / 方案文档\n▤  文件夹整理 — 分类、确认后移动、生成汇总表\n\n使用方式：直接在输入框描述任务（如“写一份项目周报”），本地引擎会自动识别类型；也可以点输入框下方「技能·插件」快速填入。\n\n官方插件市场需要登录官方账号并加载网页，本原生版未接入；豆包网页版请在系统浏览器打开，官方 Windows 客户端是独立的 Wine 软件包。";
                 ui2.open_simple("技能·插件", body, vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]);
             }
             "library" => {
@@ -3746,7 +3746,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                     popup_menu(&ui2, &anchor, PositionType::Right, vec![
                         ("▯", "手机版", "需要官方手机客户端", Rc::new(move || a1.toast("手机版请使用官方手机客户端；本机运行的是 Linux 原生桌面版"))),
                         ("◎", "网页版", "独立网页：用系统浏览器打开", Rc::new(move || { open_web_version(); a2.toast("已在系统浏览器打开豆包网页版（独立网页，不在本软件内嵌）"); })),
-                        ("▣", "电脑版", "当前：Linux 原生版 3.10.0", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.10.0（纯 Rust + GTK3）"))),
+                        ("▣", "电脑版", "当前：Linux 原生版 3.10.1", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.10.1（纯 Rust + GTK3）"))),
                         ("⚙", "开发者", "纯 Rust + GTK3（本地引擎也为 Rust）", Rc::new(move || a4.toast("技术栈：Rust + GTK3 原生界面；Rust 本地任务引擎 doubao-worker；ureq + rustls 原生 HTTPS；无 WebView / Electron / Python"))),
                         ("?", "帮助与反馈", "查看随包使用说明", Rc::new(move || a5.toast("使用说明见安装目录 /usr/share/doc/doubao-desktop/README.md 或交付包内文档"))),
                     ]);
@@ -3845,7 +3845,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 ("⚙", "设置", "", Rc::new(move || u.open_settings(&s1, "通用")) as Rc<dyn Fn()>),
                 ("◐", "外观设置", "", Rc::new(move || u2.open_settings(&s2, "外观"))),
                 
-                ("↻", "检查更新", "当前 3.9.1 本地安装包", Rc::new(move || u4.toast("当前为 3.10.0 本地安装包版本，未接入更新服务器"))),
+                ("↻", "检查更新", "当前 3.10.1 本地安装包", Rc::new(move || u4.toast("当前为 3.10.1 本地安装包版本，未接入更新服务器"))),
                 ("◇", "免费豆包工作", "", Rc::new(move || u5.open_settings(&s3, "订阅"))),
                 ("▤", "订阅", "", Rc::new(move || u6.open_settings(&s4, "订阅"))),
                 ("＋", "账号与网页版", "网页是网页 · 本软件不内嵌官方网页", Rc::new(move || {

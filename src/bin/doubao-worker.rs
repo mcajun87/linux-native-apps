@@ -530,39 +530,14 @@ fn convert_docx_to_pdf(docx: &Path, out_dir: &Path) -> Result<PathBuf, String> {
     let pdf = out_dir.join(docx.file_stem().unwrap_or_default()).with_extension("pdf");
     if pdf.exists() { Ok(pdf) } else { Err("LibreOffice 未生成 PDF 文件".into()) }
 }
-fn escape_pdf_text(s: &str) -> String { s.replace('\\', "\\\\").replace('(', "\\(").replace(')', "\\)") }
-fn minimal_pdf(path: &Path, title: &str, body: &str) -> Result<(), String> {
-    // 不依赖系统的应急 PDF：标准 Type1 字体 + ASCII 文本（中文由 LibreOffice 路径负责）
-    let ascii: String = format!("{}\n\n{}", title, body).chars().map(|c| if c.is_ascii() && c != '\r' { c } else if c == '\n' { '\n' } else { ' ' }).collect();
-    let lines: Vec<&str> = ascii.lines().take(48).collect();
-    let mut content = String::from("BT /F1 11 Tf 48 800 Td 14 TL\n");
-    for l in lines { content.push_str(&format!("({}) Tj T*\n", escape_pdf_text(&l.chars().take(96).collect::<String>()))); }
-    content.push_str("ET\n");
-    let objs = vec![
-        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
-        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
-        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>".to_string(),
-        format!("<< /Length {} >>\nstream\n{}endstream", content.len(), content),
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
-    ];
-    let mut out = String::from("%PDF-1.4\n"); let mut offsets = Vec::new();
-    for (i, o) in objs.iter().enumerate() { offsets.push(out.len()); out.push_str(&format!("{} 0 obj\n{}\nendobj\n", i + 1, o)); }
-    let xref = out.len(); out.push_str(&format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1));
-    for off in offsets { out.push_str(&format!("{:010} 00000 n \n", off)); }
-    out.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n", objs.len() + 1, xref));
-    fs::write(path, out.as_bytes()).map_err(|e| e.to_string())
-}
 fn make_pdf(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str) -> Result<(PathBuf, String, String), String> {
-    // 优先复用 PDF 工具链：先生成 Word，再由 LibreOffice（与官方 office-kit / libreoffice-kit 同类）导出 PDF
+    // 与官方一致：先按 Word 排版，再由 LibreOffice 导出 PDF；缺少依赖时明确失败，绝不生成丢失中文的残次文件
     let (docx, _pv, _title) = make_word(prompt, ctx, out_dir, topic)?;
     match convert_docx_to_pdf(&docx, out_dir) {
         Ok(pdf) => { let _ = fs::remove_file(&docx); let disp = pdf.display().to_string(); Ok((pdf, format!("已生成 PDF 文档：{}（由 Word 排版经 LibreOffice 导出，保留中文标题、正文与表格）", disp), format!("{} PDF", topic))) },
-        Err(_e) => {
-            let body = format!("{prompt}\n\n参考资料：\n{}", read_files_context(ctx));
-            let path = unique_path(out_dir, &safe_name(topic, "PDF文档"), "pdf");
+        Err(e) => {
             let _ = fs::remove_file(&docx);
-            minimal_pdf(&path, &format!("{} · PDF", topic), &body)?;
-            Ok((path, format!("已生成 PDF 文档（应急纯 Rust PDF 写入器，系统未安装 LibreOffice，中文排版建议安装 libreoffice）"), format!("{} PDF", topic)))
+            Err(format!("PDF 导出失败：{}。请安装 LibreOffice（例如 sudo apt install libreoffice-writer）后重试；为避免中文内容丢失，已取消纯 ASCII 应急输出。", e))
         }
     }
 }
@@ -719,8 +694,10 @@ fn make_research_proposal(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str
 "#, topic = topic, date = date, prompt = prompt, src = if src.trim().is_empty() { "未附参考文献，本报告为结构化写作底稿，请补充真实文献后使用。" } else { &src });
     let path = unique_path(out_dir, &safe_name(&format!("{}开题报告", topic), "开题报告"), "md");
     fs::write(&path, body.as_bytes()).map_err(|e| e.to_string())?;
-    // 同时生成 Word 版便于提交
-    let _ = make_word(&format!("开题报告：{topic}"), ctx, out_dir, &format!("{}开题报告", topic));
+    // 同时生成并登记 Word 版，保证界面产物列表能看到两个文件
+    if let Ok((docx, wprev, _)) = make_word(&format!("开题报告：{topic}"), ctx, out_dir, &format!("{}开题报告", topic)) {
+        artifact(&docx, "word", &wprev);
+    }
     Ok((path, format!("已生成结构化开题报告（Markdown 底稿 + Word 版）：摘要、背景、研究问题、文献综述、方法、进度、预期成果与参考文献"), format!("{}开题报告", topic)))
 }
 fn make_paper_reading(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str) -> Result<(PathBuf, String, String), String> {
@@ -782,7 +759,9 @@ fn make_paper_reading(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str) ->
 "#, topic = topic, date = date, prompt = prompt, has_text_note = if has_text { "是（已从附件文本/PDF 读取部分正文）" } else { "否（未附可抽取文本的论文，请补充 PDF 后重新运行）" }, excerpt_hint = if has_text { "基于附件正文抽取（见第七节）" } else { "请在附件中加入论文 PDF 或文本以获得原文摘录" }, excerpt = if has_text { excerpt.as_str() } else { "（无附件文本）" });
     let path = unique_path(out_dir, &safe_name(&format!("{}精读笔记", topic), "论文精读笔记"), "md");
     fs::write(&path, body.as_bytes()).map_err(|e| e.to_string())?;
-    let _ = make_word(&format!("论文精读笔记：{topic}"), ctx, out_dir, &format!("{}精读笔记", topic));
+    if let Ok((docx, wprev, _)) = make_word(&format!("论文精读笔记：{topic}"), ctx, out_dir, &format!("{}精读笔记", topic)) {
+        artifact(&docx, "word", &wprev);
+    }
     Ok((path, format!("已生成论文精读笔记（Markdown + Word）：核心问题、方法、实验对比表、局限、可复现清单与{}", if has_text { "附件正文摘录" } else { "待补充 PDF 提示" }), format!("{}精读笔记", topic)))
 }
 
@@ -862,7 +841,7 @@ fn main() {
         Ok((path, preview, title)) => {
             set_step(1, "done"); set_step(2, "running"); std::thread::sleep(Duration::from_millis(180)); set_step(2, "done"); set_step(3, "running"); std::thread::sleep(Duration::from_millis(160)); set_step(3, "done");
             if path.exists() {
-                let kind = match task { "word" | "research" | "paper" => "word", "ppt" => "ppt", "excel" | "organize" => "excel", "pdf" => "pdf", "viz" => "svg", _ => "markdown" };
+                let kind = match task { "word" => "word", "ppt" => "ppt", "excel" | "organize" => "excel", "pdf" => "pdf", "viz" => "svg", "research" | "paper" => "markdown", _ => "markdown" };
                 artifact(&path, kind, &preview);
                 emit(json!({"event":"done","message":format!("任务已完成：{}", preview),"out_dir":out_dir,"title":title,"task_type":task}));
             } else {
