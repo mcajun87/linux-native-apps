@@ -4,6 +4,7 @@ use gtk::glib;
 use gtk::prelude::*;
 use serde_json::{json, Value};
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -563,21 +564,188 @@ pub fn check_api_now(settings: &Settings) -> Result<ApiOutcome, String> {
     call_chat_once(key, &settings.api_url, &model, &msgs)
 }
 
+fn official_logged(settings: &Settings) -> bool {
+    !settings.official_cookie.trim().is_empty() && !settings.official_user_id.trim().is_empty()
+}
+
+/// 把主界面保存的官方登录会话同步成一个可用的豆包驿站账号（兼容旧版本只保存了官方会话字段的状态）。
+fn ensure_official_account(settings: &Settings) -> Option<crate::dock::store::DockAccount> {
+    if !official_logged(settings) { return None; }
+    let handle = crate::dock::global();
+    if let Some(a) = handle.data.lock().unwrap().accounts.iter()
+        .find(|a| a.user_id == settings.official_user_id && !a.cookie.trim().is_empty())
+        .cloned()
+    {
+        return Some(a);
+    }
+    let mut query = BTreeMap::new();
+    let pairs = [
+        ("aid", "1044603"), ("device_platform", "web"), ("samantha_web", "1"),
+        ("pc_version", "2.32.10"), ("doubao_pc_version", "2.32.10"), ("version_code", "20800"),
+        ("language", "zh"), ("region", "CN"), ("sys_region", "CN"),
+        ("web_id", settings.official_web_id.as_str()), ("device_id", settings.official_device_id.as_str()),
+    ];
+    for (k, v) in pairs { query.insert(k.to_string(), v.to_string()); }
+    let name = if settings.official_nickname.trim().is_empty() {
+        format!("豆包账号 {}", settings.official_user_id)
+    } else {
+        settings.official_nickname.trim().to_string()
+    };
+    let acc = handle.add_account_from_session(
+        &name, &settings.official_cookie, crate::dock::client::DEFAULT_UA, "",
+        "https://www.doubao.com/chat/", query, &settings.official_user_id,
+        &settings.official_nickname, "doubao",
+    );
+    Some(acc)
+}
+
+fn pick_official_model(models: &[crate::dock::store::ModelInfo], selected: &str) -> Option<crate::dock::store::ModelInfo> {
+    if models.is_empty() { return None; }
+    let enabled: Vec<&crate::dock::store::ModelInfo> = models.iter().filter(|m| m.enabled).collect();
+    let list: Vec<&crate::dock::store::ModelInfo> = if enabled.is_empty() { models.iter().collect() } else { enabled };
+    let sel = selected.to_lowercase();
+    if sel.contains("pro") {
+        if let Some(m) = list.iter().find(|m| {
+            let n = m.name.to_lowercase();
+            let i = m.id.to_lowercase();
+            n.contains("pro") || i.contains("pro")
+        }) { return Some((*m).clone()); }
+    }
+    if sel.contains("flash") || sel.contains("lite") || sel.contains("fast") {
+        if let Some(m) = list.iter().find(|m| {
+            let n = m.name.to_lowercase();
+            n.contains("flash") || n.contains("lite") || n.contains("fast")
+        }) { return Some((*m).clone()); }
+    }
+    list.first().map(|m| (*m).clone())
+}
+
+fn send_official_chat(ui: &Rc<Ui>, state: &SharedState, text: String, mut msgs: Vec<ChatMsg>, selected: String) {
+    let settings_snapshot = state.borrow().data.settings.clone();
+    msgs.push(ChatMsg { role: "user".into(), content: text.clone() });
+    msgs.push(ChatMsg { role: "assistant".into(), content: "正在连接豆包官方对话…".into() });
+    {
+        let mut s = state.borrow_mut();
+        s.data.chat = msgs.clone();
+        s.chat_busy = true;
+        s.view = View::Chat;
+        if s.data.chat.len() > 100 { let n = s.data.chat.len() - 100; s.data.chat.drain(0..n); }
+    }
+    save_state(state);
+    ui.set_prompt("");
+    ui.refresh_all(state);
+    ui.render_chat(state, true);
+
+    let (tx, rx) = mpsc::channel::<Result<String, String>>();
+    let live = Arc::new(Mutex::new(String::new()));
+    let live_worker = live.clone();
+    let prompt_for_worker = text.clone();
+    std::thread::spawn(move || {
+        let result = (|| -> Result<String, String> {
+            let handle = crate::dock::global();
+            let acc = ensure_official_account(&settings_snapshot)
+                .ok_or_else(|| "官方账号会话不存在，请重新登录官方账号。".to_string())?;
+            let models_now = handle.data.lock().unwrap().models.clone();
+            let models = if models_now.is_empty() {
+                crate::dock::client::sync_models(&handle, &acc)
+                    .map_err(|e| format!("获取官方工作模型失败：{}", e.message))?
+            } else { models_now };
+            let model = pick_official_model(&models, &selected)
+                .ok_or_else(|| "官方未返回可用的工作模型，请稍后重试。".to_string())?;
+            let pref = handle.account(&acc.id).map(|a| a.prefs(&model)).unwrap_or_default();
+            let effort = model.effort_or_default(&pref);
+            let thinking = model.reasoning && !model.reasoning_levels.is_empty();
+            let live_cb = live_worker.clone();
+            let mut cb = move |ev: crate::dock::client::ChatEvent| {
+                if !ev.text.is_empty() { live_cb.lock().unwrap().push_str(&ev.text); }
+            };
+            let ok = crate::dock::client::chat_stream(&handle, &acc.id, &model.id, &prompt_for_worker, &effort, thinking, &mut cb)
+                .map_err(|e| {
+                    let mut msg = e.message.clone();
+                    if !e.code.is_empty() { msg.push_str(&format!("（{}）", e.code)); }
+                    let sug = e.suggestion();
+                    if !sug.is_empty() { msg.push_str(&format!(" {}", sug)); }
+                    msg
+                })?;
+            let final_text = if ok.text.trim().is_empty() { live_worker.lock().unwrap().clone() } else { ok.text };
+            if final_text.trim().is_empty() { Err("官方账号返回了空回复，请稍后重试。".into()) } else { Ok(final_text) }
+        })();
+        let _ = tx.send(result);
+    });
+
+    let ui2 = ui.clone();
+    let state2 = state.clone();
+    let live2 = live.clone();
+    glib::timeout_add_local(Duration::from_millis(120), move || {
+        let partial = live2.lock().unwrap().clone();
+        if !partial.is_empty() {
+            let mut changed = false;
+            {
+                let mut s = state2.borrow_mut();
+                if let Some(last) = s.data.chat.last_mut() {
+                    if last.role == "assistant" && last.content != partial {
+                        last.content = partial.clone();
+                        changed = true;
+                    }
+                }
+            }
+            if changed && matches!(state2.borrow().view, View::Chat) {
+                ui2.render_chat(&state2, true);
+            }
+        }
+        match rx.try_recv() {
+            Ok(res) => {
+                let (content, ok) = match res {
+                    Ok(text) => (text, true),
+                    Err(e) => (format!("请求失败：{}", e), false),
+                };
+                {
+                    let mut s = state2.borrow_mut();
+                    s.chat_busy = false;
+                    if let Some(last) = s.data.chat.last_mut() {
+                        if last.role == "assistant" { last.content = content.clone(); }
+                        else { s.data.chat.push(ChatMsg { role: "assistant".into(), content: content.clone() }); }
+                    }
+                }
+                save_state(&state2);
+                if ok { ui2.toast("官方账号回复完成"); } else { ui2.toast(&content); }
+                if matches!(state2.borrow().view, View::Chat) { ui2.render_chat(&state2, false); }
+                ui2.refresh_view(&state2);
+                glib::ControlFlow::Break
+            }
+            Err(mpsc::TryRecvError::Empty) => glib::ControlFlow::Continue,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                {
+                    let mut s = state2.borrow_mut();
+                    s.chat_busy = false;
+                }
+                ui2.refresh_view(&state2);
+                glib::ControlFlow::Break
+            }
+        }
+    });
+}
+
 pub fn send_chat(ui: &Rc<Ui>, state: &SharedState, text: String) {
     if state.borrow().chat_busy {
         ui.toast("正在等待上一条回复，请稍候…");
         return;
     }
-    let (key, url, model, selected, mut msgs) = {
+    let (is_official, key, url, model, selected, msgs) = {
         let s = state.borrow();
+        let is_official = official_logged(&s.data.settings);
         let key = s.data.settings.api_key.trim().to_string();
         let url = s.data.settings.api_url.trim().to_string();
         let model = resolve_api_model(&s.data.settings);
         let selected = s.data.settings.model_name.clone();
-        (key, url, model, selected, s.data.chat.clone())
+        (is_official, key, url, model, selected, s.data.chat.clone())
     };
+    if is_official {
+        send_official_chat(ui, state, text, msgs, selected);
+        return;
+    }
     if key.is_empty() {
-        ui.toast("请先在 设置 → 账号 中配置火山方舟 API Key");
+        ui.toast("请先登录豆包官方账号，登录后可直接对话，无需 API Key");
         ui.open_settings(state, "账号");
         return;
     }
@@ -586,6 +754,7 @@ pub fn send_chat(ui: &Rc<Ui>, state: &SharedState, text: String) {
         ui.open_settings(state, "账号");
         return;
     }
+    let mut msgs = msgs;
     msgs.push(ChatMsg { role: "user".into(), content: text.clone() });
     {
         let mut s = state.borrow_mut();

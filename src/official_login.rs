@@ -578,31 +578,66 @@ fn valid_phone(phone: &str) -> bool {
 
 /// 打开原生 GTK 官方登录对话框（二维码扫码 / 手机号短信验证码）；登录成功后回调 QrLoginResult。
 pub fn open_dialog<F: Fn(QrLoginResult) + 'static>(parent: &gtk::Window, on_success: F) {
-    let dlg = gtk::Dialog::new();
+    let dlg = gtk::Window::new(gtk::WindowType::Toplevel);
     dlg.set_transient_for(Some(parent));
     dlg.set_modal(true);
     dlg.set_title("官方账号登录");
-    dlg.set_default_size(500, 670);
+    dlg.set_decorated(false);
+    dlg.set_default_size(540, 720);
+    dlg.set_size_request(520, 690);
     dlg.set_position(gtk::WindowPosition::CenterOnParent);
-    let area = dlg.content_area();
-    area.set_spacing(8);
-    area.set_border_width(16);
-    area.set_halign(gtk::Align::Center);
+    dlg.style_context().add_class("login-window");
+    if parent.style_context().has_class("dark") {
+        dlg.style_context().add_class("dark");
+    }
 
-    let title = gtk::Label::new(None);
-    title.set_markup("<span size='x-large' weight='bold'>官方账号登录</span>");
-    title.set_margin_top(4);
+    let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    root.style_context().add_class("dialog-root");
+    let header = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    header.style_context().add_class("dialog-header");
+    header.set_size_request(-1, 46);
+    let htitle = gtk::Label::new(Some("官方账号登录"));
+    htitle.style_context().add_class("dialog-head-title");
+    htitle.set_valign(gtk::Align::Center);
+    header.pack_start(&htitle, false, false, 0);
+    let hspacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    hspacer.set_hexpand(true);
+    header.pack_start(&hspacer, true, true, 0);
+    let header_close = gtk::Button::new();
+    header_close.set_relief(gtk::ReliefStyle::None);
+    header_close.set_focus_on_click(false);
+    header_close.style_context().add_class("dialog-close");
+    header_close.add(&gtk::Label::new(Some("×")));
+    header_close.set_valign(gtk::Align::Center);
+    header.pack_end(&header_close, false, false, 0);
+    root.pack_start(&header, false, false, 0);
+
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    body.set_margin_start(16);
+    body.set_margin_end(16);
+    body.set_margin_bottom(16);
+    let panel = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    panel.style_context().add_class("login-panel");
+    let area = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    area.set_halign(gtk::Align::Fill);
+    area.set_hexpand(true);
+
+    let title = gtk::Label::new(Some("登录豆包账号"));
+    title.style_context().add_class("login-title");
+    title.set_halign(gtk::Align::Start);
+    title.set_margin_top(2);
     area.pack_start(&title, false, false, 0);
     let subtitle = gtk::Label::new(Some("纯原生登录 · 不内嵌网页、不打开浏览器"));
-    subtitle.set_opacity(0.62);
+    subtitle.style_context().add_class("login-subtitle");
+    subtitle.set_halign(gtk::Align::Start);
     area.pack_start(&subtitle, false, false, 0);
 
     let stack = gtk::Stack::new();
     stack.set_transition_type(gtk::StackTransitionType::Crossfade);
     stack.set_transition_duration(160);
-    let tab_row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    tab_row.set_halign(gtk::Align::Center);
-    tab_row.set_margin_top(6);
+    let tab_row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    tab_row.set_halign(gtk::Align::Start);
+    tab_row.set_margin_top(10);
     tab_row.set_margin_bottom(4);
     let tab_qr = gtk::Button::with_label("▣ 二维码扫码登录");
     let tab_sms = gtk::Button::with_label("✆ 手机号验证码登录");
@@ -615,6 +650,8 @@ pub fn open_dialog<F: Fn(QrLoginResult) + 'static>(parent: &gtk::Window, on_succ
 
     // ---------------- 二维码扫码页 ----------------
     let qr_page = gtk::Box::new(gtk::Orientation::Vertical, 8);
+    qr_page.style_context().add_class("login-card");
+    qr_page.style_context().add_class("login-page");
     qr_page.set_margin_top(6);
     qr_page.set_margin_start(8);
     qr_page.set_margin_end(8);
@@ -660,6 +697,8 @@ pub fn open_dialog<F: Fn(QrLoginResult) + 'static>(parent: &gtk::Window, on_succ
 
     // ---------------- 手机号验证码页 ----------------
     let sms_page = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    sms_page.style_context().add_class("login-card");
+    sms_page.style_context().add_class("login-page");
     sms_page.set_margin_top(10);
     sms_page.set_margin_bottom(4);
     sms_page.set_margin_start(10);
@@ -737,6 +776,10 @@ pub fn open_dialog<F: Fn(QrLoginResult) + 'static>(parent: &gtk::Window, on_succ
     cancel.style_context().add_class("login-link");
     bottom.pack_start(&cancel, false, false, 0);
     area.pack_start(&bottom, false, false, 0);
+    panel.pack_start(&area, true, true, 0);
+    body.pack_start(&panel, true, true, 0);
+    root.pack_start(&body, true, true, 0);
+    dlg.add(&root);
 
     let (phone_tx, phone_rx) = mpsc::channel::<PhoneCmd>();
     let (phone_evt_tx, phone_evt_rx) = mpsc::channel::<PhoneEvent>();
@@ -1011,11 +1054,17 @@ pub fn open_dialog<F: Fn(QrLoginResult) + 'static>(parent: &gtk::Window, on_succ
         });
     }
     {
-        let cleanup = cleanup.clone();
+        let cleanup1 = cleanup.clone();
         let dlg2 = dlg.clone();
         cancel.connect_clicked(move |_| {
-            cleanup();
+            cleanup1();
             dlg2.close();
+        });
+        let cleanup2 = cleanup.clone();
+        let dlg3 = dlg.clone();
+        header_close.connect_clicked(move |_| {
+            cleanup2();
+            dlg3.close();
         });
     }
     {
@@ -1027,5 +1076,6 @@ pub fn open_dialog<F: Fn(QrLoginResult) + 'static>(parent: &gtk::Window, on_succ
     }
 
     dlg.show_all();
+    dlg.present();
     start_qr();
 }

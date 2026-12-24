@@ -293,7 +293,7 @@ switch slider { min-width: 18px; min-height: 18px; border-radius: 9px; backgroun
 .dark .sb-item.active, .dark .h-item.active { background-color: #232b3b; }
 .dark .h-ic { background-color: #2a3344; color: #aab4c6; }
 .dark .sb-bottom { border-color: #232936; }
-.dark .sb-search entry, .dark .settings-search, .dark .set-field entry { background-color: #1b2130; border-color: #2b3343; color: #e5e7eb; }
+.dark .sb-search entry, .dark .settings-search, .dark .set-field entry, .dark .settings-right entry { background-color: #1b2130; border-color: #2b3343; color: #e5e7eb; }
 .dark .chip { background-color: #1d2432; color: #aab4c6; }
 .dark .msg-user { background-color: #1d2533; color: #e5e7eb; }
 .dark .task-card, .dark .artifact-card, .dark .bench-progress { background-color: #151a23; border-color: #252d3c; }
@@ -450,5 +450,128 @@ switch slider { min-width: 18px; min-height: 18px; border-radius: 9px; backgroun
 .login-link { background-color: transparent; padding: 5px 10px; }
 .login-link label { color: #5b6472; font-size: 12.5px; }
 .login-link:hover label { color: #2f6bff; }
+
+/* ---------------- 3.9.1 统一对话框 / 设置 / 官方登录视觉（澎湃4骨架 + Material You 3 风格） ---------------- */
+.settings-window, .simple-window { background-color: #f3f5f9; }
+.dialog-root { background-color: #f3f5f9; }
+.dialog-header { background-color: #f3f5f9; padding: 0 14px 0 22px; min-height: 46px; }
+.dialog-head-title { font-size: 14px; font-weight: 700; color: #1f2329; }
+.dialog-close { min-width: 32px; min-height: 32px; border-radius: 16px; color: #5b6472; font-size: 17px; }
+.dialog-close:hover { background-color: #e4e8ef; color: #111827; }
+.settings-panel { background-color: #ffffff; border-radius: 20px; border: 1px solid #e7eaf0; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+.settings-left { background-color: #f7f8fb; border-right: none; border-radius: 16px; padding: 8px; }
+.settings-acc-card { background-color: #eaf2ff; border-radius: 14px; padding: 10px; }
+.avatar-lg { min-width: 38px; min-height: 38px; border-radius: 19px; background-color: #2f6fed; color: #ffffff; font-size: 15px; font-weight: 700; }
+.set-acc-name { font-size: 13px; font-weight: 700; color: #1f2329; }
+.set-acc-id { font-size: 10.5px; color: #6b7688; }
+.set-nav-item { min-height: 38px; border-radius: 12px; padding: 0 12px; color: #444b56; font-size: 13px; }
+.set-nav-item:hover { background-color: #eceff5; }
+.set-nav-item.active { background-color: #e4edff; color: #1668ff; }
+.set-nav-ic { min-width: 22px; min-height: 22px; border-radius: 0; background-color: transparent; color: #7a8290; font-size: 14px; font-weight: 400; }
+.set-nav-label { color: inherit; font-size: 13px; }
+.set-nav-item.active .set-nav-ic { color: #1668ff; }
+.set-nav-item.active .set-nav-label { color: #1668ff; font-weight: 600; }
+.settings-right { padding: 0; }
+.settings-title { font-size: 22px; font-weight: 700; color: #1f2329; margin-bottom: 2px; }
+.set-group-title { font-size: 11.5px; font-weight: 600; color: #8b93a1; margin: 16px 0 8px 4px; }
+.set-card { background-color: #f8f9fb; border: 1px solid #eef0f4; border-radius: 16px; padding: 2px 16px; }
+.set-row { min-height: 54px; padding: 9px 0; border-bottom: 1px solid #eef0f4; }
+.set-row:last-child { border-bottom: none; }
+.set-ic { min-width: 30px; min-height: 30px; border-radius: 10px; background-color: #e9f1ff; color: #1668ff; font-size: 13px; font-weight: 700; }
+.set-title { font-size: 13px; font-weight: 600; color: #1f2329; }
+.set-desc { font-size: 11.2px; color: #858e9c; }
+.set-val { font-size: 12px; color: #858e9c; }
+.acct-hero { background-image: linear-gradient(135deg, #eaf2ff, #f6f9ff); border: 1px solid #dbe7ff; border-radius: 14px; padding: 16px; margin: 4px 0 6px 0; }
+.acct-hero-name { font-size: 16px; font-weight: 700; color: #1f2329; }
+.acct-hero-sub { font-size: 11.5px; color: #677386; }
+.acct-pill { background-color: #dce9ff; color: #1668ff; border-radius: 10px; padding: 3px 9px; font-size: 11px; font-weight: 600; }
+.small-btn { border: 1px solid #dfe3ea; border-radius: 10px; padding: 5px 13px; min-height: 30px; background-color: #ffffff; font-size: 12px; color: #374151; }
+.small-btn:hover { background-color: #f3f5f8; }
+.small-btn.primary { background-color: #1668ff; border-color: #1668ff; border-radius: 17px; padding: 5px 17px; color: #ffffff; font-weight: 600; }
+.small-btn.primary:hover { background-color: #0f5be0; }
+.set-field entry, .settings-right entry { background-color: #ffffff; border: 1px solid #dfe3ea; border-radius: 10px; padding: 5px 10px; min-height: 30px; font-size: 12px; color: #1f2329; }
+.set-field entry:focus, .settings-right entry:focus { border-color: #8ab4ff; box-shadow: 0 0 0 2px rgba(22,104,255,0.10); }
+.simple-panel { background-color: #ffffff; border: 1px solid #e7eaf0; border-radius: 18px; padding: 18px 20px 16px 20px; box-shadow: none; }
+.simple-title { font-size: 15px; font-weight: 700; color: #1f2329; }
+.simple-body { padding: 10px 0 14px 0; }
+.simple-input { background-color: #ffffff; border: 1px solid #cfd8e6; border-radius: 11px; padding: 6px 10px; min-height: 34px; font-size: 12.5px; }
+.simple-input:focus { border-color: #1668ff; box-shadow: 0 0 0 2px rgba(22,104,255,0.12); }
+
+/* 官方账号登录：统一无边框窗口 + 卡片风格 */
+.login-window { background-color: #f3f5f9; }
+.login-panel { background-color: #ffffff; border: 1px solid #e7eaf0; border-radius: 20px; padding: 20px 24px 16px 24px; }
+.login-title { font-size: 21px; font-weight: 700; color: #1f2329; }
+.login-subtitle { font-size: 11.5px; color: #7b8494; }
+.login-card { background-color: #f8f9fb; border: 1px solid #eef0f4; border-radius: 16px; padding: 14px; }
+.login-tab { background-color: #eef0f4; border-radius: 16px; padding: 7px 14px; min-height: 22px; color: #5b6472; }
+.login-tab:hover { background-color: #e5e8ee; }
+.login-tab.active { background-color: #ffffff; color: #1668ff; border: 1px solid #d9e5ff; font-weight: 600; }
+.login-entry { background-color: #ffffff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 7px 11px; min-height: 34px; font-size: 13px; color: #111827; }
+.login-entry:focus { border-color: #1668ff; box-shadow: 0 0 0 2px rgba(22,104,255,0.10); }
+.login-primary { background-color: #1668ff; border-radius: 19px; padding: 8px 20px; min-height: 26px; font-weight: 600; }
+.login-primary label { color: #ffffff; font-size: 13px; font-weight: 600; }
+.login-primary:hover { background-color: #0f5be0; }
+.login-primary:disabled { background-color: #c9d7f8; }
+.login-secondary { background-color: #ffffff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 7px 12px; min-height: 28px; }
+.login-secondary label { color: #2b3444; font-size: 12.5px; }
+.login-secondary:hover { background-color: #f2f4f7; }
+.login-secondary:disabled { background-color: #f5f6f8; }
+.login-secondary:disabled label { color: #a0a8b5; }
+.login-link { background-color: transparent; padding: 5px 10px; }
+.login-link label { color: #5b6472; font-size: 12.5px; }
+.login-link:hover label { color: #1668ff; }
+.login-note { font-size: 11px; color: #8b93a1; }
+.login-status { font-size: 12px; color: #4b5563; }
+
+/* 深色模式统一覆盖 */
+.dark .settings-window, .dark .simple-window, .dark .login-window, .dark .dialog-root, .dark .dialog-header { background-color: #0d1117; }
+.dark .dialog-head-title { color: #e5e7eb; }
+.dark .dialog-head-title { color: #f2f4f8; }
+.dark .dialog-close { color: #b7bfcc; }
+.dark .dialog-close:hover { background-color: #232b3a; color: #ffffff; }
+.dark .settings-left { background-color: #151a23; }
+.dark .settings-acc-card { background-color: #1b2433; }
+.dark .set-nav-item { color: #b8c0cf; }
+.dark .set-nav-item:hover { background-color: #202838; }
+.dark .set-nav-item.active { background-color: #1d3352; }
+.dark .set-nav-ic { color: #8d96a8; background-color: transparent; }
+.dark .set-nav-item.active .set-nav-ic, .dark .set-nav-item.active .set-nav-label { color: #8ab4ff; }
+.dark .set-card { background-color: #151a23; border-color: #252d3c; }
+.dark .set-row { border-color: #222a38; }
+.dark .set-ic { background-color: #1a2c50; color: #8ab4ff; }
+.dark .acct-hero { background-image: linear-gradient(135deg, #17233a, #1a2130); border-color: #2a3d5c; }
+.dark .acct-hero-name { color: #e5e7eb; }
+.dark .acct-hero-sub { color: #9aa4b6; }
+.dark .acct-pill { background-color: #1a2c50; color: #8ab4ff; }
+.dark .set-title { color: #e5e7eb; }
+.dark .set-desc, .dark .set-val { color: #8d96a8; }
+.dark .small-btn { background-color: #1b2130; border-color: #2b3343; color: #e5e7eb; }
+.dark .small-btn:hover { background-color: #232b3a; }
+.dark .small-btn.primary { background-color: #1668ff; border-color: #1668ff; color: #ffffff; }
+.dark .set-field entry, .dark .settings-right entry { background-color: #1b2130; border-color: #2b3343; color: #e5e7eb; }
+.dark .simple-panel { background-color: #171c26; border-color: #2b3343; }
+.dark .simple-title { color: #e5e7eb; }
+.dark .login-panel { background-color: #11151d; border-color: #252d3c; }
+.dark .login-title { color: #e5e7eb; }
+.dark .login-subtitle, .dark .login-note, .dark .login-status { color: #9aa4b6; }
+.dark .login-card { background-color: #151a23; border-color: #252d3c; }
+.dark .login-tab { background-color: #202838; color: #b8c0cf; }
+.dark .login-tab.active { background-color: #1d3352; color: #8ab4ff; border-color: #2a3d5c; }
+.dark .login-entry { background-color: #1b2130; border-color: #2b3343; color: #e5e7eb; }
+.dark .login-secondary { background-color: #1b2130; border-color: #2b3343; }
+.dark .login-secondary label { color: #d6dce8; }
+.dark .login-link label { color: #b8c0cf; }
+
+.dark .login-page label { color: #d6dce8; }
+.dark .login-page .login-primary label { color: #ffffff; }
+.dark .login-page .login-tab.active label { color: #8ab4ff; }
+.dark .login-page .login-secondary label { color: #d6dce8; }
+.login-page .login-primary label { color: #ffffff; }
+
+.small-btn label { color: #374151; }
+.small-btn.primary label { color: #ffffff; }
+.dark .small-btn label { color: #e5e7eb; }
+.dark .small-btn.primary label { color: #ffffff; }
+.dark .settings-panel { border-color: #252d3c; }
 
 "#;

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 构建豆包电脑版 3.9.0 便携 AppImage（纯 Rust + GTK3，不内嵌网页）
+# 构建豆包电脑版 3.9.1 便携 AppImage（纯 Rust + GTK3，不内嵌网页）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$ROOT/dist}"
-VER="3.9.0"
+VER="3.9.1"
 BIN="$ROOT/target/release/doubao-desktop"
 WORKER="$ROOT/target/release/doubao-worker"
 [ -x "$BIN" ] || { echo "找不到 target/release/doubao-desktop，请先 cargo build --release"; exit 1; }
