@@ -529,7 +529,7 @@ impl Ui {
         cloud_desc.set_xalign(0.0);
         cloud_desc.style_context().add_class("welcome-env");
         let cloud_note = label(
-            "关于「本地电脑」：\n• 官方网页版里的「本地电脑」只识别已安装、登录并在线的官方电脑版；本软件不是官方客户端，官方网页不会把本软件识别为官方「本地电脑」。\n• 本软件的「本地电脑运行」是自带 Rust 本地任务引擎：Word / PPT / Excel / Markdown、文件夹整理、终端命令，均在本机真实执行并产出文件，不依赖官方云端。\n• 若要与 Windows 版官方「本地电脑」完全一致，只能使用单独的「豆包官方 Windows 版（Wine）」软件；能否在 Wine 下正常登录并被网页识别，取决于官方客户端与 Wine 兼容性。\n\n其他能力：官方账号对话（登录后直接使用官方会话原生直连）、可选的第三方 API 对接、项目管理、历史记录、产物打开与复制路径、原生画布助手（通过本机 Chromium 调试协议 CDP）。未接入：云电脑、官方插件市场、语音/视频通话。",
+            "关于「本地电脑」：\n• 官方网页版里的「本地电脑」只识别已安装、登录并在线的官方电脑版；本软件不是官方客户端，官方网页不会把本软件识别为官方「本地电脑」。\n• 本软件的「本地电脑运行」是自带 Rust 本地任务引擎：Word / PPT / Excel / PDF / 数据分析 / 可视化图表 / 开题报告 / 论文精读 / Markdown、文件夹整理、终端命令，均在本机真实执行并产出文件，不依赖官方云端。\n• 若要与 Windows 版官方「本地电脑」完全一致，只能使用单独的「豆包官方 Windows 版（Wine）」软件；能否在 Wine 下正常登录并被网页识别，取决于官方客户端与 Wine 兼容性。\n\n其他能力：官方账号对话（登录后直接使用官方会话原生直连）、可选的第三方 API 对接、项目管理、历史记录、产物打开与复制路径、原生画布助手（通过本机 Chromium 调试协议 CDP）。未接入：云电脑、官方插件市场、语音/视频通话。",
             "",
         );
         cloud_note.set_line_wrap(true);
@@ -839,7 +839,7 @@ impl Ui {
         }
         set_nav_scroll.add(&settings_nav);
         settings_left.add(&set_nav_scroll);
-        let version_lbl = label("豆包 3.9.1 · 原生版", "set-acc-id");
+        let version_lbl = label("豆包 3.10.0 · 原生版", "set-acc-id");
         version_lbl.set_halign(Align::Start);
         version_lbl.set_margin_top(4);
         settings_left.add(&version_lbl);
@@ -1169,6 +1169,7 @@ pub fn kind_name(kind: &str) -> &'static str {
         "ppt" => "PPT 演示文稿",
         "markdown" => "Markdown 文档",
         "log" => "执行日志",
+        "svg" => "SVG 可视化图表",
         "compressed" => "压缩包",
         "pdf" => "PDF 文档",
         "code" => "代码/脚本",
@@ -1825,6 +1826,11 @@ impl Ui {
             ("W   Word 文档", "写一份项目周报"),
             ("P   PPT 演示", "做一份公司季度总结 PPT 演示文稿"),
             ("X   Excel 表格", "做一份销售数据统计表并汇总分析"),
+            ("PDF PDF 文档", "把这份项目方案导出成 PDF 文档"),
+            ("▥   数据分析", "做一份销售数据分析报告并生成图表"),
+            ("◔   可视化图表", "把季度销售数据做成可视化图表"),
+            ("R   开题报告", "帮我写一份关于人工智能教育应用的开题报告"),
+            ("📖 论文精读", "帮我精读这篇论文并生成论文精读笔记"),
             (">_  脚本/终端", "运行命令：echo doubao-ok > /tmp/doubao-native-ok.txt && cat /tmp/doubao-native-ok.txt"),
             ("M   Markdown", "把我的需求整理成一份 Markdown 需求说明文档"),
             ("▤   整理文件", "整理我的下载文件夹"),
@@ -1972,7 +1978,7 @@ impl Ui {
             guide.style_context().add_class("chat-guide");
             let t = label("登录豆包官方账号", "pop-title");
             t.set_halign(Align::Start);
-            let d = label("登录官方账号后即可直接与豆包对话，不需要填写任何 API Key。支持二维码扫码、手机号短信验证码两种官方登录方式（纯原生，不内嵌网页）。\n\n「本地任务」（Word/PPT/Excel/整理/终端）不需要账号也不需要 API，可直接使用。", "");
+            let d = label("登录官方账号后即可直接与豆包对话，不需要填写任何 API Key。支持二维码扫码、手机号短信验证码两种官方登录方式（纯原生，不内嵌网页）。\n\n「本地任务」（Word/PPT/Excel/PDF/数据分析/可视化/开题报告/论文精读/整理/终端）不需要账号也不需要 API，可直接使用。", "");
             d.set_line_wrap(true);
             d.set_max_width_chars(68);
             d.set_xalign(0.0);
@@ -2968,7 +2974,7 @@ impl Ui {
                 let gift_fixed = label("未接入（请在官方客户端操作）", "set-val");
                 card.add(&set_row("礼", "tile-orange", "礼品卡 / 订阅", "本客户端不接入支付与礼品卡接口；官方账号登录（扫码 / 短信验证码）请到「账号」页。", &gift_fixed));
                 let note = self.add_group("说明");
-                let l = label("原生版把重心放在本机可真实执行的能力：本地任务（Word/PPT/Excel/Markdown/文件夹整理/终端命令）、官方账号登录后直接对话、项目与产物管理，以及官方账号二维码 / 手机号验证码登录。第三方 API 仅作为高级可选能力。订阅支付、云电脑、官方插件市场与语音通话不在本客户端内。", "set-about");
+                let l = label("原生版把重心放在本机可真实执行的能力：本地任务（Word/PPT/Excel/PDF/数据分析/可视化/开题报告/论文精读/Markdown/文件夹整理/终端命令）、官方账号登录后直接对话、项目与产物管理，以及官方账号二维码 / 手机号验证码登录。第三方 API 仅作为高级可选能力。订阅支付、云电脑、官方插件市场与语音通话不在本客户端内。", "set-about");
                 l.set_line_wrap(true);
                 l.set_max_width_chars(70);
                 l.set_xalign(0.0);
@@ -3331,13 +3337,13 @@ impl Ui {
             }
             "关于" => {
                 let card = self.add_group("豆包 Linux 原生桌面客户端");
-                let v = label("3.9.1", "set-val");
+                let v = label("3.10.0", "set-val");
                 card.add(&set_row("豆", "tile-blue", "版本", "Rust + GTK3 原生实现（非 Electron、非 WebView、不加载网页）", &v));
                 let a = label("x86_64 · Ubuntu 22.04+", "set-val");
                 card.add(&set_row("芯", "tile-teal", "架构 / 平台", "纯 Rust + 系统 GTK3（libgtk-3-0）与 Noto CJK 字体，无 WebView / Electron", &a));
                 let lx = label("GPL-3.0（程序代码）", "set-val");
                 card.add(&set_row("©", "tile-gray", "许可", "第三方库：gtk-rs(MIT)、ureq(MIT/Apache-2.0)、rustls、serde(MIT/Apache-2.0)、chrono(MIT)、zip(MIT)、tungstenite(MIT)", &lx));
-                let l1 = label("界面：使用 GTK3 原生控件与 CSS 还原 Windows 端豆包布局，包括侧栏、底部输入框、模型面板、产物面板与设置弹窗。\n\n本地任务：由随包安装的 Rust 本地任务引擎 doubao-worker 在后台真实执行（Word / PPT / Excel / Markdown、文件夹整理、终端命令），纯 Rust 写入 OOXML，不依赖 Python，也不加载网页。\n\n账号对话：登录官方账号（二维码扫码 / 手机号短信验证码）后，使用官方账号会话原生直连豆包对话，无需填写 API Key；也保留可选的第三方 API Key 供高级用户使用，仅保存在本机。\n\n账号与网页：本软件不内嵌网页、不混合账号模式；豆包网页版用系统浏览器打开，官方 Windows 客户端（Wine）是独立软件。画布助手可单独使用（需本机 Chromium 调试端口）；云电脑、插件市场、语音/视频通话未接入。", "set-about");
+                let l1 = label("界面：使用 GTK3 原生控件与 CSS 还原 Windows 端豆包布局，包括侧栏、底部输入框、模型面板、产物面板与设置弹窗。\n\n本地任务：由随包安装的 Rust 本地任务引擎 doubao-worker 在后台真实执行（Word / PPT / Excel / PDF / 数据分析 / 可视化图表 / 开题报告 / 论文精读 / Markdown、文件夹整理、终端命令），纯 Rust 写入 OOXML，不依赖 Python，也不加载网页。\n\n账号对话：登录官方账号（二维码扫码 / 手机号短信验证码）后，使用官方账号会话原生直连豆包对话，无需填写 API Key；也保留可选的第三方 API Key 供高级用户使用，仅保存在本机。\n\n账号与网页：本软件不内嵌网页、不混合账号模式；豆包网页版用系统浏览器打开，官方 Windows 客户端（Wine）是独立软件。画布助手可单独使用（需本机 Chromium 调试端口）；云电脑、插件市场、语音/视频通话未接入。", "set-about");
                 l1.set_line_wrap(true);
                 l1.set_max_width_chars(72);
                 l1.set_xalign(0.0);
@@ -3505,7 +3511,7 @@ fn build_welcome(ui: &Rc<Ui>, state: &SharedState) {
         b.add(&row);
         if prompt.is_empty() {
             let u = ui.clone();
-            b.connect_clicked(move |_| u.open_simple("更多能力", "本地任务引擎（纯 Rust）实际支持：Word / PPT / Excel / Markdown / 文件夹整理 / 终端命令。\n官方插件市场与云端技能需要官方账号环境；豆包网页版请用系统浏览器打开，官方 Windows 客户端是独立的 Wine 软件包，本软件不内嵌网页。", vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]));
+            b.connect_clicked(move |_| u.open_simple("更多能力", "本地任务引擎（纯 Rust）实际支持：Word / PPT / Excel / PDF / 数据分析 / 可视化图表 / 开题报告 / 论文精读 / Markdown / 文件夹整理 / 终端命令。\n官方插件市场与云端技能需要官方账号环境；豆包网页版请用系统浏览器打开，官方 Windows 客户端是独立的 Wine 软件包，本软件不内嵌网页。", vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]));
         } else {
             let ui2 = ui.clone();
             let st2 = state.clone();
@@ -3715,7 +3721,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 open_official_login(&ui2, &st2);
             }
             "plugins" => {
-                let body = "本原生版内置 6 类本地任务技能，由纯 Rust 本地任务引擎真实执行：\n\nW  Word 文档 — 项目周报、报告、方案、总结（.docx）\nP  PPT 演示文稿 — 封面、目录、内容页（.pptx）\nX  Excel 表格 — 数据表、汇总表（.xlsx）\n>_ 脚本 / 终端 — 在所选目录执行命令，执行前需确认\nM  Markdown — 结构化需求说明 / 方案文档\n▤  文件夹整理 — 分类、确认后移动、生成汇总表\n\n使用方式：直接在输入框描述任务（如“写一份项目周报”），本地引擎会自动识别类型；也可以点输入框下方「技能·插件」快速填入。\n\n官方插件市场需要登录官方账号并加载网页，本原生版未接入；豆包网页版请在系统浏览器打开，官方 Windows 客户端是独立的 Wine 软件包。";
+                let body = "本原生版内置 11 类本地任务技能，由纯 Rust 本地任务引擎真实执行：\n\nW  Word 文档 — 项目周报、报告、方案、总结（.docx）\nP  PPT 演示文稿 — 封面、目录、内容页（.pptx）\nX  Excel 表格 — 数据表、汇总表（.xlsx）\nPDF  PDF 文档 — Word 排版后由 LibreOffice 导出真实 PDF（无 LibreOffice 时走内置纯 Rust PDF 写入器）\n▥  数据分析 — 读取附件 CSV/TSV，计算均值/中位数/极值/合计并生成报告与 SVG 图表\n◔  可视化图表 — 原生绘制 SVG 图表与说明\nR  开题报告 — 摘要/背景/研究问题/文献/方法/进度/预期成果/参考文献\n📖  论文精读 — 附件 PDF/TXT 抽取原文 + 结构化精读笔记与可复现清单\n>_ 脚本 / 终端 — 在所选目录执行命令，执行前需确认\nM  Markdown — 结构化需求说明 / 方案文档\n▤  文件夹整理 — 分类、确认后移动、生成汇总表\n\n使用方式：直接在输入框描述任务（如“写一份项目周报”），本地引擎会自动识别类型；也可以点输入框下方「技能·插件」快速填入。\n\n官方插件市场需要登录官方账号并加载网页，本原生版未接入；豆包网页版请在系统浏览器打开，官方 Windows 客户端是独立的 Wine 软件包。";
                 ui2.open_simple("技能·插件", body, vec![SimpleAction { label: "知道了".into(), primary: true, action: None }]);
             }
             "library" => {
@@ -3740,7 +3746,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                     popup_menu(&ui2, &anchor, PositionType::Right, vec![
                         ("▯", "手机版", "需要官方手机客户端", Rc::new(move || a1.toast("手机版请使用官方手机客户端；本机运行的是 Linux 原生桌面版"))),
                         ("◎", "网页版", "独立网页：用系统浏览器打开", Rc::new(move || { open_web_version(); a2.toast("已在系统浏览器打开豆包网页版（独立网页，不在本软件内嵌）"); })),
-                        ("▣", "电脑版", "当前：Linux 原生版 3.9.1", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.9.1（纯 Rust + GTK3）"))),
+                        ("▣", "电脑版", "当前：Linux 原生版 3.10.0", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.10.0（纯 Rust + GTK3）"))),
                         ("⚙", "开发者", "纯 Rust + GTK3（本地引擎也为 Rust）", Rc::new(move || a4.toast("技术栈：Rust + GTK3 原生界面；Rust 本地任务引擎 doubao-worker；ureq + rustls 原生 HTTPS；无 WebView / Electron / Python"))),
                         ("?", "帮助与反馈", "查看随包使用说明", Rc::new(move || a5.toast("使用说明见安装目录 /usr/share/doc/doubao-desktop/README.md 或交付包内文档"))),
                     ]);
@@ -3839,7 +3845,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 ("⚙", "设置", "", Rc::new(move || u.open_settings(&s1, "通用")) as Rc<dyn Fn()>),
                 ("◐", "外观设置", "", Rc::new(move || u2.open_settings(&s2, "外观"))),
                 
-                ("↻", "检查更新", "当前 3.9.1 本地安装包", Rc::new(move || u4.toast("当前为 3.9.1 本地安装包版本，未接入更新服务器"))),
+                ("↻", "检查更新", "当前 3.9.1 本地安装包", Rc::new(move || u4.toast("当前为 3.10.0 本地安装包版本，未接入更新服务器"))),
                 ("◇", "免费豆包工作", "", Rc::new(move || u5.open_settings(&s3, "订阅"))),
                 ("▤", "订阅", "", Rc::new(move || u6.open_settings(&s4, "订阅"))),
                 ("＋", "账号与网页版", "网页是网页 · 本软件不内嵌官方网页", Rc::new(move || {
@@ -3969,7 +3975,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 Rc::new(move || { st.borrow_mut().view = v.clone(); u.refresh_all(&st); u.focus_prompt(); })
             };
             popup_menu(&ui2, &ui2.btn_work_pill, PositionType::Top, vec![
-                ("▤", "工作 · 本地任务", "Word / PPT / Excel / 终端 / 整理", mk(&ui2, &st2, View::Welcome)),
+                ("▤", "工作 · 本地任务", "Word / PPT / Excel / PDF / 分析 / 整理", mk(&ui2, &st2, View::Welcome)),
                 ("✦", "账号对话", "官方账号直连，不加载网页", mk(&ui2, &st2, View::Chat)),
                 ("▦", "云端工作台", "原生说明页（官方云端能力未接入）", mk(&ui2, &st2, View::Cloud)),
             ]);
@@ -4010,6 +4016,11 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 ("W", "Word 文档", "写一份项目周报"),
                 ("P", "PPT 演示文稿", "做一份公司季度总结 PPT 演示文稿"),
                 ("X", "Excel 表格", "做一份销售数据统计表并汇总分析"),
+                ("PDF", "PDF 文档", "把这份项目方案导出成 PDF 文档"),
+                ("▥", "数据分析", "做一份销售数据分析报告并生成图表"),
+                ("◔", "可视化图表", "把季度销售数据做成可视化图表"),
+                ("R", "开题报告", "帮我写一份关于人工智能教育应用的开题报告"),
+                ("📖", "论文精读", "帮我精读这篇论文并生成论文精读笔记"),
                 (">_", "脚本 / 终端命令", "运行命令：echo doubao-ok > /tmp/doubao-native-ok.txt && cat /tmp/doubao-native-ok.txt"),
                 ("M", "Markdown 文档", "把我的需求整理成一份 Markdown 需求说明文档"),
                 ("▤", "文件夹整理", "整理我的下载文件夹"),
@@ -4281,6 +4292,11 @@ fn show_skills(ui: &Rc<Ui>, state: &SharedState) {
         ("W", "Word 文档", "写一份项目周报"),
         ("P", "PPT 演示文稿", "做一份公司季度总结 PPT 演示文稿"),
         ("X", "Excel 表格", "做一份销售数据统计表并汇总分析"),
+        ("PDF", "PDF 文档", "把这份项目方案导出成 PDF 文档"),
+        ("▥", "数据分析", "做一份销售数据分析报告并生成图表"),
+        ("◔", "可视化图表", "把季度销售数据做成可视化图表"),
+        ("R", "开题报告", "帮我写一份关于人工智能教育应用的开题报告"),
+        ("📖", "论文精读", "帮我精读这篇论文并生成论文精读笔记"),
         (">_", "脚本 / 终端命令", "运行命令：echo doubao-ok > /tmp/doubao-native-ok.txt && cat /tmp/doubao-native-ok.txt"),
         ("M", "Markdown 文档", "把我的需求整理成一份 Markdown 需求说明文档"),
         ("▤", "文件夹整理", "整理我的下载文件夹"),

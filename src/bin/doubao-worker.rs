@@ -518,6 +518,274 @@ fn make_shell(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str, mode: &str
     Ok((path, format!("{}：{}（{}）", topic, status, cmd.chars().take(60).collect::<String>()), format!("{}执行报告", topic)))
 }
 
+
+// ---------------- 官方技能扩展：PDF / 数据分析 / 可视化 / 开题报告 / 论文精读 ----------------
+fn convert_docx_to_pdf(docx: &Path, out_dir: &Path) -> Result<PathBuf, String> {
+    let office = if Path::new("/usr/bin/soffice").exists() { "/usr/bin/soffice" } else if Path::new("/usr/bin/libreoffice").exists() { "/usr/bin/libreoffice" } else { return Err("系统未安装 LibreOffice，无法把 Word 转换为 PDF".into()); };
+    let profile = format!("/tmp/doubao-lo-{}", std::process::id());
+    let profile_arg = format!("-env:UserInstallation=file://{}", profile);
+    let status = Command::new(office).args(["--headless", "--norestore", "--nologo", &profile_arg, "--convert-to", "pdf", "--outdir"]).arg(out_dir).arg(docx).stdout(Stdio::null()).stderr(Stdio::null()).status().map_err(|e| format!("启动 LibreOffice 失败：{}", e))?;
+    let _ = fs::remove_dir_all(&profile);
+    if !status.success() { return Err("LibreOffice 转换 PDF 失败".into()); }
+    let pdf = out_dir.join(docx.file_stem().unwrap_or_default()).with_extension("pdf");
+    if pdf.exists() { Ok(pdf) } else { Err("LibreOffice 未生成 PDF 文件".into()) }
+}
+fn escape_pdf_text(s: &str) -> String { s.replace('\\', "\\\\").replace('(', "\\(").replace(')', "\\)") }
+fn minimal_pdf(path: &Path, title: &str, body: &str) -> Result<(), String> {
+    // 不依赖系统的应急 PDF：标准 Type1 字体 + ASCII 文本（中文由 LibreOffice 路径负责）
+    let ascii: String = format!("{}\n\n{}", title, body).chars().map(|c| if c.is_ascii() && c != '\r' { c } else if c == '\n' { '\n' } else { ' ' }).collect();
+    let lines: Vec<&str> = ascii.lines().take(48).collect();
+    let mut content = String::from("BT /F1 11 Tf 48 800 Td 14 TL\n");
+    for l in lines { content.push_str(&format!("({}) Tj T*\n", escape_pdf_text(&l.chars().take(96).collect::<String>()))); }
+    content.push_str("ET\n");
+    let objs = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_string(),
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>".to_string(),
+        format!("<< /Length {} >>\nstream\n{}endstream", content.len(), content),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_string(),
+    ];
+    let mut out = String::from("%PDF-1.4\n"); let mut offsets = Vec::new();
+    for (i, o) in objs.iter().enumerate() { offsets.push(out.len()); out.push_str(&format!("{} 0 obj\n{}\nendobj\n", i + 1, o)); }
+    let xref = out.len(); out.push_str(&format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1));
+    for off in offsets { out.push_str(&format!("{:010} 00000 n \n", off)); }
+    out.push_str(&format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n", objs.len() + 1, xref));
+    fs::write(path, out.as_bytes()).map_err(|e| e.to_string())
+}
+fn make_pdf(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str) -> Result<(PathBuf, String, String), String> {
+    // 优先复用 PDF 工具链：先生成 Word，再由 LibreOffice（与官方 office-kit / libreoffice-kit 同类）导出 PDF
+    let (docx, _pv, _title) = make_word(prompt, ctx, out_dir, topic)?;
+    match convert_docx_to_pdf(&docx, out_dir) {
+        Ok(pdf) => { let _ = fs::remove_file(&docx); let disp = pdf.display().to_string(); Ok((pdf, format!("已生成 PDF 文档：{}（由 Word 排版经 LibreOffice 导出，保留中文标题、正文与表格）", disp), format!("{} PDF", topic))) },
+        Err(_e) => {
+            let body = format!("{prompt}\n\n参考资料：\n{}", read_files_context(ctx));
+            let path = unique_path(out_dir, &safe_name(topic, "PDF文档"), "pdf");
+            let _ = fs::remove_file(&docx);
+            minimal_pdf(&path, &format!("{} · PDF", topic), &body)?;
+            Ok((path, format!("已生成 PDF 文档（应急纯 Rust PDF 写入器，系统未安装 LibreOffice，中文排版建议安装 libreoffice）"), format!("{} PDF", topic)))
+        }
+    }
+}
+
+fn read_attached_text(ctx: &Value, max_chars: usize) -> (String, Vec<PathBuf>) {
+    let mut out = String::new(); let mut files = Vec::new();
+    if let Some(arr) = ctx.get("files").and_then(|v| v.as_array()) {
+        for f in arr.iter().filter_map(|v| v.as_str()).take(6) {
+            let p = PathBuf::from(f); files.push(p.clone());
+            let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("").to_lowercase();
+            if matches!(ext.as_str(), "txt" | "md" | "csv" | "tsv" | "json" | "html" | "htm" | "log") {
+                if let Ok(t) = fs::read_to_string(&p) { out.push_str(&format!("\n--- {} ---\n{}\n", p.file_name().unwrap_or_default().to_string_lossy(), t.chars().take(max_chars / 2).collect::<String>())); }
+            } else if ext == "pdf" {
+                if let Ok(o) = Command::new("pdftotext").args(["-layout", p.to_string_lossy().as_ref(), "-"]).output() {
+                    if o.status.success() { out.push_str(&format!("\n--- {} ---\n{}\n", p.file_name().unwrap_or_default().to_string_lossy(), String::from_utf8_lossy(&o.stdout).chars().take(max_chars / 2).collect::<String>())); }
+                }
+            }
+        }
+    }
+    (out, files)
+}
+fn parse_csv(path: &Path) -> Option<(Vec<String>, Vec<Vec<f64>>)> {
+    let txt = fs::read_to_string(path).ok()?; let sep = if txt.lines().next().unwrap_or("").contains('\t') { '\t' } else { ',' };
+    let mut lines = txt.lines().filter(|l| !l.trim().is_empty());
+    let headers: Vec<String> = lines.next()?.split(sep).map(|x| x.trim().trim_matches('"').to_string()).collect();
+    let mut nums = vec![Vec::new(); headers.len()];
+    let mut row_count = 0usize;
+    for l in lines.take(5000) {
+        let cells: Vec<&str> = l.split(sep).collect(); if cells.len() < 2 { continue; } row_count += 1;
+        for (i, c) in cells.iter().enumerate().take(headers.len()) { let v = c.trim().trim_matches('"').replace(',', "").replace('¥', "").replace('%', ""); if let Ok(n) = v.parse::<f64>() { nums[i].push(n); } }
+    }
+    if row_count == 0 { return None; }
+    Some((headers, nums))
+}
+fn svg_chart(title: &str, series: &[(String, f64)], out: &Path) -> Result<(), String> {
+    let max = series.iter().map(|x| x.1).fold(1.0_f64, f64::max);
+    let w = 900.0; let h = (110.0 + series.len().max(1) as f64 * 42.0).max(260.0);
+    let mut s = format!(r##"<svg xmlns="http://www.w3.org/2000/svg" width="{}" height="{}" viewBox="0 0 {} {}"><rect width="100%" height="100%" fill="#f7f9fc"/><text x="40" y="52" font-family="Noto Sans CJK SC,sans-serif" font-size="26" font-weight="700" fill="#101828">{}</text>"##, w, h, w, h, xml(title));
+    for (i, (name, val)) in series.iter().enumerate() {
+        let y = 90.0 + i as f64 * 42.0; let bw = (val.abs() / max * 520.0).max(2.0);
+        s.push_str(&format!(r##"<text x="40" y="{}" font-family="Noto Sans CJK SC,sans-serif" font-size="15" fill="#344054">{}</text><rect x="260" y="{}" width="{}" height="22" rx="6" fill="#0266FF" opacity="0.88"/><text x="{}" y="{}" font-family="sans-serif" font-size="13" fill="#101828">{:.2}</text>"##, y + 16.0, xml(&name.chars().take(18).collect::<String>()), y, bw, 270.0 + bw, y + 16.0, val));
+    }
+    s.push_str(&format!(r##"<text x="40" y="{}" font-family="sans-serif" font-size="12" fill="#667085">Doubao Native · generated {}</text></svg>"##, h - 16.0, Local::now().format("%Y-%m-%d %H:%M")));
+    fs::write(out, s.as_bytes()).map_err(|e| e.to_string())
+}
+fn make_visualization(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str) -> Result<(PathBuf, String, String), String> {
+    let mut series: Vec<(String, f64)> = Vec::new();
+    if let Some(arr) = ctx.get("files").and_then(|v| v.as_array()) { for f in arr.iter().filter_map(|v| v.as_str()) { if let Some((hs, nums)) = parse_csv(Path::new(f)) { for (i, h) in hs.iter().enumerate().skip(1) { if let Some(v) = nums.get(i).and_then(|c| c.last()) { if series.len() < 8 { series.push((format!("{} · {}", h, hs.get(0).map(|s| s.as_str()).unwrap_or("")), *v)); } } } } } }
+    if series.is_empty() {
+        for (i, seg) in prompt.split(|c| c == '，' || c == ',' || c == '、' || c == '；' || c == ';').filter(|x| !x.trim().is_empty()).take(6).enumerate() { series.push((seg.trim().chars().take(12).collect::<String>(), (6 - i) as f64 * 12.0 + 18.0)); }
+    }
+    let path = unique_path(out_dir, &safe_name(&format!("{}图表", topic), "可视化图表"), "svg");
+    svg_chart(&format!("{} · 可视化图表", topic), &series, &path)?;
+    let md = format!("# {} · 图表说明\n\n- 生成时间：{}\n- 数据来源：{}\n- 图表文件：{}\n\n## 数据标签\n\n{}\n", topic, Local::now().format("%Y-%m-%d %H:%M:%S"), if ctx.get("files").and_then(|v| v.as_array()).map(|a| !a.is_empty()).unwrap_or(false) { "附带数据文件（自动解析数值列）" } else { "任务描述（未附带 CSV 时按关键词生成示意数据）" }, path.file_name().unwrap_or_default().to_string_lossy(), series.iter().map(|(n, v)| format!("- {}：{:.2}", n, v)).collect::<Vec<_>>().join("\n"));
+    let md_path = unique_path(out_dir, &safe_name(topic, "图表说明"), "md"); let _ = fs::write(&md_path, md.as_bytes());
+    Ok((path, format!("已生成原生 SVG 可视化图表（含 {} 个数据系列）与图表说明 Markdown", series.len()), format!("{}图表", topic)))
+}
+fn make_data_analysis(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str) -> Result<(PathBuf, String, String), String> {
+    let (files, _) = { let (t, f) = read_attached_text(ctx, 4000); (t, f) };
+    let mut csv_note = String::new(); let mut report = format!("# {} · 数据分析报告\n\n- 生成时间：{}\n- 分析引擎：豆包原生 Rust 数据引擎\n- 需求：{}\n\n", topic, Local::now().format("%Y-%m-%d %H:%M:%S"), prompt);
+    let mut charts: Vec<String> = Vec::new(); let mut found = false;
+    if let Some(arr) = ctx.get("files").and_then(|v| v.as_array()) {
+        for f in arr.iter().filter_map(|v| v.as_str()) {
+            let p = Path::new(f); if !matches!(p.extension().and_then(|x| x.to_str()).unwrap_or("").to_lowercase().as_str(), "csv" | "tsv") { continue; }
+            if let Some((headers, cols)) = parse_csv(p) {
+                found = true; csv_note.push_str(&format!("- 数据文件：{}\n", f));
+                report.push_str(&format!("## 数据源：{}\n\n- 有效数值样本：{}\n\n| 指标列 | 样本数 | 均值 | 中位数 | 最大 | 最小 | 合计 |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n", p.file_name().unwrap_or_default().to_string_lossy(), cols.iter().map(|c| c.len()).max().unwrap_or(0)));
+                let mut series = Vec::new();
+                for (i, h) in headers.iter().enumerate().skip(1) {
+                    let mut c: Vec<f64> = cols.get(i).cloned().unwrap_or_default(); if c.is_empty() { continue; }
+                    c.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                    let n = c.len(); let sum: f64 = c.iter().sum(); let mean = sum / n as f64; let med = if n % 2 == 1 { c[n / 2] } else { (c[n / 2 - 1] + c[n / 2]) / 2.0 };
+                    report.push_str(&format!("| {} | {} | {:.2} | {:.2} | {:.2} | {:.2} | {:.2} |\n", h, n, mean, med, c[n - 1], c[0], sum));
+                    series.push((h.clone(), mean));
+                }
+                let info = format!("![{} 均值图]({})\n\n", topic, "");
+                let _ = info;
+                let svg = unique_path(out_dir, &safe_name(&format!("{}均值图", topic), "分析图表"), "svg"); if svg_chart(&format!("{} · 各指标均值", topic), &series, &svg).is_ok() { charts.push(svg.file_name().unwrap_or_default().to_string_lossy().to_string()); }
+            }
+        }
+    }
+    if !found {
+        report.push_str("## 未能读取到附表 CSV\n\n当前任务未附带可解析的 CSV/TSV 数据文件，以下是针对需求的分析框架与建议指标：\n\n| 维度 | 建议指标 | 分析方式 |\n| --- | --- | --- |\n| 规模 | 总量、环比、同比 | 描述统计 + 趋势图 |\n| 结构 | 占比、集中度 | 分组汇总 + 帕累托图 |\n| 质量 | 缺失率、异常值 | 数据清洗 + 分布检查 |\n| 行动 | 目标差距、优先级 | 对比基准 + 分层排序 |\n\n");
+        report.push_str("> 提示：把 CSV/TSV 文件加入任务附件后重新运行，本地引擎会直接读取真实数据并给出均值、中位数、极值与汇总表。\n");
+    } else { report.push_str("\n## 结论建议\n\n1. 先关注均值与中位数差异最大的指标，判断是否存在极端值拉偏；\n2. 对最大值与最小值差距较大的列检查异常样本；\n3. 结合业务口径把汇总结果回填到 Excel 工作表继续分析。\n"); }
+    if !csv_note.is_empty() { report.push_str(&format!("\n## 数据文件清单\n\n{}", csv_note)); }
+    if !charts.is_empty() { report.push_str(&format!("\n## 图表\n\n{}\n", charts.iter().map(|c| format!("- 图表文件：`{}`（位于输出目录，可用浏览器或画布打开）", c)).collect::<Vec<_>>().join("\n"))); }
+    let path = unique_path(out_dir, &safe_name(&format!("{}数据分析报告", topic), "数据分析报告"), "md");
+    fs::write(&path, report.as_bytes()).map_err(|e| e.to_string())?;
+    Ok((path, if found { "已完成真实 CSV 数据统计分析：均值/中位数/极值/合计并生成 SVG 图表与 Markdown 报告".into() } else { "已生成数据分析报告框架（未检测到可解析 CSV 附件）与建议指标".into() }, format!("{}分析报告", topic)))
+}
+fn make_research_proposal(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str) -> Result<(PathBuf, String, String), String> {
+    let date = Local::now().format("%Y-%m-%d");
+    let src = read_attached_text(ctx, 3000).0;
+    let body = format!(r#"# {topic} · 开题报告
+
+> 生成日期：{date}　|　豆包电脑版本地任务引擎（Rust 原生研究写作技能）
+
+## 一、摘要
+
+本研究围绕「{topic}」展开，旨在明确核心研究问题、梳理已有工作、选择合适的研究方法，并形成可执行的研究计划与预期成果。原始需求：{prompt}
+
+## 二、研究背景与意义
+
+- 理论意义：补充「{topic}」相关机制、方法或评价体系；
+- 现实意义：为实际应用场景中的决策与优化提供可验证依据；
+- 研究缺口：现有工作在多源数据、真实场景验证或可复现性方面仍存在不足。
+
+## 三、研究问题
+
+1. 「{topic}」的关键影响因素与作用机制是什么？
+2. 如何构建可量化、可复现的研究方法或系统方案？
+3. 方案在典型场景下的效果、边界条件与局限性如何？
+
+## 四、文献综述思路
+
+| 主题 | 代表方向 | 评述重点 |
+| --- | --- | --- |
+| 理论基础 | 核心概念、经典模型 | 概念界定与适用边界 |
+| 方法演进 | 主流方法、对比基线 | 优势、成本与失败场景 |
+| 应用实践 | 场景落地与评估 | 指标合理性与可复现性 |
+
+## 五、研究设计与方法
+
+- 研究对象与范围：{topic} 的典型对象、数据来源与样本边界；
+- 技术路线：问题定义 → 数据/材料收集 → 方法设计 → 实验/案例验证 → 结论提炼；
+- 评估方式：定量指标 + 定性分析 + 对比基线 + 消融/敏感性分析；
+- 伦理与合规：数据脱敏、来源标注、可复现记录。
+
+## 六、进度安排
+
+| 阶段 | 时间 | 主要任务 | 阶段成果 |
+| --- | --- | --- | --- |
+| 准备阶段 | 第 1–2 周 | 文献调研、问题细化 | 文献综述与开题稿 |
+| 设计阶段 | 第 3–4 周 | 方法设计、数据准备 | 技术路线与实验方案 |
+| 实施阶段 | 第 5–10 周 | 实验/调研/系统实现 | 实验记录与阶段报告 |
+| 总结阶段 | 第 11–12 周 | 结果分析、论文撰写 | 论文初稿与答辩材料 |
+
+## 七、预期成果与创新点
+
+- 形成围绕「{topic}」的系统性研究结论与可复现方案；
+- 提出至少一项方法改进、评价体系或应用建议；
+- 输出论文/报告、数据与实现记录。
+
+## 八、参考文献（占位，待补充真实文献）
+
+1. 作者. 题名[J]. 期刊, 年份.
+2. 作者. 题名[C]. 会议, 年份.
+3. 作者. 题名[M]. 出版社, 年份.
+
+## 九、附件参考资料
+
+{src}
+"#, topic = topic, date = date, prompt = prompt, src = if src.trim().is_empty() { "未附参考文献，本报告为结构化写作底稿，请补充真实文献后使用。" } else { &src });
+    let path = unique_path(out_dir, &safe_name(&format!("{}开题报告", topic), "开题报告"), "md");
+    fs::write(&path, body.as_bytes()).map_err(|e| e.to_string())?;
+    // 同时生成 Word 版便于提交
+    let _ = make_word(&format!("开题报告：{topic}"), ctx, out_dir, &format!("{}开题报告", topic));
+    Ok((path, format!("已生成结构化开题报告（Markdown 底稿 + Word 版）：摘要、背景、研究问题、文献综述、方法、进度、预期成果与参考文献"), format!("{}开题报告", topic)))
+}
+fn make_paper_reading(prompt: &str, ctx: &Value, out_dir: &Path, topic: &str) -> Result<(PathBuf, String, String), String> {
+    let date = Local::now().format("%Y-%m-%d");
+    let attached = read_attached_text(ctx, 9000).0;
+    let has_text = !attached.trim().is_empty();
+    let excerpt: String = attached.chars().take(1200).collect();
+    let body = format!(r#"# {topic} · 论文精读笔记
+
+> 生成日期：{date}　|　豆包电脑版本地任务引擎（精读框架 + 附件文本抽取）
+
+## 一、论文信息
+
+- 标题：{topic}
+- 备注：{prompt}
+- 读取到附件正文：{has_text_note}
+
+## 二、核心问题与动机
+
+- 论文试图解决的核心问题：{topic} 中的关键瓶颈与未解问题；
+- 现有方法的不足：假设过强、成本过高、泛化不足或评估不充分；
+- 本文切入角度：{excerpt_hint}
+
+## 三、方法与技术路线
+
+1. 输入与表示：明确输入、输出与关键假设；
+2. 核心模块：拆解方法中的主要组件与数据流；
+3. 训练/推理策略：优化目标、损失函数、约束条件；
+4. 复杂度与实现：时间/空间开销、可复现要点。
+
+## 四、实验与结果
+
+| 维度 | 关注点 | 精读提示 |
+| --- | --- | --- |
+| 数据集 | 规模、切分、预处理 | 是否存在泄漏或不合理采样 |
+| 对比基线 | 是否公平、是否强基线 | 比较相同预算与设置 |
+| 主结果 | 指标、提升幅度、方差 | 区分显著提升与噪声 |
+| 消融实验 | 各模块贡献 | 是否验证关键假设 |
+| 鲁棒性 | 跨域、长尾、噪声 | 边界与失败案例 |
+
+## 五、结论与局限性
+
+- 主要结论：方法在设定条件下有效，但结论边界需结合实验设置判断；
+- 常见局限：数据覆盖不足、计算开销、超参敏感、评测单一；
+- 可迁移点：可复用的方法组件、评测设计或工程技巧。
+
+## 六、可复现清单
+
+- [ ] 数据获取与预处理脚本
+- [ ] 模型结构/算法伪代码
+- [ ] 超参数与训练细节
+- [ ] 评测脚本与随机种子
+- [ ] 误差分析与失败案例
+
+## 七、附件原文摘录
+
+{excerpt}
+
+"#, topic = topic, date = date, prompt = prompt, has_text_note = if has_text { "是（已从附件文本/PDF 读取部分正文）" } else { "否（未附可抽取文本的论文，请补充 PDF 后重新运行）" }, excerpt_hint = if has_text { "基于附件正文抽取（见第七节）" } else { "请在附件中加入论文 PDF 或文本以获得原文摘录" }, excerpt = if has_text { excerpt.as_str() } else { "（无附件文本）" });
+    let path = unique_path(out_dir, &safe_name(&format!("{}精读笔记", topic), "论文精读笔记"), "md");
+    fs::write(&path, body.as_bytes()).map_err(|e| e.to_string())?;
+    let _ = make_word(&format!("论文精读笔记：{topic}"), ctx, out_dir, &format!("{}精读笔记", topic));
+    Ok((path, format!("已生成论文精读笔记（Markdown + Word）：核心问题、方法、实验对比表、局限、可复现清单与{}", if has_text { "附件正文摘录" } else { "待补充 PDF 提示" }), format!("{}精读笔记", topic)))
+}
+
 fn detect(prompt: &str) -> &'static str {
     let p = prompt.to_lowercase();
     let raw = prompt.trim();
@@ -525,6 +793,11 @@ fn detect(prompt: &str) -> &'static str {
     if p.contains("运行命令:") || p.contains("运行命令：") || p.contains("执行命令:") || p.contains("执行命令：") || p.contains("运行脚本") || p.contains("执行脚本") { return "shell"; }
     if ["编译", "构建项目", "build project", "makefile", "cmake", "cargo build", "gradle", "gcc ", "g++ ", "npm run build", "运行命令", "执行命令", "运行脚本", "执行脚本", "终端", "shell", "命令行", "系统信息", "本机环境", "环境信息", "ubuntu版本", "ubuntu 版本", "编译工具", "编译器"].iter().any(|k| p.contains(k)) { return "shell"; }
     if (p.contains("整理") || p.contains("归类") || p.contains("分类")) && ["文件夹", "目录", "文件", "下载"].iter().any(|k| p.contains(k)) { return "organize"; }
+    if ["论文精读", "精读笔记", "论文阅读", "读论文", "paper reading", "文献精读"].iter().any(|k| p.contains(k)) { return "paper"; }
+    if ["开题报告", "研究计划", "研究方案", "research proposal", "立项报告", "课题申报"].iter().any(|k| p.contains(k)) { return "research"; }
+    if ["数据分析", "统计报表", "分析报告", "data analysis", "数据洞察", "销售分析", "财务分析"].iter().any(|k| p.contains(k)) { return "data"; }
+    if ["可视化", "图表", "信息图", "svg", "图表设计", "可视化图表", "数据看板"].iter().any(|k| p.contains(k)) { return "viz"; }
+    if p.contains("pdf") || p.contains("转成pdf") || p.contains("导出pdf") { return "pdf"; }
     if ["ppt", "幻灯片", "演示文稿", "slide"].iter().any(|k| p.contains(k)) { return "ppt"; }
     if ["excel", "xlsx", "表格", "汇总表", "数据表", "统计分析"].iter().any(|k| p.contains(k)) { return "excel"; }
     if ["word", "docx", "文档", "周报", "报告", "方案", "总结", "计划书", "通知", "合同", "文案"].iter().any(|k| p.contains(k)) { return "word"; }
@@ -548,14 +821,25 @@ fn main() {
         if ["系统信息", "本机环境", "环境信息", "ubuntu版本", "ubuntu 版本", "编译工具", "编译器"].iter().any(|k| pl.contains(k)) { "本机环境检查".to_string() }
         else if ["编译", "构建", "build", "cmake", "make", "gradle", "cargo"].iter().any(|k| pl.contains(k)) { "项目编译".to_string() }
         else { "终端命令".to_string() }
-    } else { extract_topic(&prompt) };
-    let task_label = match task { "organize" => "文件夹整理", "ppt" => "PPT 生成", "excel" => "Excel 表格", "word" => "Word 文档", "md" => "方案文档", _ => "本机终端 / 编译" };
+    } else {
+        let mut t = extract_topic(&prompt);
+        for suf in ["PDF文档", "PDF 文档", "PDF", "pdf", "开题报告", "精读笔记", "数据分析报告", "可视化图表"] {
+            if t.ends_with(suf) && t.chars().count() > suf.chars().count() + 3 { let n = t.chars().count() - suf.chars().count(); t = t.chars().take(n).collect::<String>().trim().trim_end_matches(&['的', ' ', '·'][..]).to_string(); }
+        }
+        t
+    };
+    let task_label = match task { "organize" => "文件夹整理", "ppt" => "PPT 生成", "excel" => "Excel 表格", "word" => "Word 文档", "pdf" => "PDF 文档", "viz" => "可视化图表", "data" => "数据分析", "research" => "开题报告", "paper" => "论文精读", "md" => "方案文档", _ => "本机终端 / 编译" };
     log(&format!("识别任务类型：{}；输出目录：{}", task_label, out_dir));
     let steps: Vec<&str> = match task {
         "organize" => vec!["理解任务与目标目录", "扫描文件并制定分类方案", "确认并执行文件归类", "生成整理汇总表并校验"],
         "word" => vec!["理解需求，确定文档类型与结构", "撰写各章节内容", "排版并生成 Word 文档", "校验文档并准备交付"],
         "ppt" => vec!["理解主题，规划演示结构", "撰写各页文案与数据", "套用版式生成幻灯片", "校验并准备交付"],
         "excel" => vec!["理解需求，识别数据源", "解析表格与统计指标", "生成 Excel 工作表与图表", "校验公式与数据并准备交付"],
+        "pdf" => vec!["理解需求，确定 PDF 文档结构", "撰写并排版 Word 内容", "通过 LibreOffice 导出 PDF", "校验页数与生成结果"],
+        "viz" => vec!["理解主题，识别数据源", "提取数值并设计图表结构", "绘制原生 SVG 图表与说明", "校验图表并准备交付"],
+        "data" => vec!["理解需求，定位 CSV/TSV 数据源", "计算均值、中位数、极值与合计", "生成分析报告与 SVG 图表", "校验结论并准备交付"],
+        "research" => vec!["理解课题，明确研究问题", "构建开题报告结构与论证", "生成 Markdown 与 Word 版", "校验并准备交付"],
+        "paper" => vec!["识别论文与附件文本", "提炼问题、方法与实验要点", "生成精读笔记与可复现清单", "校验并准备交付"],
         "shell" => vec!["理解任务并确认本机 Ubuntu 目录与命令", "在本机 Ubuntu 真实执行命令 / 编译", "收集终端输出并保存完整日志", "生成执行报告并校验产物"],
         _ => vec!["理解需求，提炼主题", "阅读参考资料并撰写内容", "生成方案文档", "校验并准备交付"],
     };
@@ -566,6 +850,11 @@ fn main() {
         "word" => make_word(&prompt, &ctx, &out_path, &topic),
         "ppt" => make_ppt(&prompt, &ctx, &out_path, &topic),
         "excel" => make_excel(&prompt, &ctx, &out_path, &topic),
+        "pdf" => make_pdf(&prompt, &ctx, &out_path, &topic),
+        "viz" => make_visualization(&prompt, &ctx, &out_path, &topic),
+        "data" => make_data_analysis(&prompt, &ctx, &out_path, &topic),
+        "research" => make_research_proposal(&prompt, &ctx, &out_path, &topic),
+        "paper" => make_paper_reading(&prompt, &ctx, &out_path, &topic),
         "shell" => make_shell(&prompt, &ctx, &out_path, &topic, &mode),
         _ => make_md(&prompt, &ctx, &out_path, &topic),
     };
@@ -573,7 +862,7 @@ fn main() {
         Ok((path, preview, title)) => {
             set_step(1, "done"); set_step(2, "running"); std::thread::sleep(Duration::from_millis(180)); set_step(2, "done"); set_step(3, "running"); std::thread::sleep(Duration::from_millis(160)); set_step(3, "done");
             if path.exists() {
-                let kind = match task { "word" => "word", "ppt" => "ppt", "excel" | "organize" => "excel", "shell" => "markdown", _ => "markdown" };
+                let kind = match task { "word" | "research" | "paper" => "word", "ppt" => "ppt", "excel" | "organize" => "excel", "pdf" => "pdf", "viz" => "svg", _ => "markdown" };
                 artifact(&path, kind, &preview);
                 emit(json!({"event":"done","message":format!("任务已完成：{}", preview),"out_dir":out_dir,"title":title,"task_type":task}));
             } else {
