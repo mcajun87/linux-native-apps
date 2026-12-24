@@ -277,9 +277,11 @@ fn resolve_url(base: &str, href: &str) -> String {
 
 pub fn fetch_page(url: &str) -> Result<RenderedPage, String> {
     if !permitted(url) { return Err("这个地址无法在浏览器视图中打开。".into()); }
+    let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
     let ag: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(15)))
         .http_status_as_error(false)
+        .tls_config(tls)
         .user_agent("deepseek-harness-native/6.1 (Linux; Rust GTK3; native text browser)")
         .build().into();
     let mut res = ag.get(url)

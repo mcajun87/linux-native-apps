@@ -1,6 +1,13 @@
-# DeepSeek Harness Desktop · Linux 原生版 v7.0.0
+# DeepSeek Harness Desktop · Linux 原生版 v7.0.1
 
 纯 **Rust + GTK3** 原生桌面客户端（`deepseek-harness-native`）。不是 Electron/Tauri 壳，不内嵌 WebView/WebKit，不含 Python；内置浏览器为纯 Rust 原生文字视图，仅在用户主动打开时使用，需要完整网页交互时可调用系统浏览器外部打开。
+
+## v7.0.1：复查修复（网络与工具审批实测）
+
+- **修复 TLS 根证书**：所有 ureq 客户端改用系统平台验证（`RootCerts::PlatformVerifier`），修复 `web_search` / `fetch_url` 报 `invalid peer certificate: UnknownIssuer` 的问题；在带系统证书代理或企业网络环境同样可用。
+- **修复中文网页导致崩溃的 UTF-8 越界**：重写 `strip_html` 与 `url_decode`，按 UTF-8 字符边界扫描，不再对中文字节做 `as char` 强转或非字符边界切片；实测搜索中文结果与读取含中文页面不再 panic。
+- **工具审批已实测**：实机弹窗点击「Yes」后 `write_file` 成功写入、`run_command` 成功执行；点击「No」时明确返回「用户拒绝了命令执行」。
+- **定时任务已实测**：后台调度器在应用运行期间到点自动新建会话并执行任务，且正确写回 `last_run`。
 
 ## v7.0.0：对照官方 DeepSeek Harness 44.11.5 补齐 P0 执行层
 

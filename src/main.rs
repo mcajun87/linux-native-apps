@@ -24,7 +24,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
-const VERSION: &str = "7.0.0";
+const VERSION: &str = "7.0.1";
 
 fn home_dir() -> PathBuf { PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/home/user".into())) }
 fn cfg_dir() -> PathBuf { home_dir().join(".config/deepseek-harness-native") }
@@ -1652,7 +1652,7 @@ impl App {
         let cfg = self.cfg.borrow().clone();
         let head = GBox::new(Orientation::Vertical, 4);
         let t = lbl("设置", "h2"); t.set_halign(Align::Start); head.pack_start(&t, false, false, 0);
-        let sub = lbl("DeepSeek Harness Desktop · Linux 原生版 v7.0.0 · 纯 Rust + GTK3 · 官方 DeepSeek 账号 OAuth / 流式工具代理 / 工作区读写与终端审批", "sub");
+        let sub = lbl("DeepSeek Harness Desktop · Linux 原生版 v7.0.1 · 纯 Rust + GTK3 · 官方 DeepSeek 账号 OAuth / 流式工具代理 / 工作区读写与终端审批", "sub");
         sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(96); head.pack_start(&sub, false, false, 0);
         self.settings_box.pack_start(&head, false, false, 0);
 

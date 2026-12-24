@@ -66,9 +66,13 @@ fn account_headers() -> Vec<(&'static str, String)> {
     ]
 }
 
+fn http_agent(timeout_secs: u64) -> ureq::Agent {
+    let tls = ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build();
+    ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(timeout_secs)))
+        .http_status_as_error(false).tls_config(tls).build().into()
+}
 fn http_json(method: &str, url: &str, body: Option<&str>, token: Option<&str>) -> Result<(u16, String), String> {
-    let ag: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(30)))
-        .http_status_as_error(false).build().into();
+    let ag = http_agent(30);
     let res = if let Some(b) = body {
         let mut req = ag.post(url);
         for (k, v) in account_headers() { req = req.header(k, &v); }
@@ -216,9 +220,13 @@ pub fn fetch_models(token: &str) -> Vec<(String, String)> {
 }
 
 fn url_decode(s: &str) -> String {
+    let hex = |c: u8| -> Option<u8> { match c { b'0'..=b'9' => Some(c - b'0'), b'a'..=b'f' => Some(c - b'a' + 10), b'A'..=b'F' => Some(c - b'A' + 10), _ => None } };
     let b = s.as_bytes(); let mut out = Vec::new(); let mut i = 0;
     while i < b.len() {
-        match b[i] { b'%' if i + 2 < b.len() => { if let Ok(v) = u8::from_str_radix(&s[i+1..i+3], 16) { out.push(v); i += 3; } else { out.push(b[i]); i += 1; } }, b'+' => { out.push(b' '); i += 1; }, c => { out.push(c); i += 1; } }
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let (Some(hi), Some(lo)) = (hex(b[i+1]), hex(b[i+2])) { out.push(hi * 16 + lo); i += 3; continue; }
+        } else if b[i] == b'+' { out.push(b' '); i += 1; continue; }
+        out.push(b[i]); i += 1;
     }
     String::from_utf8_lossy(&out).to_string()
 }
@@ -242,25 +250,35 @@ fn regex_replace_entities(s: &str) -> String {
     }
     out.push_str(rest); out
 }
+fn starts_ascii_ci(bytes: &[u8], tag: &[u8]) -> bool {
+    bytes.len() >= tag.len() && bytes[..tag.len()].iter().zip(tag).all(|(a, b)| a.to_ascii_lowercase() == *b)
+}
 fn strip_html(s: &str) -> String {
-    let mut out = String::new(); let mut in_tag = false; let mut skip = 0i32; let lower = s.to_lowercase();
+    let mut out = String::new(); let mut in_tag = false; let mut skip = 0i32;
     let bytes = s.as_bytes(); let mut i = 0;
     while i < bytes.len() {
-        if lower[i..].starts_with("<script") || lower[i..].starts_with("<style") || lower[i..].starts_with("<noscript") || lower[i..].starts_with("<svg") { skip += 1; }
-        if skip > 0 { if lower[i..].starts_with("</script") || lower[i..].starts_with("</style") || lower[i..].starts_with("</noscript") || lower[i..].starts_with("</svg") { skip -= 1; } i += 1; continue; }
-        let c = bytes[i] as char;
-        if c == '<' { in_tag = true; out.push(' '); }
-        else if c == '>' { in_tag = false; }
-        else if !in_tag { out.push(c); }
-        i += 1;
+        if bytes[i] == b'<' {
+            let tail = &bytes[i..];
+            if skip > 0 {
+                if starts_ascii_ci(tail, b"</script") || starts_ascii_ci(tail, b"</style") || starts_ascii_ci(tail, b"</noscript") || starts_ascii_ci(tail, b"</svg") { skip -= 1; }
+                in_tag = true; i += 1; continue;
+            }
+            if starts_ascii_ci(tail, b"<script") || starts_ascii_ci(tail, b"<style") || starts_ascii_ci(tail, b"<noscript") || starts_ascii_ci(tail, b"<svg") { skip += 1; in_tag = true; i += 1; continue; }
+            in_tag = true; out.push(' '); i += 1; continue;
+        }
+        if bytes[i] == b'>' { in_tag = false; i += 1; continue; }
+        if skip > 0 || in_tag {
+            if bytes[i] < 128 { i += 1; } else { let ch = s[i..].chars().next().unwrap(); i += ch.len_utf8(); }
+            continue;
+        }
+        let ch = s[i..].chars().next().unwrap(); out.push(ch); i += ch.len_utf8();
     }
     let t = html_unescape(&out);
     t.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 fn http_get_text(url: &str, timeout_secs: u64) -> Result<(u16, String), String> {
-    let ag: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(timeout_secs)))
-        .http_status_as_error(false).build().into();
+    let ag = http_agent(timeout_secs);
     match ag.get(url).header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36").header("Accept-Language", "zh-CN,zh;q=0.9,en;q=0.6").call() {
         Ok(mut r) => { let st = r.status().as_u16(); let mut t = String::new(); let _ = r.body_mut().as_reader().take(600_000).read_to_string(&mut t); Ok((st, t)) }
         Err(e) => Err(e.to_string()),
@@ -465,7 +483,7 @@ pub fn run_agent(mut cfg: AgentConfig, history: &[ChatMsg], memories: Vec<String
                 "system": sys_text, "tools": tools_anth,
                 "thinking": {"type": "enabled"}, "output_config": {"effort": effort}
             });
-            let ag: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(300))).http_status_as_error(false).build().into();
+            let ag = http_agent(300);
             let mut req = ag.post(&format!("{}/anthropic/v1/messages", INFERENCE)).header("Content-Type", "application/json").header("Accept", "text/event-stream").header("anthropic-version", "2023-06-01").header("x-deepseek-harness-user-id", random_b64url(12));
             for (k, v) in account_headers() { req = req.header(k, &v); }
             let res = req.header("x-dsh-auth-token", &tok).send(serde_json::to_string(&body).unwrap_or_default());
@@ -559,7 +577,7 @@ pub fn run_agent(mut cfg: AgentConfig, history: &[ChatMsg], memories: Vec<String
     let mut final_thought = String::new();
     for round in 0..8 {
         let body = json!({"model": model, "messages": messages, "stream": true, "tools": tools_oa, "tool_choice": "auto"});
-        let ag: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(300))).http_status_as_error(false).build().into();
+        let ag = http_agent(300);
         let res = ag.post(&format!("{}/chat/completions", base)).header("Authorization", &format!("Bearer {}", key)).header("Content-Type", "application/json").header("Accept", "text/event-stream").send(serde_json::to_string(&body).unwrap_or_default());
         let mut resp = match res { Ok(r) => r, Err(e) => return Err((format!("请求失败：{}（可检查网络 / Base URL / API Key）", e), "NETWORK".into())) };
         let status = resp.status().as_u16();
