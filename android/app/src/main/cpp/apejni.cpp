@@ -6,6 +6,22 @@
 #include "All.h"
 #include "MACLib.h"
 using namespace APE;
+
+static std::wstring utf8ToWide(JNIEnv* env, jstring jstr) {
+    const char* path = env->GetStringUTFChars(jstr, nullptr);
+    std::wstring wpath;
+    if (path) {
+        for (const unsigned char* p = (const unsigned char*)path; *p; ) {
+            unsigned int c = *p++;
+            if (c < 0x80) { wpath.push_back((wchar_t)c); }
+            else if ((c & 0xE0) == 0xC0 && *p) { c = ((c & 0x1F) << 6) | (*p++ & 0x3F); wpath.push_back((wchar_t)c); }
+            else if ((c & 0xF0) == 0xE0 && p[0] && p[1]) { c = ((c & 0x0F) << 12) | ((p[0] & 0x3F) << 6) | (p[1] & 0x3F); p += 2; wpath.push_back((wchar_t)c); }
+            else if ((c & 0xF8) == 0xF0 && p[0] && p[1] && p[2]) { c = ((c & 0x07) << 18) | ((p[0] & 0x3F) << 12) | ((p[1] & 0x3F) << 6) | (p[2] & 0x3F); p += 3; wpath.push_back((wchar_t)c); }
+        }
+        env->ReleaseStringUTFChars(jstr, path);
+    }
+    return wpath;
+}
 struct ApeHandle {
     IAPEDecompress* dec;
     int channels, rate, bits, bytesPerSample, blockAlign;
@@ -93,4 +109,28 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_foobar_plus_ApeNative_nativeClose(JNIEnv*, jclass, jlong jh) {
     ApeHandle* h = (ApeHandle*)(uintptr_t)jh;
     if (h) { delete h->dec; delete h; }
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_foobar_plus_ApeNative_nativeCompress(JNIEnv* env, jclass, jstring jwav, jstring jape, jint level, jint threads) {
+    std::wstring in = utf8ToWide(env, jwav);
+    std::wstring out = utf8ToWide(env, jape);
+    if (in.empty() || out.empty()) return -1;
+    int t = threads > 0 ? (int)threads : 4;
+    return (jint)CompressFileW(in.c_str(), out.c_str(), (int)level, nullptr, t);
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_com_foobar_plus_ApeNative_nativeDecompress(JNIEnv* env, jclass, jstring jape, jstring jwav, jint threads) {
+    std::wstring in = utf8ToWide(env, jape);
+    std::wstring out = utf8ToWide(env, jwav);
+    if (in.empty() || out.empty()) return -1;
+    int t = threads > 0 ? (int)threads : 4;
+    return (jint)DecompressFileW(in.c_str(), out.c_str(), nullptr, t);
+}
+extern "C" JNIEXPORT jint JNICALL
+Java_com_foobar_plus_ApeNative_nativeVerify(JNIEnv* env, jclass, jstring jape, jint quick, jint threads) {
+    std::wstring in = utf8ToWide(env, jape);
+    if (in.empty()) return -1;
+    int t = threads > 0 ? (int)threads : 4;
+    return (jint)VerifyFileW(in.c_str(), nullptr, quick != 0, t);
 }
