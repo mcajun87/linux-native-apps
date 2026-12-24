@@ -1,8 +1,8 @@
 [package]
 name = "sevenzip-native"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
-description = "7-Zip Linux 原生文件管理器：纯 Rust + GTK3 界面，内置官方 7zz 26.02 压缩引擎"
+description = "7-Zip Linux 原生文件管理器：纯 Rust + GTK3 界面，内置官方 7zz 26.06 压缩引擎"
 publish = false
 
 [dependencies]

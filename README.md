@@ -11,7 +11,7 @@
 | `traffic-monitor-native` | 流量监控原生版 1.0.0 | Rust + GTK3 | TrafficMonitor 重写：置顶网速悬浮窗 + 网卡/CPU/内存/磁盘/GPU/温度详情，数据来自 /proc 与 /sys |
 | `odin-assistant` | 搞机助手 1.0.0 | Rust + GTK3 | Odin4 线刷界面（BL/AP/CP/CSC、--check-only、确认后刷入）+ ADB 快捷工具 |
 | `doubao-ime` | 豆包输入法 1.0.0 | Rust + GTK3 + Fcitx5 | 豆包蓝白圆角候选窗、150 万词库、全拼/7 套双拼、云拼音；纯 Rust 设置面板 |
-| `sevenzip-native` | 7-Zip 文件管理器 1.0.0 | Rust + GTK3 + 官方 7zz 26.02 | 纯 Rust 原生文件管理器，压缩/解压由随包官方 7zz 引擎完成，无 Electron |
+| `sevenzip-native` | 7-Zip 文件管理器 2.0.0 | Rust + GTK3 + 官方 7zz 26.06 | 对照官方 7zFM 重做经典 Win32 风格界面：官方工具栏/格式图标、菜单/地址栏/列表列/状态栏、添加/提取/复制/移动/删除/测试/信息对话框，纯 Rust 原生 |
 | `monkey-audio-native` | Monkey's Audio 无损音频 1.0.0 | Rust + GTK3 + 官方 MAC 13.72 | 原生 APE 无损压缩/解压/校验，内置 mac + libMAC.so.17 |
 | `image-viewer-native` | 看图王 1.0.0 | Rust + GTK3 + GDK-Pixbuf | 原生看图：缩放、旋转、翻转、幻灯片、文件夹列表 |
 | `download-manager-native` | 极速下载管理器 1.0.0（IDM 类） | Rust + GTK3 + ureq(rustls) | 多线程 HTTP Range 分段下载、暂停/继续、取消、实时速度 |
