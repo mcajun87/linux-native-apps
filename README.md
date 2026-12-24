@@ -1,6 +1,14 @@
-# foobar2000 Plus（Linux 原生版）2.1.0
+# foobar2000 Plus 2.2.0（Linux 桌面 + Android 原生版）
 
 纯 **Rust + GTK3** 桌面音频播放器/工具，不含 Electron / WebView / Python。播放调用本机 `ffplay`，探测/标签/转码/响度分析调用 `ffmpeg`/`ffprobe`（依赖 `ffmpeg`）。
+
+## 2.2.0：Monkey's Audio 无损功能合并进 foobar2000 Plus + Android Material You 3 / M3 Expressive
+
+- **不再拆分 Monkey's Audio 软件**：官方 Monkey's Audio 13.73 风格工具栏、文件列表、Options / File Info / 任务日志以及官方 MAC 13.72 引擎（`mac` + `libMAC.so.17`）全部并入 foobar2000 Plus；从「文件 → Monkey's Audio 无损工具…」直接打开内嵌工具窗口，与播放器同一进程，继续支持 WAV ⇄ APE 压缩 / 解压、快速/完整校验与标签写入。
+- **Linux 外观不变**：保持 2.0/2.1 的官方 foobar2000 v2.25.10 汉化版 foobox8 浅色布局，不改成网页壳或其他风格。
+- **Android 端加入 Material You 3**：Android 12+ 从系统壁纸动态调色板（`system_accent1_*` / `system_accent2_*`）取色，自动生成浅色/深色明暗层级、低对比描边与 Tonal 容器；支持系统深浅色初始化与手动切换并持久化。
+- **Android 端 Material 3 Expressive**：34dp 大圆角渐变播放 Hero 卡、悬浮胶囊底部导航、Tonal 胶囊筛选（预设、播放模式）、28dp 圆角分组卡片、放大胶囊播放键、Source Han Sans 思源黑体随包分发。
+- **Android 真实功能补齐**：5 段系统均衡器手动频段滑条（播放后实时生效并自动切换为自定义预设）、10 段界面标注修正、Monkey 无损页保留官方 13.72 SDK `.ape` 流式解码与 WAV 增益，版本 1.3.0（versionCode 130，SDK 36）。
 
 ## 2.1.0：加入真实波形进度条与音频效果（参考 UAPP 功能，保持 foobar2000 外观）
 
@@ -37,10 +45,10 @@
 ## 安装
 
 ```bash
-sudo apt install -y ./foobar2000-plus-native_2.1.0_amd64.deb
+sudo apt install -y ./foobar2000-plus-native_2.2.0_amd64.deb
 # 或
-chmod +x foobar2000-plus-native_2.1.0_x86_64.AppImage
-./foobar2000-plus-native_2.1.0_x86_64.AppImage
+chmod +x foobar2000-plus-native_2.2.0_x86_64.AppImage
+./foobar2000-plus-native_2.2.0_x86_64.AppImage
 ```
 
 依赖：GTK3（Ubuntu 22.04/24.04 `libgtk-3-0`/`libgtk-3-0t64`）、`ffmpeg`、中文字体（`fonts-noto-cjk`，可选）。
@@ -52,6 +60,7 @@ chmod +x foobar2000-plus-native_2.1.0_x86_64.AppImage
 - `01-main.png` 官方 foobox8 浅色风格主界面（按专辑分组）
 - `02-playing.png` 真实播放状态、底部波形进度条与音频参数
 - `07-effects.png` 10 段均衡器 / 前级 / 平衡 / ReplayGain 对话框
+- `08-monkey-tool.png` 内嵌 Monkey's Audio 工具（真实 WAV→APE 压缩完成，16.0% 压缩比）
 - `03-filter.png` 过滤搜索结果
 - `04-tags.png` 标签编辑并真实写回
 - `05-convert.png` MP3 转换完成
@@ -59,4 +68,4 @@ chmod +x foobar2000-plus-native_2.1.0_x86_64.AppImage
 
 ## 四端说明
 
-本分支保留此前已交付的 Android / iOS / Windows 源码与包；本次 2.1.0 为 Linux 桌面端在 2.0.0 官方 v2.25.10 外观基础上补入真实波形定位与音频效果，纯 GTK3 原生界面，无 WebView。
+本分支保留此前已交付的 Android / iOS / Windows 源码与包。2.2.0 将 Monkey's Audio 无损工具并入 foobar2000 Plus，Android 1.3.0 接入 Material You 3 动态色与 Material 3 Expressive；Linux 桌面端继续保持官方 v2.25.10 foobox8 浅色外观，纯 GTK3 原生界面，无 WebView。

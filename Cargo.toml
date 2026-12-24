@@ -1,6 +1,6 @@
 [package]
 name = "foobar2000-plus-native"
-version = "2.1.0"
+version = "2.2.0"
 edition = "2021"
 description = "foobar2000 Plus Linux 原生版：纯 Rust + GTK3 播放列表、标签编辑、格式转换、响度分析"
 publish = false

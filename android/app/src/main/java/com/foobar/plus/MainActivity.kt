@@ -3,6 +3,8 @@ package com.foobar.plus
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -16,6 +18,7 @@ import android.media.AudioTrack
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -44,7 +47,35 @@ class MainActivity : Activity() {
     private var eqEnabled = true
     private var bassStrength = 0
     private var eqPreset = 0
-    private val accent = 0xFF5B8DEF.toInt(); private val accent2 = 0xFF35D0BA.toInt()
+    private val eqPresets = arrayOf(
+        floatArrayOf(0f, 0f, 0f, 0f, 0f),       // Flat 原声
+        floatArrayOf(4f, 2f, -1f, 2f, 4f),      // Rock 摇滚
+        floatArrayOf(-1f, 2f, 4f, 2f, -1f),     // Pop 流行
+        floatArrayOf(3f, 1f, 0f, 2f, 3f),       // Jazz 爵士
+        floatArrayOf(0f, 0f, 0f, 0f, 0f),       // Classical 古典
+        floatArrayOf(5f, 3f, 1f, 3f, 5f),       // Dance 舞曲
+        floatArrayOf(7f, 5f, 2f, -1f, -2f)      // Bass 低音
+    )
+    private val eqPresetNames = listOf("Flat 原声", "Rock 摇滚", "Pop 流行", "Jazz 爵士", "Classical 古典", "Dance 舞曲", "Bass 低音")
+    private val bandLevels = FloatArray(8) { 0f }
+
+    // Material You 3 动态取色（Android 12+ 从系统壁纸调色板读取 accent 色，低版本回退）
+    private var accent = 0xFF5B8DEF.toInt()
+    private var accent2 = 0xFF35D0BA.toInt()
+    private var onAccent = Color.WHITE
+    private var onAccent2 = Color.BLACK
+    private var bgC = 0xFF0E1424.toInt()
+    private var cardC = 0xFF182238.toInt()
+    private var fgC = 0xFFF2F6FF.toInt()
+    private var subC = 0xFF98A9C7.toInt()
+    private var chipBgC = 0xFF24314E.toInt()
+    private var containerC = 0xFF25456B.toInt()
+    private var onContainerC = 0xFFE3ECFF.toInt()
+    private var surfaceVarC = 0xFF1C2025.toInt()
+    private var outlineVarC = 0xFF343A42.toInt()
+    private var navC = 0xFF171B20.toInt()
+    private lateinit var prefs: android.content.SharedPreferences
+
     private lateinit var root: FrameLayout; private lateinit var body: LinearLayout
     private lateinit var nowTitle: TextView; private lateinit var nowSub: TextView; private lateinit var seek: SeekBar; private lateinit var timeTv: TextView; private lateinit var status: TextView; private lateinit var playBtn: TextView
     private var apeMode = false
@@ -58,139 +89,309 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun font() = try { Typeface.createFromAsset(assets, "fonts/SourceHanSansCN-Regular.otf") } catch (_: Throwable) { Typeface.DEFAULT }
     private fun bold() = try { Typeface.createFromAsset(assets, "fonts/SourceHanSansCN-Bold.otf") } catch (_: Throwable) { Typeface.DEFAULT_BOLD }
-    private fun round(c: Int, r: Int = 18, stroke: Int = 0) = GradientDrawable().apply { setColor(c); cornerRadius = dp(r).toFloat(); if (stroke != 0) setStroke(dp(1), stroke) }
-    private fun txt(s: String, sz: Float, c: Int, b: Boolean = false) = TextView(this).apply { text = s; textSize = sz; setTextColor(c); typeface = if (b) bold() else font(); includeFontPadding = false }
+    private fun round(c: Int, r: Int = 26, stroke: Int = 0) = GradientDrawable().apply { setColor(c); cornerRadius = dp(r).toFloat(); if (stroke != 0) setStroke(dp(1), stroke) }
+    private fun roundGrad(a: Int, b: Int, r: Int = 32) = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(a, b)).apply { cornerRadius = dp(r).toFloat() }
+    private fun txt(s: String, sz: Float, c: Int, b: Boolean = false) = TextView(this).apply { text = s; textSize = sz; setTextColor(c); typeface = if (b) bold() else font(); includeFontPadding = false; letterSpacing = 0f }
     private fun mmss(ms: Long) = String.format(Locale.US, "%d:%02d", ms / 60000, (ms / 1000) % 60)
-    private fun bg() = if (dark) 0xFF0E1424.toInt() else 0xFFF5F7FC.toInt()
-    private fun card() = if (dark) 0xFF182238.toInt() else Color.WHITE
-    private fun fg() = if (dark) 0xFFF2F6FF.toInt() else 0xFF172033.toInt()
-    private fun sub() = if (dark) 0xFF98A9C7.toInt() else 0xFF68768F.toInt()
-    private fun chipBg() = if (dark) 0xFF24314E.toInt() else 0xFFE8EEF9.toInt()
+    private fun bg() = bgC
+    private fun card() = cardC
+    private fun fg() = fgC
+    private fun sub() = subC
+    private fun chipBg() = chipBgC
+
+    private fun sysColor(name: String, fallback: Int): Int {
+        if (Build.VERSION.SDK_INT < 31) return fallback
+        return try {
+            val id = resources.getIdentifier("system_$name", "color", "android")
+            if (id == 0) fallback else getColor(id)
+        } catch (_: Throwable) { fallback }
+    }
+    private fun blend(c: Int, a: Float, base: Int): Int {
+        val r = (Color.red(c) * a + Color.red(base) * (1f - a)).toInt().coerceIn(0, 255)
+        val g = (Color.green(c) * a + Color.green(base) * (1f - a)).toInt().coerceIn(0, 255)
+        val b = (Color.blue(c) * a + Color.blue(base) * (1f - a)).toInt().coerceIn(0, 255)
+        return Color.rgb(r, g, b)
+    }
+    private fun readableOn(c: Int): Int {
+        val lum = 0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)
+        return if (lum > 165f) 0xFF101418.toInt() else Color.WHITE
+    }
+    private fun refreshPalette() {
+        if (dark) {
+            accent = sysColor("accent1_200", 0xFFA8C7FA.toInt())
+            accent2 = sysColor("accent2_200", 0xFF9AD0C8.toInt())
+            onAccent = readableOn(accent)
+            onAccent2 = readableOn(accent2)
+            bgC = blend(accent, 0.07f, 0xFF0D1014.toInt())
+            cardC = blend(accent, 0.10f, 0xFF171B20.toInt())
+            surfaceVarC = blend(accent, 0.17f, 0xFF1C2025.toInt())
+            navC = blend(accent, 0.12f, 0xFF15191E.toInt())
+            containerC = sysColor("accent1_700", 0xFF25456B.toInt())
+            onContainerC = blend(accent, 0.25f, 0xFFF2F5FA.toInt())
+            chipBgC = surfaceVarC
+            outlineVarC = blend(accent, 0.36f, 0xFF39404A.toInt())
+            fgC = blend(accent, 0.10f, 0xFFF2F5FA.toInt())
+            subC = blend(accent, 0.38f, 0xFFA9B1BC.toInt())
+        } else {
+            accent = sysColor("accent1_600", 0xFF415F91.toInt())
+            accent2 = sysColor("accent2_600", 0xFF3C6B64.toInt())
+            onAccent = readableOn(accent)
+            onAccent2 = readableOn(accent2)
+            bgC = blend(accent, 0.07f, 0xFFF7F8FA.toInt())
+            cardC = blend(accent, 0.035f, 0xFFFFFFFF.toInt())
+            surfaceVarC = blend(accent, 0.13f, 0xFFF1F3F7.toInt())
+            navC = blend(accent, 0.09f, 0xFFFFFFFF.toInt())
+            containerC = sysColor("accent1_100", 0xFFDCE7FF.toInt())
+            onContainerC = blend(accent, 0.45f, 0xFF12203A.toInt())
+            chipBgC = surfaceVarC
+            outlineVarC = blend(accent, 0.24f, 0xFFD4D8DE.toInt())
+            fgC = blend(accent, 0.12f, 0xFF14181E.toInt())
+            subC = blend(accent, 0.36f, 0xFF5B626C.toInt())
+        }
+    }
+    private fun styleWindow() {
+        window.statusBarColor = bgC
+        window.navigationBarColor = bgC
+        var flags = window.decorView.systemUiVisibility
+        flags = if (dark) flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv() else flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        if (Build.VERSION.SDK_INT >= 26) {
+            flags = if (dark) flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv() else flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        window.decorView.systemUiVisibility = flags
+    }
+    private fun pill(text: String, selected: Boolean, onClick: () -> Unit): TextView = txt(text, 12f, if (selected) onContainerC else fgC, selected).apply {
+        gravity = Gravity.CENTER
+        setPadding(dp(14), dp(9), dp(14), dp(9))
+        background = if (selected) round(containerC, 22) else round(surfaceVarC, 22, outlineVarC)
+        setOnClickListener { onClick() }
+    }
+    private fun tintSeek(sb: SeekBar) {
+        sb.progressTintList = ColorStateList.valueOf(accent)
+        sb.thumbTintList = ColorStateList.valueOf(accent)
+        sb.progressBackgroundTintList = ColorStateList.valueOf(blend(accent, 0.24f, surfaceVarC))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        prefs = getSharedPreferences("foobar_plus_ui", MODE_PRIVATE)
+        dark = prefs.getBoolean("dark", (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+        tab = prefs.getInt("tab", 0).coerceIn(0, 3)
+        refreshPalette(); styleWindow()
         player = MediaPlayer()
+        status = TextView(this); playBtn = TextView(this); nowTitle = TextView(this); nowSub = TextView(this)
         player.setOnCompletionListener { if (repeatMode == 2) { play(idx) } else play(if (shuffle) (0 until tracks.size).random() else idx + 1) }
-        player.setOnPreparedListener { prepared = true; attachFx(); player.start(); updateProgress();  status.text = "▶ 正在播放 · 输出 " + outputSummary() }
-        player.setOnErrorListener { _, what, extra -> prepared = false; status.text = "播放错误（$what/$extra）"; true }
+        player.setOnPreparedListener { prepared = true; attachFx(); player.start(); updateProgress(); if (::status.isInitialized) status.text = "▶ 正在播放 · 输出 " + outputSummary() }
+        player.setOnErrorListener { _, what, extra -> prepared = false; if (::status.isInitialized) status.text = "播放错误（$what/$extra）"; true }
         root = FrameLayout(this).apply { setBackgroundColor(bg()) }
         setContentView(root); renderAll(); handler.post(tick)
     }
     private fun renderAll() {
-        root.removeAllViews()
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(18), dp(16), dp(8)) }
+        root.removeAllViews(); root.setBackgroundColor(bg())
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), 0) }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        titles.addView(txt("foobar2000 Plus", 23f, fg(), true))
-        titles.addView(txt("UAPP 风格 · Hi-Res / DSP / USB DAC · 官方 Monkey 13.72 解码", 11f, sub()).apply { setPadding(0, dp(4), 0, 0) })
+        titles.addView(txt("foobar2000 Plus", 26f, fg(), true))
+        titles.addView(txt("Material You 3 · M3 Expressive · Hi-Res / DSP / Monkey 无损", 11f, sub()).apply { setPadding(0, dp(5), 0, 0) })
         head.addView(titles, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        val theme = txt(if (dark) "☀" else "🌙", 16f, accent, true).apply { gravity = Gravity.CENTER; setPadding(dp(11), dp(8), dp(11), dp(8)); background = round(chipBg(), 18); setOnClickListener { dark = !dark; renderAll() } }
-        head.addView(theme); page.addView(head)
-        val sv = ScrollView(this); body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(12), 0, dp(96)) }; sv.addView(body); page.addView(sv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val theme = txt(if (dark) "☀" else "🌙", 17f, fg(), true).apply {
+            gravity = Gravity.CENTER
+            background = round(surfaceVarC, 24, outlineVarC)
+            setOnClickListener { dark = !dark; prefs.edit().putBoolean("dark", dark).apply(); refreshPalette(); styleWindow(); renderAll() }
+        }
+        head.addView(theme, LinearLayout.LayoutParams(dp(46), dp(46)))
+        page.addView(head)
+        val sv = ScrollView(this).apply { isVerticalScrollBarEnabled = false; clipToPadding = false }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(14), 0, dp(112)) }
+        sv.addView(body); page.addView(sv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(page, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         when (tab) { 0 -> pagePlayer(); 1 -> pageDsp(); 2 -> pageUsb(); else -> pageMonkey() }
-        val nav = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(dp(12), dp(8), dp(12), dp(12)); setBackgroundColor(if (dark) 0xEE0E1424.toInt() else 0xFFF5F7FC.toInt()); elevation = dp(10).toFloat() }
-        for ((i, n) in listOf("播放", "音效", "USB DAC", "Monkey 无损").withIndex()) {
-            val b = txt(n, 11.5f, if (tab == i) Color.WHITE else sub(), tab == i).apply { gravity = Gravity.CENTER; setPadding(dp(6), dp(10), dp(6), dp(10)); background = round(if (tab == i) accent else Color.TRANSPARENT, 20); setOnClickListener { tab = i; renderAll() } }
-            nav.addView(b, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(4) })
+        // Material 3 Expressive 悬浮胶囊底部导航
+        val navWrap = FrameLayout(this)
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = round(navC, 36, outlineVarC)
+            elevation = dp(5).toFloat()
         }
-        root.addView(nav, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        val navItems = listOf(Triple("▶", "播放", 0), Triple("≋", "音效", 1), Triple("⌁", "USB DAC", 2), Triple("◈", "Monkey", 3))
+        for ((icon, n, i) in navItems) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(4), dp(7), dp(4), dp(6))
+                background = if (tab == i) round(containerC, 28) else round(Color.TRANSPARENT, 28)
+                setOnClickListener { tab = i; prefs.edit().putInt("tab", tab).apply(); renderAll() }
+            }
+            item.addView(txt(icon, 16f, if (tab == i) onContainerC else subC, true).apply { gravity = Gravity.CENTER })
+            item.addView(txt(n, 10.5f, if (tab == i) onContainerC else subC, tab == i).apply { gravity = Gravity.CENTER; setPadding(0, dp(3), 0, 0) })
+            nav.addView(item, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { if (i > 0) marginStart = dp(4) })
+        }
+        navWrap.addView(nav, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            gravity = Gravity.BOTTOM; setMargins(dp(14), 0, dp(14), dp(10))
+        })
+        root.addView(navWrap, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
     }
+
     private fun pagePlayer() {
-        val pc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); background = round(if (dark) 0xFF1C3258.toInt() else 0xFFE7F0FF.toInt(), 26) }
-        pc.addView(txt("NOW PLAYING · Hi-Res · Monkey SDK", 10.5f, accent2, true))
-        nowTitle = txt(if (apeMode) (tracks.getOrNull(idx)?.title ?: "未播放") else "未播放", 21f, fg(), true).apply { setPadding(0, dp(8), 0, 0) }; pc.addView(nowTitle)
-        nowSub = txt("选择音频文件加入（支持 APE 官方 SDK 无损 / FLAC / WAV / MP3 / OGG / Opus / AAC）", 12f, sub()).apply { setPadding(0, dp(5), 0, dp(12)) }; pc.addView(nowSub)
-        seek = SeekBar(this).apply { max = 1000; setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser && prepared) { if (apeMode) { apeSeekReq = p * apeTotal / 1000L } else { try { player.seekTo((player.duration * p / 1000L).toInt()) } catch (_: Throwable) {} } } }; override fun onStartTrackingTouch(sb: SeekBar?) {}; override fun onStopTrackingTouch(sb: SeekBar?) {} }) }
+        val heroTop = blend(accent, 0.34f, containerC)
+        val heroBottom = blend(accent2, 0.22f, cardC)
+        val pc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(18)); background = roundGrad(heroTop, heroBottom, 34) }
+        pc.addView(txt("NOW PLAYING · HI-RES · MONKEY SDK", 10.5f, onContainerC, true))
+        nowTitle = txt(if (apeMode) (tracks.getOrNull(idx)?.title ?: "未播放") else "未播放", 23f, if (dark) Color.WHITE else fgC, true).apply { setPadding(0, dp(8), 0, 0) }; pc.addView(nowTitle)
+        nowSub = txt("选择音频文件加入（支持 APE 官方 SDK 无损 / FLAC / WAV / MP3 / OGG / Opus / AAC）", 12f, if (dark) 0xFFD6DEEC.toInt() else subC).apply { setPadding(0, dp(6), 0, dp(14)) }; pc.addView(nowSub)
+        seek = SeekBar(this).apply {
+            max = 1000; tintSeek(this)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser && prepared) { if (apeMode) { apeSeekReq = p * apeTotal / 1000L } else { try { player.seekTo((player.duration * p / 1000L).toInt()) } catch (_: Throwable) {} } } }
+                override fun onStartTrackingTouch(sb: SeekBar?) {}
+                override fun onStopTrackingTouch(sb: SeekBar?) {}
+            })
+        }
         pc.addView(seek, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        val tm = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }; timeTv = txt("0:00 / 0:00", 11f, sub()); tm.addView(timeTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)); tm.addView(txt("FLAC 24bit/96kHz Ready", 10.5f, sub())); pc.addView(tm)
+        val tm = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        timeTv = txt("0:00 / 0:00", 11f, if (dark) 0xFFD6DEEC.toInt() else subC)
+        tm.addView(timeTv, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        tm.addView(txt("FLAC 24bit/96kHz Ready", 10.5f, if (dark) 0xFFD6DEEC.toInt() else subC))
+        pc.addView(tm)
         val ctrl = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        fun btn(s: String, fill: Int, act: () -> Unit) = txt(s, 15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(11), dp(8), dp(11)); background = round(fill, 18); setOnClickListener { act() } }
-        val prev = btn("◀◀", chipBg()) { play(idx - 1) }; val pp = btn("▶", accent) { toggle() }; val next = btn("▶▶", chipBg()) { play(idx + 1) }
+        fun btn(s: String, fill: Int, tc: Int, h: Int, r: Int, act: () -> Unit) = txt(s, 16f, tc, true).apply {
+            gravity = Gravity.CENTER; background = round(fill, r); setOnClickListener { act() }
+        }
+        val prev = btn("◀◀", surfaceVarC, fgC, 54, 27) { play(idx - 1) }
+        val pp = btn("▶", accent, onAccent, 64, 32) { toggle() }
+        val next = btn("▶▶", surfaceVarC, fgC, 54, 27) { play(idx + 1) }
         playBtn = pp
-        prev.setTextColor(fg()); next.setTextColor(fg())
-        ctrl.addView(prev, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)); ctrl.addView(pp, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.2f).apply { marginStart = dp(8); marginEnd = dp(8) }); ctrl.addView(next, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        pc.addView(ctrl, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10) })
-        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(10), 0, 0) }
-        val rep = txt(listOf("顺序播放", "列表循环", "单曲循环")[repeatMode], 11f, accent, true).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(7), dp(8), dp(7)); background = round(chipBg(), 16); setOnClickListener { repeatMode = (repeatMode + 1) % 3; renderAll() } }
-        val sh = txt(if (shuffle) "随机 ✓" else "随机", 11f, if (shuffle) accent else sub(), true).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(7), dp(8), dp(7)); background = round(chipBg(), 16); setOnClickListener { shuffle = !shuffle; renderAll() } }
-        val gl = txt(if (gapless) "无缝 ✓" else "无缝", 11f, if (gapless) accent else sub(), true).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(7), dp(8), dp(7)); background = round(chipBg(), 16); setOnClickListener { gapless = !gapless; renderAll() } }
-        for (v in listOf(rep, sh, gl)) modes.addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(5) })
+        ctrl.addView(prev, LinearLayout.LayoutParams(0, dp(54), 1f))
+        ctrl.addView(pp, LinearLayout.LayoutParams(0, dp(64), 1.2f).apply { marginStart = dp(10); marginEnd = dp(10) })
+        ctrl.addView(next, LinearLayout.LayoutParams(0, dp(54), 1f))
+        pc.addView(ctrl, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, 0) }
+        val rep = pill(listOf("顺序播放", "列表循环", "单曲循环")[repeatMode], repeatMode != 0) { repeatMode = (repeatMode + 1) % 3; renderAll() }
+        val sh = pill(if (shuffle) "随机 ✓" else "随机", shuffle) { shuffle = !shuffle; renderAll() }
+        val gl = pill(if (gapless) "无缝 ✓" else "无缝", gapless) { gapless = !gapless; renderAll() }
+        for (v in listOf(rep, sh, gl)) modes.addView(v, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) })
         pc.addView(modes); body.addView(pc)
-        status = txt("就绪 · 点击下方「添加音频」一次可选择多个文件", 11f, sub()).apply { setPadding(dp(2), dp(10), dp(2), dp(8)) }; body.addView(status)
+        status = txt("就绪 · 点击下方「添加音频」一次可选择多个文件", 11f, sub()).apply { setPadding(dp(4), dp(12), dp(4), dp(8)) }; body.addView(status)
         val quick = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        val add = txt("＋ 添加音频", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(11), dp(10), dp(11)); background = round(accent, 18); setOnClickListener { pickFiles() } }
-        val folder = txt("＋ 添加文件夹", 13f, fg(), true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(11), dp(10), dp(11)); background = round(chipBg(), 18); setOnClickListener { pickFiles() } }
-        quick.addView(add, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)); quick.addView(folder, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) }); body.addView(quick)
-        val lc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(6)); background = round(card(), 22, if (dark) 0xFF2A3653.toInt() else 0xFFE1E8F4.toInt()) }
-        lc.addView(txt("播放列表 · ${tracks.size} 首", 14f, fg(), true).apply { setPadding(dp(4), 0, 0, dp(6)) })
-        if (tracks.isEmpty()) lc.addView(txt("尚未添加音频。支持 APE 官方 SDK 无损解码，以及 FLAC / WAV / MP3 / OGG / Opus / AAC。", 12f, sub()).apply { setPadding(dp(4), dp(8), dp(4), dp(14)) })
+        val add = txt("＋ 添加音频", 13f, onAccent, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); background = round(accent, 26); setOnClickListener { pickFiles() } }
+        val folder = txt("＋ 添加文件夹", 13f, fgC, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); background = round(surfaceVarC, 26, outlineVarC); setOnClickListener { pickFiles() } }
+        quick.addView(add, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)); quick.addView(folder, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(10) }); body.addView(quick)
+        val lc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(10)); background = round(card(), 28, outlineVarC) }
+        lc.addView(txt("播放列表 · ${tracks.size} 首", 15f, fg(), true).apply { setPadding(dp(4), 0, 0, dp(8)) })
+        if (tracks.isEmpty()) lc.addView(txt("尚未添加音频。支持 APE 官方 SDK 无损解码，以及 FLAC / WAV / MP3 / OGG / Opus / AAC。", 12f, sub()).apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(8), dp(4), dp(16)) })
         for ((i, t) in tracks.withIndex()) {
-            val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), dp(10), dp(10), dp(10)); background = round(if (i == idx) 0xFF223F72.toInt() else Color.TRANSPARENT, 14); setOnClickListener { play(i) }; setOnLongClickListener { tracks.removeAt(i); if (idx >= tracks.size) idx = tracks.size - 1; rebuildAfterRemove(); true } }
-            row.addView(txt((if (i == idx) "▶ " else "♪ ") + t.title, 13f, if (i == idx) Color.WHITE else fg(), true))
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(11), dp(12), dp(11))
+                background = if (i == idx) round(containerC, 22) else round(Color.TRANSPARENT, 22)
+                setOnClickListener { play(i) }
+                setOnLongClickListener { tracks.removeAt(i); if (idx >= tracks.size) idx = tracks.size - 1; rebuildAfterRemove(); true }
+            }
+            row.addView(txt((if (i == idx) "▶ " else "♪ ") + t.title, 13.5f, if (i == idx) onContainerC else fgC, true))
             val info = "${t.artist} · ${t.fmt}" + (if (t.rate > 0) " · ${t.rate / 1000}kHz/${t.bits}bit/${t.ch}ch" else "") + " · " + mmss(t.durMs)
-            row.addView(txt(info, 10.5f, if (i == idx) 0xFFC7D8FF.toInt() else sub()).apply { setPadding(0, dp(3), 0, 0) })
-            lc.addView(row)
+            row.addView(txt(info, 10.5f, if (i == idx) onContainerC else sub()).apply { setPadding(0, dp(4), 0, 0) })
+            lc.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
         }
         body.addView(lc, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
     }
     private fun rebuildAfterRemove() { renderAll() }
+
     private fun pageDsp() {
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); background = round(card(), 24) }
-        c.addView(txt("DSP 音效 · Material 3 Expressive", 17f, fg(), true)); c.addView(txt("基于系统 AudioEffect 硬件/软件均衡器，实时作用于当前播放会话（USB DAC / 扬声器 / 蓝牙均生效）。", 11.5f, sub()).apply { setPadding(0, dp(5), 0, dp(12)) })
-        val en = txt(if (eqEnabled) "均衡器 已启用 ✓" else "均衡器 已关闭", 12f, if (eqEnabled) Color.WHITE else fg(), true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(9), dp(10), dp(9)); background = round(if (eqEnabled) accent else chipBg(), 18); setOnClickListener { eqEnabled = !eqEnabled; applyEq(); renderAll() } }
-        c.addView(en)
-        val presets = listOf("Flat 原声", "Rock 摇滚", "Pop 流行", "Jazz 爵士", "Classical 古典", "Dance 舞曲", "Bass 低音")
-        c.addView(txt("预设音效", 12f, sub(), true).apply { setPadding(0, dp(14), 0, dp(6)) })
-        for ((pi, name) in presets.withIndex()) {
-            val p = txt(name, 12f, if (eqPreset == pi) Color.WHITE else fg(), true).apply { gravity = Gravity.CENTER; setPadding(dp(8), dp(9), dp(8), dp(9)); background = round(if (eqPreset == pi) accent2 else chipBg(), 18); setOnClickListener { eqPreset = pi; applyEq(); renderAll() } }
-            c.addView(p, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(5) })
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(18), dp(18), dp(18)); background = round(card(), 28, outlineVarC) }
+        c.addView(txt("DSP 音效", 20f, fg(), true))
+        c.addView(txt("Material You 3 · 系统 AudioEffect 均衡器，实时作用于当前播放会话（USB DAC / 扬声器 / 蓝牙均生效）。", 11.5f, sub()).apply { setLineSpacing(0f, 1.2f); setPadding(0, dp(6), 0, dp(14)) })
+        val en = pill(if (eqEnabled) "均衡器 已启用 ✓" else "均衡器 已关闭", eqEnabled) { eqEnabled = !eqEnabled; applyEq(); renderAll() }
+        c.addView(en, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        c.addView(txt("预设音效 · Tonal 胶囊筛选", 12f, sub(), true).apply { setPadding(0, dp(16), 0, dp(8)) })
+        val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((pi, name) in eqPresetNames.withIndex()) {
+            val ch = pill(name, eqPreset == pi) { eqPreset = pi; applyEq(); renderAll() }
+            chips.addView(ch, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
         }
-        c.addView(txt("低音增强 · ${bassStrength}%", 12f, sub(), true).apply { setPadding(0, dp(14), 0, 0) })
-        val sb = SeekBar(this).apply { max = 100; progress = bassStrength; setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) { bassStrength = p; applyBass() }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) }
-        c.addView(sb); body.addView(c)
-        val hw = txt(dspInfo(), 11f, sub()).apply { setPadding(dp(2), dp(12), dp(2), 0) }; body.addView(hw)
+        if (eqPreset < 0) chips.addView(pill("自定义", true) {}, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        hs.addView(chips); c.addView(hs)
+        c.addView(txt("频段增益（手动调节后切换为自定义）", 12f, sub(), true).apply { setPadding(0, dp(16), 0, dp(4)) })
+        val nBands = eq?.numberOfBands ?: 5
+        val fallbackFreq = arrayOf(60, 230, 910, 3600, 14000)
+        val range = try { eq?.bandLevelRange } catch (_: Throwable) { null }
+        val minDb = range?.get(0)?.div(100f) ?: -12f
+        val maxDb = range?.get(1)?.div(100f) ?: 12f
+        for (b in 0 until nBands) {
+            val freqLabel = try {
+                val mhz = eq?.getCenterFreq(b.toShort()) ?: 0
+                if (mhz >= 1_000_000) String.format(Locale.US, "%.1fk", mhz / 1_000_000f) else "${mhz / 1000}Hz"
+            } catch (_: Throwable) { if (b < fallbackFreq.size) "${fallbackFreq[b]}Hz" else "频段 ${b + 1}" }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(3), 0, dp(3)) }
+            row.addView(txt(freqLabel, 11f, fg(), true), LinearLayout.LayoutParams(dp(52), LinearLayout.LayoutParams.WRAP_CONTENT))
+            val sb = SeekBar(this).apply { max = ((maxDb - minDb) * 10).toInt().coerceAtLeast(10); progress = ((bandLevels[b % bandLevels.size] - minDb) * 10).toInt().coerceIn(0, max); tintSeek(this) }
+            val valTv = txt(String.format(Locale.US, "%+.1f dB", bandLevels[b % bandLevels.size]), 10.5f, sub(), true).apply { gravity = Gravity.END }
+            sb.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val db = minDb + p / 10f
+                    bandLevels[b % bandLevels.size] = db
+                    valTv.text = String.format(Locale.US, "%+.1f dB", db)
+                    eqPreset = -1; applyEq()
+                }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+            row.addView(sb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(valTv, LinearLayout.LayoutParams(dp(62), LinearLayout.LayoutParams.WRAP_CONTENT))
+            c.addView(row)
+        }
+        body.addView(c)
+        val bc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(18), dp(18), dp(18)); background = round(card(), 28, outlineVarC) }
+        bc.addView(txt("低音增强 · ${bassStrength}%", 14f, fg(), true))
+        bc.addView(txt("BassBoost 硬件/软件低音增强；仅在均衡器启用且强度大于 0 时生效。", 11f, sub()).apply { setPadding(0, dp(5), 0, dp(6)) })
+        val bs = SeekBar(this).apply { max = 100; progress = bassStrength; tintSeek(this); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) { if (u) { bassStrength = p; applyBass(); if (s != null) { /* 只更新标题，避免重建打断拖动 */ } } }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) { renderAll() } }) }
+        bc.addView(bs); body.addView(bc, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        val hw = txt(dspInfo(), 11f, sub()).apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(12), dp(4), 0) }; body.addView(hw)
     }
-    private fun dspInfo(): String = "输出设备：${outputSummary()}\n均衡器范围：${eq?.bandLevelRange?.let { "${it[0] / 100}~${it[1] / 100} dB" } ?: "等待播放会话"} · 频段 ${eq?.numberOfBands ?: 0} 个"
+    private fun dspInfo(): String = "输出设备：${outputSummary()}\n均衡器范围：${eq?.bandLevelRange?.let { "${it[0] / 100}~${it[1] / 100} dB" } ?: "等待播放会话"} · 频段 ${eq?.numberOfBands ?: 0} 个\n预设：${if (eqPreset in eqPresetNames.indices) eqPresetNames[eqPreset] else "自定义"}"
+
     private fun pageUsb() {
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); background = round(card(), 24) }
-        c.addView(txt("USB DAC / 音频输出", 17f, fg(), true)); c.addView(txt("检测当前 Android 输出设备与 USB 音频能力；USB DAC 接入后系统会自动路由（Android 原生 USB Audio）。", 11.5f, sub()).apply { setPadding(0, dp(5), 0, dp(12)) })
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(18), dp(18), dp(18)); background = round(card(), 28, outlineVarC) }
+        c.addView(txt("USB DAC / 音频输出", 20f, fg(), true))
+        c.addView(txt("检测当前 Android 输出设备与 USB 音频能力；USB DAC 接入后系统会自动路由（Android 原生 USB Audio）。", 11.5f, sub()).apply { setLineSpacing(0f, 1.2f); setPadding(0, dp(6), 0, dp(14)) })
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         val outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
         for (d in outs) {
             val nm = when (d.type) { AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB DAC / 耳机"; AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "蓝牙 A2DP"; AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "有线耳机"; AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "内置扬声器"; else -> "音频设备(${d.type})" }
             val rates = d.sampleRates.joinToString("/"); val bits = d.encodings.joinToString("/") { e -> when (e) { 2 -> "PCM16"; 3 -> "PCM8"; 4 -> "PCM32"; 5 -> "FLT32"; else -> "enc$e" } }
-            val item = txt("● $nm\n${d.productName.ifBlank { "未知产品" }} · 声道 ${d.channelCounts.size} · 采样率 $rates\n编码 $bits", 12f, fg(), true).apply { setPadding(dp(12), dp(11), dp(12), dp(11)); background = round(chipBg(), 16) }
-            c.addView(item, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
+            val item = txt("● $nm\n${d.productName.ifBlank { "未知产品" }} · 声道 ${d.channelCounts.size} · 采样率 $rates\n编码 $bits", 12f, fg(), true).apply { setLineSpacing(0f, 1.15f); setPadding(dp(14), dp(12), dp(14), dp(12)); background = round(surfaceVarC, 22, outlineVarC) }
+            c.addView(item, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         }
         val usb = getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
         val list = usb.deviceList.values
-        c.addView(txt("USB 设备列表 · ${list.size} 个", 12f, sub(), true).apply { setPadding(0, dp(16), 0, dp(6)) })
-        if (list.isEmpty()) c.addView(txt("未发现 USB 设备。请通过 OTG 连接 DAC/解码耳放，系统识别后可在此查看。", 12f, sub())) else for (u in list) {
+        c.addView(txt("USB 设备列表 · ${list.size} 个", 12f, sub(), true).apply { setPadding(0, dp(18), 0, dp(6)) })
+        if (list.isEmpty()) c.addView(txt("未发现 USB 设备。请通过 OTG 连接 DAC/解码耳放，系统识别后可在此查看。", 12f, sub()).apply { setLineSpacing(0f, 1.2f) }) else for (u in list) {
             val hasPerm = usb.hasPermission(u)
-            val row = txt("● ${u.productName ?: "USB 设备"}\nVID ${String.format("%04X", u.vendorId)} · PID ${String.format("%04X", u.productId)} · ${if (hasPerm) "已授权 ✓" else "未授权（系统连接时弹窗授权）"}", 12f, fg()).apply { setPadding(dp(12), dp(10), dp(12), dp(10)); background = round(chipBg(), 14) }
-            c.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            val row = txt("● ${u.productName ?: "USB 设备"}\nVID ${String.format("%04X", u.vendorId)} · PID ${String.format("%04X", u.productId)} · ${if (hasPerm) "已授权 ✓" else "未授权（系统连接时弹窗授权）"}", 12f, fg()).apply { setLineSpacing(0f, 1.15f); setPadding(dp(14), dp(11), dp(14), dp(11)); background = round(surfaceVarC, 22, outlineVarC) }
+            c.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(7) })
         }
-        val refresh = txt("刷新音频设备", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(11), dp(10), dp(11)); background = round(accent, 18); setOnClickListener { renderAll() } }
-        c.addView(refresh, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(14) }); body.addView(c)
+        val refresh = txt("刷新音频设备", 13f, onAccent, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); background = round(accent, 26); setOnClickListener { renderAll() } }
+        c.addView(refresh, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) }); body.addView(c)
+        body.addView(txt("说明：Android 原生 USB Audio 由系统路由；本应用不声明 USB DAC 独占、Bit-perfect 或 ASIO 能力。", 10.5f, sub()).apply { setPadding(dp(4), dp(10), dp(4), 0) })
     }
     private fun outputSummary(): String { val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager; val d = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull { it.type == AudioDeviceInfo.TYPE_USB_DEVICE || it.type == AudioDeviceInfo.TYPE_USB_HEADSET } ?: am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull(); if (d == null) return "默认输出"; val nm = when (d.type) { AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB DAC"; AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "蓝牙 A2DP"; AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "有线耳机"; else -> "内置/默认" }; return "$nm · ${d.sampleRates.joinToString("/") { (it / 1000).toString() }}kHz" }
-    // Monkey's Audio 无损工具（WAV 增益 / APE 头解析）
+
+    // Monkey's Audio 无损工具（WAV 增益 / APE 头解析 / 官方 MAC 13.72 SDK 流式解码）
     private var mData: ByteArray? = null; private var mName = ""; private var mDb = 3f; private lateinit var mInfo: TextView; private lateinit var mStatus: TextView; private lateinit var mGainVal: TextView
     private fun pageMonkey() {
-        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16)); background = round(card(), 24) }
-        c.addView(txt("Monkey's Audio 无损", 17f, fg(), true)); c.addView(txt("已内置官方 Monkey's Audio 13.72 SDK 原生库（arm64-v8a / armeabi-v7a），可直接实时解码播放 .ape；同时保留 16-bit PCM WAV 音量增益与另存。", 11.5f, sub()).apply { setPadding(0, dp(5), 0, dp(12)) })
-        val pick = txt("选择 WAV / APE 文件", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(11), dp(10), dp(11)); background = round(0xFFC07625.toInt(), 18); setOnClickListener { val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }; @Suppress("DEPRECATION") startActivityForResult(i, 4002) } }
+        val c = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(18), dp(18), dp(18)); background = round(card(), 28, outlineVarC) }
+        c.addView(txt("Monkey's Audio 无损", 20f, fg(), true))
+        c.addView(txt("已内置官方 Monkey's Audio 13.72 SDK 原生库（arm64-v8a / armeabi-v7a），可直接实时解码播放 .ape；同时保留 16-bit PCM WAV 音量增益与另存。", 11.5f, fg()).apply { setLineSpacing(0f, 1.22f); setPadding(0, dp(6), 0, dp(14)) })
+        val pick = txt("选择 WAV / APE 文件", 13f, onAccent2, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); background = round(accent2, 26); setOnClickListener { val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }; @Suppress("DEPRECATION") startActivityForResult(i, 4002) } }
         c.addView(pick, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        mStatus = txt("尚未选择文件", 11.5f, sub()).apply { setPadding(0, dp(10), 0, dp(8)) }; c.addView(mStatus)
-        mInfo = txt("选择 .wav / .ape 后显示真实格式信息。", 12.5f, fg()).apply { setLineSpacing(0f, 1.18f) }; c.addView(mInfo)
-        c.addView(txt("WAV 音量增益（16-bit PCM）", 13f, fg(), true).apply { setPadding(0, dp(16), 0, 0) })
+        mStatus = txt("尚未选择文件", 11.5f, sub()).apply { setPadding(dp(2), dp(11), dp(2), dp(8)) }; c.addView(mStatus)
+        mInfo = txt("选择 .wav / .ape 后显示真实格式信息。", 12.5f, fg()).apply { setLineSpacing(0f, 1.2f); setPadding(dp(4), dp(4), dp(4), dp(12)); background = round(surfaceVarC, 20, outlineVarC); setPadding(dp(14), dp(12), dp(14), dp(12)) }; c.addView(mInfo)
+        c.addView(txt("WAV 音量增益（16-bit PCM）", 13f, fg(), true).apply { setPadding(0, dp(16), 0, dp(4)) })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        row.addView(txt("增益", 12f, sub())); val sb = SeekBar(this).apply { max = 48; progress = 27; setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean) { mDb = (p - 24) * 0.5f; mGainVal.text = String.format("%+.1f dB", mDb) }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) }
-        row.addView(sb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)); mGainVal = txt("+1.5 dB", 12f, 0xFFC07625.toInt(), true); row.addView(mGainVal); c.addView(row)
-        val save = txt("应用增益并保存", 13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(11), dp(10), dp(11)); background = round(0xFFC07625.toInt(), 18); setOnClickListener { applyGain() } }
-        c.addView(save, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }); body.addView(c)
-        val note = txt("说明：Android 端已链接官方 MAC 13.72 静态库（IAPEDecompress 流式解码、Seek、CRC 校验由 SDK 处理），解码输出 PCM 16-bit 经 AudioTrack 播放，支持 Hi-Res 采样率。", 10.5f, sub()).apply { setPadding(dp(2), dp(12), dp(2), 0) }; body.addView(note)
+        row.addView(txt("增益", 12f, sub())); val sb = SeekBar(this).apply { max = 48; progress = 27; tintSeek(this); setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener { override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean) { mDb = (p - 24) * 0.5f; mGainVal.text = String.format(Locale.US, "%+.1f dB", mDb) }; override fun onStartTrackingTouch(s: SeekBar?) {}; override fun onStopTrackingTouch(s: SeekBar?) {} }) }
+        row.addView(sb, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)); mGainVal = txt("+1.5 dB", 12f, accent2, true); row.addView(mGainVal); c.addView(row)
+        val save = txt("应用增益并保存", 13f, onAccent, true).apply { gravity = Gravity.CENTER; setPadding(dp(10), dp(13), dp(10), dp(13)); background = round(accent, 26); setOnClickListener { applyGain() } }
+        c.addView(save, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }); body.addView(c)
+        body.addView(txt("说明：Android 端已链接官方 MAC 13.72 静态库（IAPEDecompress 流式解码、Seek、CRC 校验由 SDK 处理），解码输出 PCM 16-bit 经 AudioTrack 播放，支持 Hi-Res 采样率。", 10.5f, sub()).apply { setLineSpacing(0f, 1.22f); setPadding(dp(4), dp(12), dp(4), 0) })
     }
     private fun bb(b: ByteArray) = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
     private fun nameOf(uri: Uri): String { var n = "audio.bin"; contentResolver.query(uri, null, null, null, null)?.use { c -> if (c.moveToFirst()) { val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (i >= 0) n = c.getString(i) ?: n } }; return n }
@@ -307,7 +508,22 @@ class MainActivity : Activity() {
         if (apeMode) { val dur = if (apeRate > 0) apeTotal * 1000L / apeRate else 0L; val pos = if (apeRate > 0) apePos * 1000L / apeRate else 0L; try { seek.progress = (pos * 1000 / dur.coerceAtLeast(1)).toInt(); timeTv.text = mmss(pos) + " / " + mmss(dur) } catch (_: Throwable) {}; return }; try { val pos = player.currentPosition.toLong(); val dur = player.duration.toLong().coerceAtLeast(1); seek.progress = (pos * 1000 / dur).toInt(); timeTv.text = mmss(pos) + " / " + mmss(dur) } catch (_: Throwable) {} }
     private fun attachFx() { attachFxTo(try { player.audioSessionId } catch (_: Throwable) { 0 }) }
     private fun attachFxTo(sid: Int) { try { eq?.release(); bass?.release(); if (sid == 0) return; eq = Equalizer(0, sid); bass = BassBoost(0, sid); applyEq(); applyBass() } catch (_: Throwable) {} }
-    private fun applyEq() { val e = eq ?: return; try { e.enabled = eqEnabled; if (eqEnabled) { val r = e.bandLevelRange; val presets = arrayOf(floatArrayOf(0f,0f,0f,0f,0f), floatArrayOf(4f,2f,-1f,2f,4f), floatArrayOf(-1f,2f,4f,2f,-1f), floatArrayOf(3f,1f,0f,2f,3f), floatArrayOf(0f,0f,0f,0f,0f), floatArrayOf(5f,3f,1f,3f,5f), floatArrayOf(7f,5f,2f,-1f,-2f)); val p = presets[eqPreset]; for (b in 0 until e.numberOfBands) { val v = p[b % p.size].coerceIn(r[0].toFloat() / 100f, r[1].toFloat() / 100f); e.setBandLevel(b.toShort(), (v * 100).toInt().toShort()) } } } catch (_: Throwable) {} }
+    private fun applyEq() {
+        val e = eq ?: return
+        try {
+            e.enabled = eqEnabled
+            if (eqEnabled) {
+                val r = e.bandLevelRange
+                val p = if (eqPreset in eqPresets.indices) eqPresets[eqPreset] else null
+                for (b in 0 until e.numberOfBands) {
+                    val raw = if (p != null) p[b % p.size] else bandLevels[b % bandLevels.size]
+                    val v = raw.coerceIn(r[0].toFloat() / 100f, r[1].toFloat() / 100f)
+                    bandLevels[b % bandLevels.size] = v
+                    e.setBandLevel(b.toShort(), (v * 100).toInt().toShort())
+                }
+            }
+        } catch (_: Throwable) {}
+    }
     private fun applyBass() { try { bass?.enabled = bassStrength > 0 && eqEnabled; bass?.setStrength(bassStrength.toShort()) } catch (_: Throwable) {} }
     override fun onDestroy() { handler.removeCallbacks(tick); stopApe(); try { player.release(); nextPlayer?.release(); eq?.release(); bass?.release() } catch (_: Throwable) {}; super.onDestroy() }
 }

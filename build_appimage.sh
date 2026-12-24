@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"; VER=2.1.0; BIN=target/release/foobar2000-plus-native
+cd "$(dirname "$0")"; VER=2.2.0; BIN=target/release/foobar2000-plus-native
 [ -x "$BIN" ] || { echo "请先 cargo build --release --offline"; exit 1; }
 APPDIR=$(mktemp -d /tmp/fb-appdir.XXXXXX); trap 'rm -rf "$APPDIR"' EXIT
-mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/foobar2000-plus-native" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
+mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib/foobar2000-plus-native" "$APPDIR/usr/share/foobar2000-plus-native/monkey/official/buttons" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"
 install -m755 "$BIN" "$APPDIR/usr/bin/foobar2000-plus-native"
+install -m755 assets/monkey/bin/mac "$APPDIR/usr/lib/foobar2000-plus-native/mac"
+install -m755 assets/monkey/lib/libMAC.so.17 "$APPDIR/usr/lib/foobar2000-plus-native/libMAC.so.17"
+install -m644 assets/monkey/official/app.png assets/monkey/official/monkey_watermark.png "$APPDIR/usr/share/foobar2000-plus-native/monkey/official/"
+install -m644 assets/monkey/official/buttons/*.png "$APPDIR/usr/share/foobar2000-plus-native/monkey/official/buttons/"
 install -m644 assets/icon.png "$APPDIR/usr/share/foobar2000-plus-native/icon.png"
 install -m644 assets/icon.png "$APPDIR/foobar2000-plus-native.png"
 install -m644 assets/icon.png "$APPDIR/usr/share/icons/hicolor/512x512/apps/foobar2000-plus-native.png"

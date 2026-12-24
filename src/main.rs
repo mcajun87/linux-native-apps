@@ -1,7 +1,9 @@
-//! foobar2000 Plus Linux 原生版 2.0.0 —— 纯 Rust + GTK3。
+//! foobar2000 Plus Linux 原生版 2.2.0 —— 纯 Rust + GTK3。
 //! 界面按官方 foobar2000 v2.25.10 汉化版（foobox 浅色布局）重做：顶部菜单栏、左侧播放列表标签、
 //! 过滤框、右侧按专辑分组的播放列表（绿色专辑标题、封面/状态/#/标题/艺术家列）。
 //! 播放/探测/标签/转换/响度分析仍由本机 ffplay / ffmpeg / ffprobe 完成，无 Electron / WebView / Python。
+mod monkey;
+
 use gtk::prelude::*;
 use gtk::{Align, Box as GBox, Button, CheckButton, ComboBoxText, Dialog, DialogFlags, DrawingArea, Entry, FileChooserAction, FileChooserDialog, FileFilter, HeaderBar, Image, Label, Orientation, PolicyType, Popover, ProgressBar, ResponseType, Scale, ScrolledWindow, TextView, Window, WrapMode};
 use serde_json::Value;
@@ -14,7 +16,7 @@ use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-const VERSION: &str = "2.1.0";
+const VERSION: &str = "2.2.0";
 const EQ_FREQS: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const EXTS: &[&str] = &["mp3","flac","wav","ape","ogg","opus","aac","m4a","wma","dsf","aiff","alac","wv","mpc","tak","tta","dff"];
 
@@ -876,12 +878,13 @@ fn main() {
     let menus = menu_btns.borrow().clone();
     for (label, b) in menus {
         match label.as_str() {
-            "文件" => { let f1 = do_add.clone(); let f2 = do_add.clone(); let a1 = app.clone(); let a2 = app.clone(); let a3 = app.clone();
+            "文件" => { let f1 = do_add.clone(); let f2 = do_add.clone(); let a1 = app.clone(); let a2 = app.clone(); let a3 = app.clone(); let a4 = app.clone();
                 popover_menu(&b, vec![
                     ("添加文件…", Box::new(move || f1(false))),
                     ("添加文件夹…", Box::new(move || f2(true))),
                     ("清空播放列表", Box::new(move || { a1.stop_child(); a1.tracks.borrow_mut().clear(); a1.selected.set(-1); a1.idx.set(-1); a1.playbar.set_visible(false); a1.rebuild_playlist(); })),
                     ("格式转换…", Box::new(move || open_convert_dialog(&a2))),
+                    ("Monkey's Audio 无损工具…", Box::new(move || monkey::open(&a4.win))),
                     ("退出", Box::new(move || a3.win.close())),
                 ]); }
             "编辑" => { let a1 = app.clone(); let a2 = app.clone(); let a3 = app.clone();
@@ -899,7 +902,7 @@ fn main() {
             "媒体库" => { let a1 = app.clone(); let a2 = app.clone();
                 popover_menu(&b, vec![("重新加载播放列表标签", Box::new(move || { let ps: Vec<String> = a1.tracks.borrow().iter().map(|t| t.path.clone()).collect(); a1.tracks.borrow_mut().clear(); a1.add_paths(&ps); })), ("音频分析（EBU R128）…", Box::new(move || open_analysis_dialog(&a2)))]); }
             _ => { let a1 = app.clone(); let a2 = app.clone();
-                popover_menu(&b, vec![("首选项…", Box::new(move || open_prefs_dialog(&a1))), ("关于 foobar2000 Plus", Box::new(move || { let d = gtk::MessageDialog::new(Some(&a2.win), DialogFlags::MODAL, gtk::MessageType::Info, gtk::ButtonsType::Ok, &format!("foobar2000 Plus Linux 原生版 {}\n\n界面按官方 foobar2000 v2.25.10 汉化版（foobox8 浅色布局）重做。\n纯 Rust + GTK3；播放调用 ffplay，支持真实波形定位、10 段均衡器、前级、左右平衡与 ReplayGain。\n标签/转换/分析调用 ffmpeg/ffprobe；无 Electron、WebView、Python。\n\nASIO、Bit-perfect、原生 DSD/DoP、USB DAC 独占、在线歌词、流媒体账号等未接入，不伪造。", VERSION)); d.set_title("关于 foobar2000 Plus"); d.run(); d.close(); }))]); }
+                popover_menu(&b, vec![("首选项…", Box::new(move || open_prefs_dialog(&a1))), ("关于 foobar2000 Plus", Box::new(move || { let d = gtk::MessageDialog::new(Some(&a2.win), DialogFlags::MODAL, gtk::MessageType::Info, gtk::ButtonsType::Ok, &format!("foobar2000 Plus Linux 原生版 {}\n\n界面按官方 foobar2000 v2.25.10 汉化版（foobox8 浅色布局）重做。\n纯 Rust + GTK3；内置 Monkey's Audio 无损工具（官方 MAC 13.72 引擎，WAV⇄APE 压缩/解压/校验）；播放调用 ffplay，支持真实波形定位、10 段均衡器、前级、左右平衡与 ReplayGain。\n标签/转换/分析调用 ffmpeg/ffprobe；无 Electron、WebView、Python。\n\nASIO、Bit-perfect、原生 DSD/DoP、USB DAC 独占、在线歌词、流媒体账号等未接入，不伪造。", VERSION)); d.set_title("关于 foobar2000 Plus"); d.run(); d.close(); }))]); }
         }
     }
 
