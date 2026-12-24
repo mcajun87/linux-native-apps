@@ -431,4 +431,24 @@ switch slider { min-width: 18px; min-height: 18px; border-radius: 9px; backgroun
 .wp-note { color: #a13949; font-size: 12px; }
 .wp-note label { color: #a13949; font-size: 12px; }
 
+/* 官方账号登录对话框（纯 GTK 原生） */
+.login-tab { background-color: #f2f3f5; border-radius: 17px; padding: 7px 13px; min-height: 22px; color: #5b6472; }
+.login-tab:hover { background-color: #e9ebef; }
+.login-tab.active { background-color: #ffffff; color: #111827; border: 1px solid #dfe3ea; font-weight: 600; }
+.login-tab label { color: inherit; font-size: 12.5px; }
+.login-entry { background-color: #ffffff; border: 1px solid #dfe3ea; border-radius: 12px; padding: 7px 11px; min-height: 32px; font-size: 13px; color: #111827; }
+.login-entry:focus { border-color: #4c8dff; }
+.login-primary { background-color: #2f6bff; border-radius: 14px; padding: 8px 18px; min-height: 24px; font-weight: 600; }
+.login-primary label { color: #ffffff; font-size: 13px; font-weight: 600; }
+.login-primary:hover { background-color: #235de6; }
+.login-primary:disabled { background-color: #c9d7f8; }
+.login-secondary { background-color: #f2f4f7; border-radius: 12px; padding: 7px 12px; min-height: 28px; }
+.login-secondary label { color: #2b3444; font-size: 12.5px; }
+.login-secondary:hover { background-color: #e8ebf0; }
+.login-secondary:disabled { background-color: #f5f6f8; }
+.login-secondary:disabled label { color: #a0a8b5; }
+.login-link { background-color: transparent; padding: 5px 10px; }
+.login-link label { color: #5b6472; font-size: 12.5px; }
+.login-link:hover label { color: #2f6bff; }
+
 "#;

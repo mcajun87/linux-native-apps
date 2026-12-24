@@ -260,7 +260,7 @@ fn add_dialog(parent: &Window, body: GBox, list: GBox, status: Label, epic: GBox
     let hint = lab(&checkin::provider_meta("doubao").hint, "ck-meta"); hint.set_line_wrap(true);
     area.pack_start(&hint, false, false, 2);
     area.pack_start(&lab("备注名", "ck-sec"), false, false, 0);
-    let name_entry = Entry::new(); name_entry.set_placeholder_text(Some("例如：主号 / 小号")); name_entry.set_text("豆包主号");
+    let name_entry = Entry::new(); name_entry.set_placeholder_text(Some("例如：主号 / 小号"));
     area.pack_start(&name_entry, false, false, 0);
     area.pack_start(&lab("凭据（仅保存在本机 0600 文件，不上传）", "ck-sec"), false, false, 0);
     let cred_entry = Entry::new(); cred_entry.set_placeholder_text(Some("Cookie / Token / PAT / AK,SK…")); cred_entry.set_visibility(true);

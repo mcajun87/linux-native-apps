@@ -760,6 +760,7 @@ impl WallpaperUi {
         this.bind();
         this.sync_controls();
         this.apply();
+        this.panel.hide();
 
         // 每 30 秒复查 Steam 创意工坊目录（与原版一致）
         {

@@ -108,8 +108,8 @@ pub struct Ui {
     pub more_feedback_btn: Button,
     pub more_board_btn: Button,
     pub popovers: RefCell<Vec<Popover>>,
-    pub modal_layer: EventBox,
-    pub modal_stack: Stack,
+    pub settings_dialog: gtk::Dialog,
+    pub simple_dialog: gtk::Dialog,
     pub settings_panel: Grid,
     pub settings_left: GBox,
     pub settings_nav: GBox,
@@ -320,6 +320,8 @@ impl Ui {
         let btn_connect = add_nav("⇄", "豆包连接", "connect", &sb_inner);
         let btn_checkin = add_nav("✓", "签到中心", "checkin", &sb_inner);
         let btn_invite = add_nav("🎟", "小豆邀请码", "invite", &sb_inner);
+        let btn_scan = add_nav("▣", "官方账号登录", "scanlogin", &sb_inner);
+        let _ = &btn_scan;
         let _ = &btn_connect;
         let _ = &btn_dock;
         let _ = &btn_canvas;
@@ -368,7 +370,7 @@ impl Ui {
         acc_row.set_hexpand(true);
         let account_avatar = label("豆", "avatar");
         account_avatar.set_valign(Align::Center);
-        let account_name = label(&data.settings.account_name, "acc-name");
+        let account_name = label("未登录", "acc-name");
         account_name.set_halign(Align::Start);
         account_name.set_hexpand(true);
         account_name.set_ellipsize(pango::EllipsizeMode::End);
@@ -430,8 +432,8 @@ impl Ui {
         main_col.pack_start(&main_header, false, false, 0);
 
         let content_stack = Stack::new();
-        content_stack.set_transition_type(StackTransitionType::Crossfade);
-        content_stack.set_transition_duration(120);
+        content_stack.set_transition_type(StackTransitionType::None);
+        content_stack.set_transition_duration(0);
         content_stack.set_hexpand(true);
         content_stack.set_vexpand(true);
 
@@ -479,6 +481,7 @@ impl Ui {
         welcome_env.set_line_wrap(true);
         welcome_env.set_justify(gtk::Justification::Center);
         welcome_env.set_max_width_chars(76);
+        welcome_box.add(&welcome_env);
         let welcome_cards_box = Grid::new();
         welcome_cards_box.set_column_spacing(0);
         welcome_cards_box.set_row_spacing(6);
@@ -525,7 +528,7 @@ impl Ui {
         cloud_desc.set_xalign(0.0);
         cloud_desc.style_context().add_class("welcome-env");
         let cloud_note = label(
-            "关于「本地电脑」：\n• 官方网页版里的「本地电脑」只识别已安装、登录并在线的官方电脑版；本软件不是官方客户端，官方网页不会把本软件识别为官方「本地电脑」。\n• 本软件的「本地电脑运行」是自带 Rust 本地任务引擎：Word / PPT / Excel / Markdown、文件夹整理、终端命令，均在本机真实执行并产出文件，不依赖官方云端。\n• 若要与 Windows 版官方「本地电脑」完全一致，只能使用单独的「豆包官方 Windows 版（Wine）」软件；能否在 Wine 下正常登录并被网页识别，取决于官方客户端与 Wine 兼容性。\n\n其他能力：原生 API 对话（ureq + rustls 调用火山方舟 / OpenAI 兼容接口）、项目管理、历史记录、产物打开与复制路径。未接入：云电脑、画布、官方插件市场、语音/视频通话。",
+            "关于「本地电脑」：\n• 官方网页版里的「本地电脑」只识别已安装、登录并在线的官方电脑版；本软件不是官方客户端，官方网页不会把本软件识别为官方「本地电脑」。\n• 本软件的「本地电脑运行」是自带 Rust 本地任务引擎：Word / PPT / Excel / Markdown、文件夹整理、终端命令，均在本机真实执行并产出文件，不依赖官方云端。\n• 若要与 Windows 版官方「本地电脑」完全一致，只能使用单独的「豆包官方 Windows 版（Wine）」软件；能否在 Wine 下正常登录并被网页识别，取决于官方客户端与 Wine 兼容性。\n\n其他能力：原生 API 对话（ureq + rustls 调用火山方舟 / OpenAI 兼容接口）、项目管理、历史记录、产物打开与复制路径、原生画布助手（通过本机 Chromium 调试协议 CDP）。未接入：云电脑、官方插件市场、语音/视频通话。",
             "",
         );
         cloud_note.set_line_wrap(true);
@@ -758,20 +761,7 @@ impl Ui {
 
         let popovers: RefCell<Vec<Popover>> = RefCell::new(vec![pop_proj.clone(), pop_model.clone(), pop_more.clone()]);
 
-        // ---------------- modal layer ----------------
-        let modal_layer = EventBox::new();
-        modal_layer.style_context().add_class("modal-layer");
-        modal_layer.set_visible_window(true);
-        modal_layer.set_halign(Align::Fill);
-        modal_layer.set_valign(Align::Fill);
-        modal_layer.set_hexpand(true);
-        modal_layer.set_vexpand(true);
-        let modal_stack = Stack::new();
-        modal_stack.set_halign(Align::Center);
-        modal_stack.set_valign(Align::Center);
-        modal_layer.add(&modal_stack);
-
-        // settings panel
+        // ---------------- native dialogs（独立 GtkDialog 窗口，避免 Overlay 内动态控件不可见/点击穿透） ----------------
         let settings_panel = Grid::new();
         settings_panel.style_context().add_class("settings-panel");
         settings_panel.set_hexpand(false);
@@ -791,9 +781,9 @@ impl Ui {
         let settings_acc_avatar = label("豆", "avatar");
         settings_acc_avatar.set_size_request(36, 36);
         let set_acc_box = vbox(0);
-        let settings_acc_name = label(&data.settings.account_name, "set-acc-name");
+        let settings_acc_name = label("未登录", "set-acc-name");
         settings_acc_name.set_halign(Align::Start);
-        let settings_acc_id = label(&data.settings.account_id, "set-acc-id");
+        let settings_acc_id = label("点击登录官方账号", "set-acc-id");
         settings_acc_id.set_halign(Align::Start);
         set_acc_box.add(&settings_acc_name);
         set_acc_box.add(&settings_acc_id);
@@ -839,7 +829,7 @@ impl Ui {
         }
         set_nav_scroll.add(&settings_nav);
         settings_left.add(&set_nav_scroll);
-        let version_lbl = label("豆包 3.6.1 · 原生版", "set-acc-id");
+        let version_lbl = label("豆包 3.9.0 · 原生版", "set-acc-id");
         version_lbl.set_halign(Align::Start);
         settings_left.add(&version_lbl);
         settings_panel.attach(&settings_left, 0, 0, 1, 1);
@@ -864,15 +854,26 @@ impl Ui {
         settings_left.set_vexpand(true);
         settings_left.set_valign(Align::Fill);
         settings_panel.attach(&settings_right, 1, 0, 1, 1);
-        modal_stack.add_named(&settings_panel, "settings");
 
-        // simple modal panel
+        let settings_dialog = gtk::Dialog::new();
+        settings_dialog.set_title("设置");
+        settings_dialog.set_transient_for(Some(&window));
+        settings_dialog.set_modal(true);
+        settings_dialog.set_default_size(960, 740);
+        settings_dialog.set_position(WindowPosition::CenterOnParent);
+        settings_dialog.style_context().add_class("settings-dialog");
+        let sd_area = settings_dialog.content_area();
+        sd_area.set_border_width(0);
+        sd_area.pack_start(&settings_panel, true, true, 0);
+        settings_dialog.hide();
+
+        // simple modal panel (提示 / 确认 / 输入)
         let simple_panel = vbox(0);
         simple_panel.style_context().add_class("simple-panel");
-        simple_panel.set_halign(Align::Center);
-        simple_panel.set_valign(Align::Center);
-        simple_panel.set_hexpand(false);
-        simple_panel.set_vexpand(false);
+        simple_panel.set_halign(Align::Fill);
+        simple_panel.set_valign(Align::Fill);
+        simple_panel.set_hexpand(true);
+        simple_panel.set_vexpand(true);
         let simple_title = label("提示", "simple-title");
         simple_title.set_halign(Align::Start);
         let simple_body = vbox(8);
@@ -883,8 +884,17 @@ impl Ui {
         simple_panel.add(&simple_title);
         simple_panel.add(&simple_body);
         simple_panel.add(&simple_foot);
-        modal_stack.add_named(&simple_panel, "simple");
-        modal_layer.hide();
+        let simple_dialog = gtk::Dialog::new();
+        simple_dialog.set_title("豆包");
+        simple_dialog.set_transient_for(Some(&window));
+        simple_dialog.set_modal(true);
+        simple_dialog.set_default_size(520, 260);
+        simple_dialog.set_position(WindowPosition::CenterOnParent);
+        simple_dialog.style_context().add_class("simple-dialog");
+        let sim_area = simple_dialog.content_area();
+        sim_area.set_border_width(0);
+        sim_area.pack_start(&simple_panel, true, true, 0);
+        simple_dialog.hide();
 
         let toast = label("", "toast");
         toast.set_halign(Align::Center);
@@ -911,10 +921,8 @@ impl Ui {
         root_overlay.add_overlay(&root);
         root_overlay.add_overlay(&toast);
         root_overlay.set_overlay_pass_through(&toast, true);
-        root_overlay.add_overlay(&modal_layer);
 
         window.show_all();
-        modal_layer.hide();
         toast.hide();
 
         let ui = Rc::new(Ui {
@@ -1006,8 +1014,8 @@ impl Ui {
             more_feedback_btn,
             more_board_btn,
             popovers,
-            modal_layer,
-            modal_stack,
+            settings_dialog,
+            simple_dialog,
             settings_panel,
             settings_left,
             settings_nav,
@@ -1035,7 +1043,23 @@ impl Ui {
 
 pub fn clear_box(container: &GBox) {
     for c in container.children() {
+        c.hide();
         container.remove(&c);
+    }
+}
+
+pub fn add_show<T: IsA<gtk::Widget>, C: IsA<gtk::Container>>(container: &C, child: &T) {
+    child.show_all();
+    container.add(child);
+}
+
+pub fn show_dynamic<W: IsA<gtk::Widget>>(w: &W) {
+    w.show_all();
+    w.queue_resize();
+    let mut cur = w.parent();
+    while let Some(p) = cur {
+        p.queue_resize();
+        cur = p.parent();
     }
 }
 
@@ -1075,6 +1099,9 @@ impl Ui {
     pub fn apply_theme(self: &Rc<Self>, dark: bool) {
         let ctx = self.window.style_context();
         if dark { ctx.add_class("dark"); } else { ctx.remove_class("dark"); }
+        for d in [self.settings_dialog.style_context(), self.simple_dialog.style_context()] {
+            if dark { d.add_class("dark"); } else { d.remove_class("dark"); }
+        }
         let tctx = self.titlebar.style_context();
         if dark { tctx.add_class("dark"); } else { tctx.remove_class("dark"); }
         for p in self.popovers.borrow().iter() {
@@ -1126,10 +1153,15 @@ impl Ui {
     }
 
     pub fn close_modal(self: &Rc<Self>) {
-        self.modal_layer.hide();
+        if self.simple_dialog.get_visible() {
+            self.simple_dialog.hide();
+        } else {
+            self.settings_dialog.hide();
+        }
     }
 
     pub fn open_simple(self: &Rc<Self>, title: &str, body: &str, actions: Vec<SimpleAction>) {
+        self.simple_dialog.set_title(title);
         self.simple_title.set_text(title);
         clear_box(&self.simple_body);
         let l = label(body, "");
@@ -1151,10 +1183,10 @@ impl Ui {
             });
             self.simple_foot.add(&b);
         }
-        self.simple_body.show_all();
-        self.simple_foot.show_all();
-        self.modal_layer.show_all();
-        self.modal_stack.set_visible_child_name("simple");
+        self.simple_panel.show_all();
+        self.simple_dialog.resize(520, 1);
+        self.simple_dialog.show_all();
+        self.simple_dialog.present();
     }
 
     pub fn open_input_modal(
@@ -1166,6 +1198,7 @@ impl Ui {
         on_ok: Rc<dyn Fn(String)>,
         on_cancel: Option<Rc<dyn Fn()>>,
     ) {
+        self.simple_dialog.set_title(title);
         self.simple_title.set_text(title);
         clear_box(&self.simple_body);
         let h = label(hint, "");
@@ -1201,18 +1234,18 @@ impl Ui {
         entry.connect_activate(move |_| { let _ = &entry_act; do_ok3(); });
         self.simple_foot.add(&cancel);
         self.simple_foot.add(&ok);
-        self.simple_body.show_all();
-        self.simple_foot.show_all();
-        self.modal_layer.show_all();
-        self.modal_stack.set_visible_child_name("simple");
+        self.simple_panel.show_all();
+        self.simple_dialog.resize(520, 1);
+        self.simple_dialog.show_all();
+        self.simple_dialog.present();
         entry.grab_focus();
         entry.select_region(0, -1);
     }
 
     pub fn open_settings(self: &Rc<Self>, state: &SharedState, tab: &str) {
         *self.settings_tab.borrow_mut() = tab.to_string();
-        self.modal_layer.show_all();
-        self.modal_stack.set_visible_child_name("settings");
+        self.settings_dialog.show_all();
+        self.settings_dialog.present();
         self.render_settings(state);
     }
 
@@ -1224,24 +1257,37 @@ impl Ui {
     }
 
     pub fn refresh_all(self: &Rc<Self>, state: &SharedState) {
-        let (dark, acc, model_name, reason) = {
+        let (dark, acc, acc_sub, model_name, reason) = {
             let s = state.borrow();
+            let official_logged = !s.data.settings.official_cookie.trim().is_empty()
+                && !s.data.settings.official_user_id.trim().is_empty();
+            let acc = if official_logged {
+                let nick = s.data.settings.official_nickname.trim();
+                if nick.is_empty() { "豆包用户".to_string() } else { nick.to_string() }
+            } else {
+                "未登录".to_string()
+            };
+            let acc_sub = if official_logged {
+                format!("官方账号 · {}", s.data.settings.official_user_id)
+            } else {
+                "点击登录官方账号".to_string()
+            };
             (
                 s.data.settings.theme == "深色",
-                s.data.settings.account_name.clone(),
+                acc,
+                acc_sub,
                 s.data.settings.model_name.clone(),
                 s.data.settings.model_reasoning.clone(),
             )
         };
         self.apply_theme(dark);
-        let _ = &acc;
         self.welcome_title.set_text("豆包工作");
         self.welcome_env.set_text(&env_summary("", &os_name(), &home_dir(), &detect_tools()));
         self.tab_work.style_context().add_class("active");
         self.tab_chat.style_context().remove_class("active");
         self.account_name.set_text(&acc);
         self.settings_acc_name.set_text(&acc);
-        self.settings_acc_id.set_text(&format!("豆包账号 · {}", state.borrow().data.settings.account_id));
+        self.settings_acc_id.set_text(&acc_sub);
         self.model_label.set_text(&format!("{} {}", model_name, reason));
         self.refresh_sidebar(state);
         self.refresh_composer(state);
@@ -1610,12 +1656,12 @@ impl Ui {
                 let frac = if total > 0 { (done_n as f64) / (total as f64) } else if r.status == "运行中" { 0.05 } else { 0.0 };
                 pb.set_fraction(frac.clamp(0.0, 1.0));
                 box_.add(&pb);
-                self.bench_body.add(&box_);
+                add_show(&self.bench_body, &box_);
             }
         } else {
             let l = label("暂无进行中的任务", "bench-empty");
             l.set_halign(Align::Start);
-            self.bench_body.add(&l);
+            add_show(&self.bench_body, &l);
         }
 
         // artifacts
@@ -1624,14 +1670,14 @@ impl Ui {
         ah.set_halign(Align::Start);
         ah.set_hexpand(true);
         art_head.add(&ah);
-        self.bench_body.add(&art_head);
+        add_show(&self.bench_body, &art_head);
         let arts = cur_rec.as_ref().map(|r| r.artifacts.clone()).unwrap_or_default();
         if arts.is_empty() {
             let l = label("暂无产物，任务完成后会显示在这里。", "bench-empty");
             l.set_halign(Align::Start);
             l.set_line_wrap(true);
             l.set_max_width_chars(36);
-            self.bench_body.add(&l);
+            add_show(&self.bench_body, &l);
         } else {
             for a in arts {
                 let b = Button::new();
@@ -1665,7 +1711,7 @@ impl Ui {
                     open_path(&path);
                     ui.toast(&format!("正在打开：{}", nm2));
                 });
-                self.bench_body.add(&b);
+                add_show(&self.bench_body, &b);
             }
         }
 
@@ -1674,7 +1720,7 @@ impl Ui {
         let sh = label("技能", "bench-sec-head");
         sh.set_halign(Align::Start);
         sk_head.add(&sh);
-        self.bench_body.add(&sk_head);
+        add_show(&self.bench_body, &sk_head);
         let chips_grid = Grid::new();
         chips_grid.set_column_spacing(6);
         chips_grid.set_row_spacing(6);
@@ -1705,14 +1751,14 @@ impl Ui {
             });
             chips_grid.attach(&b, (i % 2) as i32, (i / 2) as i32, 1, 1);
         }
-        self.bench_body.add(&chips_grid);
+        add_show(&self.bench_body, &chips_grid);
 
         // recent
         let recent_head = hbox(0);
         let rh = label("最近任务", "bench-sec-head");
         rh.set_halign(Align::Start);
         recent_head.add(&rh);
-        self.bench_body.add(&recent_head);
+        add_show(&self.bench_body, &recent_head);
         let mut shown_recent = 0;
         for r in history.iter() {
             if cur_id.as_deref() == Some(r.id.as_str()) { continue; }
@@ -1741,12 +1787,12 @@ impl Ui {
                 ui.refresh_view(&st);
                 ui.refresh_sidebar(&st);
             });
-            self.bench_body.add(&b);
+            add_show(&self.bench_body, &b);
         }
         if shown_recent == 0 {
             let l = label("暂无更多历史任务", "bench-empty");
             l.set_halign(Align::Start);
-            self.bench_body.add(&l);
+            add_show(&self.bench_body, &l);
         }
 
         // media
@@ -1754,10 +1800,42 @@ impl Ui {
         let mh = label("图片 / 视频", "bench-sec-head");
         mh.set_halign(Align::Start);
         med_head.add(&mh);
-        self.bench_body.add(&med_head);
-        let med_empty = label("暂无图片或视频", "b-media-empty");
-        med_empty.set_halign(Align::Start);
-        self.bench_body.add(&med_empty);
+        add_show(&self.bench_body, &med_head);
+        let mut media_items: Vec<(String, String)> = Vec::new();
+        for r in history.iter() {
+            for a in r.artifacts.iter() {
+                let lower = a.path.to_lowercase();
+                let is_media = lower.ends_with(".png") || lower.ends_with(".jpg") || lower.ends_with(".jpeg") || lower.ends_with(".gif") || lower.ends_with(".webp")
+                    || lower.ends_with(".mp4") || lower.ends_with(".mov") || lower.ends_with(".mkv") || lower.ends_with(".avi") || lower.ends_with(".webm")
+                    || a.kind == "image" || a.kind == "video";
+                if is_media && !media_items.iter().any(|(p, _)| p == &a.path) {
+                    let nm = if a.name.trim().is_empty() { std::path::Path::new(&a.path).file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| a.path.clone()) } else { a.name.clone() };
+                    media_items.push((a.path.clone(), nm));
+                }
+            }
+        }
+        if media_items.is_empty() {
+            let med_empty = label("暂无图片或视频", "b-media-empty");
+            med_empty.set_halign(Align::Start);
+            add_show(&self.bench_body, &med_empty);
+        } else {
+            for (path, name) in media_items.into_iter().take(6) {
+                let b = Button::new();
+                b.set_relief(ReliefStyle::None);
+                b.style_context().add_class("b-recent-row");
+                let row = hbox(6);
+                row.set_hexpand(true);
+                let t = label(&name, "");
+                t.set_halign(Align::Start);
+                t.set_hexpand(true);
+                t.set_ellipsize(pango::EllipsizeMode::Middle);
+                row.add(&t);
+                row.add(&label("打开", "b-art-sub"));
+                b.add(&row);
+                b.connect_clicked(move |_| { let _ = std::process::Command::new("xdg-open").arg(&path).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn(); });
+                add_show(&self.bench_body, &b);
+            }
+        }
 
         // view all
         let b = Button::new();
@@ -1782,33 +1860,45 @@ impl Ui {
             }
             ui.open_simple("全部对话（最近 20 条）", &txt, vec![SimpleAction { label: "关闭".into(), primary: true, action: None }]);
         });
-        self.bench_body.add(&b);
-        self.bench_body.show_all();
+        add_show(&self.bench_body, &b);
+        show_dynamic(&self.bench_body);
     }
 
     pub fn render_chat(self: &Rc<Self>, state: &SharedState, thinking: bool) {
         clear_box(&self.chat_box);
-        let (msgs, has_key, api_model, busy, sel_model) = {
+        let (msgs, has_key, api_model, busy, sel_model, official_name, official_uid) = {
             let s = state.borrow();
-            (s.data.chat.clone(), !s.data.settings.api_key.trim().is_empty(), resolve_api_model(&s.data.settings), s.chat_busy, s.data.settings.model_name.clone())
+            (s.data.chat.clone(), !s.data.settings.api_key.trim().is_empty(), resolve_api_model(&s.data.settings), s.chat_busy, s.data.settings.model_name.clone(), s.data.settings.official_nickname.clone(), s.data.settings.official_user_id.clone())
         };
+        let official_logged = !official_uid.trim().is_empty() && !official_name.trim().is_empty();
         if !has_key {
             let guide = vbox(8);
             guide.style_context().add_class("chat-guide");
-            let t = label("只有豆包账号？用官方网页版或官方客户端", "pop-title");
+            let guide_title = if official_logged { "官方账号已登录" } else { "登录豆包官方账号" };
+            let t = label(guide_title, "pop-title");
             t.set_halign(Align::Start);
-            let d = label("本页的原生 HTTP 对话只能调用火山方舟 API（需要 API Key），不能直接拿豆包账号登录密码/验证码去调云端模型；豆包也没有提供账号级公开 API。\n\n如果你只有豆包账号、没有 API Key，请用下面这个独立入口（网页是网页，不在本软件里内嵌）：\n① 点「用豆包账号打开官方网页版」→ 系统浏览器登录豆包账号 → 进入「工作」标签 → 在模型选择里选 DeepSeek V4.1 Flash / Pro；\n② 或使用另一个独立软件「豆包官方 Windows 版（Wine）」，登录豆包账号即用官方客户端里的 DeepSeek。\n\n本软件的「本地任务」（Word/PPT/Excel/整理/终端）不需要账号也不需要 API，可直接用。", "");
+            let guide_text = if official_logged {
+                format!("官方账号 {}（userId {}）已登录，会话已同步到「豆包驿站」。点击下方按钮打开豆包驿站，即可用官方账号与 DeepSeek V4.1 Flash / Pro 进行原生流式对话。\n\n本页的原生 HTTP 对话仍可填写火山方舟 API Key；「本地任务」（Word/PPT/Excel/整理/终端）不需要账号也不需要 API，可直接用。", if official_name.is_empty() { "豆包用户" } else { official_name.as_str() }, official_uid)
+            } else {
+                "本页的原生 HTTP 对话仍可填写火山方舟 API Key；如果只想用豆包账号，请点击下方「登录官方账号」，使用官方手机端扫码或手机号+短信验证码完成原生登录（不内嵌网页、不打开浏览器）。登录成功后官方会话会同步到「豆包驿站」，可直接用官方账号与 DeepSeek V4.1 Flash / Pro 进行原生流式对话。\n\n本软件的「本地任务」（Word/PPT/Excel/整理/终端）不需要账号也不需要 API，可直接用。".to_string()
+            };
+            let d = label(&guide_text, "");
             d.set_line_wrap(true);
             d.set_max_width_chars(68);
             d.set_xalign(0.0);
             guide.add(&t);
             guide.add(&d);
             let btns = hbox(8);
-            let b1 = small_button("用豆包账号打开官方网页版", true);
+            let b1 = small_button(if official_logged { "打开豆包驿站" } else { "登录官方账号" }, true);
             let ui = self.clone();
+            let st_b1 = state.clone();
+            let is_logged = official_logged;
             b1.connect_clicked(move |_| {
-                open_web_version();
-                ui.toast("已在系统浏览器打开豆包官方网页版，登录后进入「工作」标签选择 DeepSeek");
+                if is_logged {
+                    let _ = crate::dock::ui::open_window(Some(&ui.window), crate::dock::global());
+                } else {
+                    open_official_login(&ui, &st_b1);
+                }
             });
             let b2 = small_button("配置 API Key（可选）", false);
             let ui2 = self.clone();
@@ -1864,7 +1954,7 @@ impl Ui {
             row.add(&bubble);
             self.chat_box.add(&row);
         }
-        self.chat_box.show_all();
+        show_dynamic(&self.chat_box);
     }
 
     pub fn render_thread(self: &Rc<Self>, state: &SharedState) {
@@ -2108,7 +2198,7 @@ impl Ui {
         }
         card.add(&foot);
         self.thread_box.add(&card);
-        self.thread_box.show_all();
+        show_dynamic(&self.thread_box);
     }
 
     pub fn rebuild_model_popup(self: &Rc<Self>, state: &SharedState) {
@@ -2504,50 +2594,48 @@ impl Ui {
         let _ = api_has_key;
         match tab.as_str() {
             "账号" => {
-                let card = self.add_group("账号信息");
-                let acc_row = hbox(10);
-                acc_row.style_context().add_class("set-row");
-                let av = label("豆", "avatar");
-                av.set_size_request(40, 40);
-                av.set_valign(Align::Center);
-                let tb = vbox(0);
-                tb.set_hexpand(true);
-                tb.set_valign(Align::Center);
-                let nm = label(&settings.account_name, "set-title");
-                nm.set_halign(Align::Start);
-                let idl = label(&format!("账号 ID：{}（本软件本地显示；官方账号请在系统浏览器打开的豆包网页版登录，或使用独立的官方 Windows 客户端 Wine 版）", settings.account_id), "set-desc");
-                idl.set_halign(Align::Start);
-                tb.add(&nm);
-                tb.add(&idl);
-                let edit = small_button("修改昵称", false);
-                let ui = self.clone();
-                let st = state.clone();
-                let old_name = settings.account_name.clone();
-                edit.connect_clicked(move |_| {
-                    let ui_ok = ui.clone();
-                    let st_ok = st.clone();
-                    let ui_cancel = ui.clone();
-                    let st_cancel = st.clone();
-                    ui.open_input_modal(
-                        "修改昵称",
-                        "输入新的显示名称（仅保存在本机，不连接官方账号）",
-                        &old_name,
-                        "保存",
-                        Rc::new(move |txt| {
-                            if !txt.is_empty() {
-                                st_ok.borrow_mut().data.settings.account_name = txt;
-                                save_state(&st_ok);
-                                ui_ok.refresh_all(&st_ok);
+                let off_card = self.add_group("官方账号 · 扫码 / 手机验证码登录（纯原生，不内嵌网页）");
+                let off_logged = !settings.official_cookie.is_empty() && !settings.official_user_id.is_empty();
+                let off_desc = if off_logged {
+                    format!("已登录官方账号：{}（userId {}）。在「豆包驿站」中可直接使用该官方会话进行工作模型对话；点击右侧可重新登录或切换账号。", if settings.official_nickname.is_empty() { "豆包用户" } else { settings.official_nickname.as_str() }, settings.official_user_id)
+                } else {
+                    "点击右侧按钮打开原生登录窗口，可使用官方手机端扫码或手机号+短信验证码登录；成功后自动保存官方账号会话并同步到「豆包驿站」，无需打开浏览器或配置 API Key。".to_string()
+                };
+                let off_row = vbox(6);
+                let off_btn = small_button(if off_logged { "重新登录" } else { "登录官方账号" }, true);
+                {
+                    let ui_o = self.clone();
+                    let st_o = state.clone();
+                    off_btn.connect_clicked(move |_| {
+                        let ui2 = ui_o.clone();
+                        let st2 = st_o.clone();
+                        crate::official_login::open_dialog(&ui_o.window, move |res| {
+                            let sync = crate::official_login::sync_to_dock(&res);
+                            {
+                                let mut stb = st2.borrow_mut();
+                                let s = &mut stb.data.settings;
+                                s.official_cookie = res.cookie.clone();
+                                s.official_user_id = res.user_id.clone();
+                                s.official_nickname = res.nickname.clone();
+                                s.official_device_id = res.device_id.clone();
+                                s.official_web_id = res.web_id.clone();
+                                s.official_logged_at = chrono::Utc::now().timestamp();
+                                if !res.nickname.trim().is_empty() { s.account_name = res.nickname.clone(); }
+                                s.account_id = res.user_id.clone();
                             }
-                            ui_ok.open_settings(&st_ok, "账号");
-                        }),
-                        Some(Rc::new(move || { ui_cancel.open_settings(&st_cancel, "账号"); })),
-                    );
-                });
-                acc_row.add(&av);
-                acc_row.add(&tb);
-                acc_row.add(&edit);
-                card.add(&acc_row);
+                            save_state(&st2);
+                            ui2.refresh_all(&st2);
+                            ui2.open_settings(&st2, "账号");
+                            let msg = match sync {
+                                Ok(name) => format!("官方账号登录成功：{}（userId {}），已同步到豆包驿站", name, res.user_id),
+                                Err(e) => format!("官方账号登录成功（userId {}），同步豆包驿站失败：{}", res.user_id, e),
+                            };
+                            ui2.toast(&msg);
+                        });
+                    });
+                }
+                off_row.add(&set_row("扫", "tile-teal", "官方账号登录", &off_desc, &off_btn));
+                off_card.add(&off_row);
 
                 let api_card = self.add_group("模型 API · 原生 HTTP 对话（不加载网页）");
                 let key_entry = Entry::new();
@@ -2677,14 +2765,12 @@ impl Ui {
             }
             "订阅" => {
                 let card = self.add_group("当前版本");
-                let fixed = label("免费版 · 本地原生客户端", "set-val");
-                card.add(&set_row("免", "tile-green", "订阅状态", "本版本不接入豆包官方账号、订阅与支付体系；以下信息仅为本地显示。", &fixed));
-                let btn = small_button("兑换订阅礼品卡", false);
-                let ui = self.clone();
-                btn.connect_clicked(move |_| ui.toast("原生版未接入账号与支付服务，无法兑换礼品卡"));
-                card.add(&set_row("礼", "tile-orange", "礼品卡", "豆包订阅礼品卡兑换需要在官方客户端或指定入口完成。", &btn));
+                let fixed = label("本地原生客户端", "set-val");
+                card.add(&set_row("免", "tile-green", "当前版本", "本地任务与官方账号登录均为本地原生实现；订阅状态、支付与礼品卡兑换未接入。", &fixed));
+                let gift_fixed = label("未接入（请在官方客户端操作）", "set-val");
+                card.add(&set_row("礼", "tile-orange", "礼品卡 / 订阅", "本客户端不接入支付与礼品卡接口；官方账号登录（扫码 / 短信验证码）请到「账号」页。", &gift_fixed));
                 let note = self.add_group("说明");
-                let l = label("原生版把重心放在本机可真实执行的能力：本地任务（Word/PPT/Excel/Markdown/文件夹整理/终端命令）、模型 API 对话、项目与产物管理。官方云端工作台、云电脑、画布和插件市场不在本客户端内。", "set-about");
+                let l = label("原生版把重心放在本机可真实执行的能力：本地任务（Word/PPT/Excel/Markdown/文件夹整理/终端命令）、模型 API 对话、项目与产物管理，以及官方账号二维码 / 手机号验证码登录。订阅支付、云电脑、官方插件市场与语音通话不在本客户端内。", "set-about");
                 l.set_line_wrap(true);
                 l.set_max_width_chars(70);
                 l.set_xalign(0.0);
@@ -2727,7 +2813,7 @@ impl Ui {
                     ui_sel.render_settings(&st_sel);
                     ui_sel.toast("已更新启动时打开方式偏好");
                 }));
-                card.add(&set_row("启", "tile-teal", "启动时打开", "下次启动时默认显示新对话，或恢复上一次的界面（本版本启动默认显示欢迎页，偏好会被保存）", &mode_sel));
+                card.add(&set_row("启", "tile-teal", "启动时打开", "打开新对话：每次启动显示欢迎页；记忆上次：恢复上次查看的任务。", &mode_sel));
 
                 let sw_auto = switch_widget(settings.auto_start, {
                     let ui = self.clone();
@@ -2772,21 +2858,13 @@ impl Ui {
 
                 let ui_fu = self.clone();
                 let st_fu = state.clone();
-                let fu_sel = self.select_button(&["队列", "打断"], &settings.follow_up, Rc::new(move |v| {
-                    st_fu.borrow_mut().data.settings.follow_up = v;
-                    save_state(&st_fu);
-                    ui_fu.render_settings(&st_fu);
-                }));
-                qcard.add(&set_row("聊", "tile-teal", "后续消息", "本地任务执行中请先停止当前任务再发送新内容；此偏好保存于配置。", &fu_sel));
+                let fu_fixed = label("需先停止当前任务", "set-val");
+                let _ = (&st_fu, &ui_fu);
+                qcard.add(&set_row("聊", "tile-teal", "后续消息", "本地任务执行中请先停止当前任务再发送新内容；排队/打断模式本版未接入，已停用以免误导。", &fu_fixed));
 
-                let sw_video = switch_widget(settings.related_video, {
-                    let st = state.clone();
-                    move |v| {
-                        st.borrow_mut().data.settings.related_video = v;
-                        save_state(&st);
-                    }
-                });
-                qcard.add(&set_row("▷", "tile-red", "关联推荐视频", "保存该偏好；原生版暂未接入在线视频推荐源，不会凭空展示视频。", &sw_video));
+                let sw_video = switch_widget(false, |_| {});
+                sw_video.set_sensitive(false);
+                qcard.add(&set_row("▷", "tile-red", "关联推荐视频", "原生版未接入在线视频推荐源，此项已停用；不会凭空展示推荐视频。", &sw_video));
             }
             "外观" => {
                 let card = self.add_group("主题");
@@ -2839,9 +2917,9 @@ impl Ui {
             "插件" => {
                 let card = self.add_group("内置技能（本地任务引擎）");
                 let skills: [(&str, &str, &str, &str); 6] = [
-                    ("W", "tile-blue", "Word 文档", "生成 .docx：项目周报、报告、方案、总结等，含标题、表格与排版（python-docx 离线库）。"),
-                    ("P", "tile-orange", "PPT 演示文稿", "生成 .pptx：封面、目录、内容页与数据图表（python-pptx 离线库）。"),
-                    ("X", "tile-green", "Excel 表格", "生成 .xlsx：数据表、汇总、图表与样式（openpyxl 离线库）。"),
+                    ("W", "tile-blue", "Word 文档", "生成 .docx：项目周报、报告、方案、总结等，含标题、正文与表格排版（纯 Rust 写入 OOXML）。"),
+                    ("P", "tile-orange", "PPT 演示文稿", "生成 .pptx：封面、目录、内容页、阶段计划与总结页（纯 Rust 写入 OOXML）。"),
+                    ("X", "tile-green", "Excel 表格", "生成 .xlsx：数据表、筛选与表头样式（纯 Rust 写入 OOXML）。"),
                     (">_", "tile-purple", "脚本 / 终端命令", "在所选工作目录真实执行命令或编译步骤，执行前弹出确认；输出写入日志与报告。"),
                     ("M", "tile-teal", "Markdown 文档", "生成结构化的 Markdown 需求说明/方案文档。"),
                     ("▤", "tile-gray", "文件夹整理", "扫描文件夹顶层文件，按图片/文档/音频/压缩包/代码等分类，确认后移动并生成汇总表。"),
@@ -3021,22 +3099,27 @@ impl Ui {
                 b_reset.connect_clicked(move |_| {
                     let ui_ok = ui_r.clone();
                     let st_ok = st_r.clone();
-                    ui_r.open_simple("重置设置", "将把偏好设置恢复为默认值（保留账号昵称、API 配置、项目、历史记录与对话内容）。是否继续？", vec![
+                    ui_r.open_simple("重置设置", "将把偏好设置恢复为默认值（保留官方登录状态、API 配置、项目、历史记录与对话内容）。是否继续？", vec![
                         SimpleAction { label: "取消".into(), primary: false, action: Some(Rc::new({ let u = ui_r.clone(); let s = st_r.clone(); move || u.open_settings(&s, "数据") })) },
                         SimpleAction { label: "重置".into(), primary: true, action: Some(Rc::new(move || {
                             {
                                 let mut s = st_ok.borrow_mut();
-                                let keep_name = s.data.settings.account_name.clone();
-                                let keep_id = s.data.settings.account_id.clone();
-                                let keep_key = s.data.settings.api_key.clone();
-                                let keep_url = s.data.settings.api_url.clone();
-                                let keep_model = s.data.settings.api_model.clone();
+                                let old = s.data.settings.clone();
                                 let mut def = Settings::default();
-                                def.account_name = keep_name;
-                                def.account_id = keep_id;
-                                def.api_key = keep_key;
-                                def.api_url = keep_url;
-                                def.api_model = keep_model;
+                                // 保留已登录的官方账号会话与 API 配置；不再保留历史遗留的示例昵称。
+                                def.official_cookie = old.official_cookie;
+                                def.official_user_id = old.official_user_id;
+                                def.official_nickname = old.official_nickname;
+                                def.official_device_id = old.official_device_id;
+                                def.official_web_id = old.official_web_id;
+                                def.official_logged_at = old.official_logged_at;
+                                if !def.official_cookie.trim().is_empty() && !def.official_user_id.trim().is_empty() {
+                                    def.account_name = old.account_name;
+                                    def.account_id = old.account_id;
+                                }
+                                def.api_key = old.api_key;
+                                def.api_url = old.api_url;
+                                def.api_model = old.api_model;
                                 s.data.settings = def;
                             }
                             save_state(&st_ok);
@@ -3046,17 +3129,17 @@ impl Ui {
                         })) },
                     ]);
                 });
-                rcard.add(&set_row("↺", "tile-red", "重置所有设置", "恢复默认主题、确认方式、通知、模型偏好等，不会删除历史产物与 API Key。", &b_reset));
+                rcard.add(&set_row("↺", "tile-red", "重置所有设置", "恢复默认主题、确认方式、通知、模型偏好等，不会删除历史产物、官方登录与 API Key。", &b_reset));
             }
             "关于" => {
                 let card = self.add_group("豆包 Linux 原生桌面客户端");
-                let v = label("3.6.1", "set-val");
+                let v = label("3.9.0", "set-val");
                 card.add(&set_row("豆", "tile-blue", "版本", "Rust + GTK3 原生实现（非 Electron、非 WebView、不加载网页）", &v));
                 let a = label("x86_64 · Ubuntu 22.04+", "set-val");
                 card.add(&set_row("芯", "tile-teal", "架构 / 平台", "纯 Rust + 系统 GTK3（libgtk-3-0）与 Noto CJK 字体，无 WebView / Electron", &a));
                 let lx = label("GPL-3.0（程序代码）", "set-val");
-                card.add(&set_row("©", "tile-gray", "许可", "第三方库：gtk-rs(MIT)、ureq(MIT/Apache-2.0)、serde(MIT/Apache-2.0)、python-docx(MIT)、python-pptx(MIT)、openpyxl(MIT)", &lx));
-                let l1 = label("界面：使用 GTK3 原生控件与 CSS 还原 Windows 端豆包布局，包括侧栏、底部输入框、模型面板、产物面板与设置弹窗。\n\n本地任务：由随包安装的 Rust 本地任务引擎 doubao-worker 在后台真实执行（Word / PPT / Excel / Markdown、文件夹整理、终端命令），不依赖 Python，也不加载网页。\n\n云端对话：使用 ureq + rustls 原生 HTTPS 请求调用火山方舟 / OpenAI 兼容接口，API Key 仅保存在本机。\n\n账号与网页：本软件不内嵌网页、不混合账号模式；豆包网页版用系统浏览器打开，官方 Windows 客户端（Wine）是独立软件。云电脑、画布、插件市场、语音/视频通话未接入。", "set-about");
+                card.add(&set_row("©", "tile-gray", "许可", "第三方库：gtk-rs(MIT)、ureq(MIT/Apache-2.0)、rustls、serde(MIT/Apache-2.0)、chrono(MIT)、zip(MIT)、tungstenite(MIT)", &lx));
+                let l1 = label("界面：使用 GTK3 原生控件与 CSS 还原 Windows 端豆包布局，包括侧栏、底部输入框、模型面板、产物面板与设置弹窗。\n\n本地任务：由随包安装的 Rust 本地任务引擎 doubao-worker 在后台真实执行（Word / PPT / Excel / Markdown、文件夹整理、终端命令），纯 Rust 写入 OOXML，不依赖 Python，也不加载网页。\n\n云端对话：使用 ureq + rustls 原生 HTTPS 请求调用火山方舟 / OpenAI 兼容接口，API Key 仅保存在本机。\n\n账号与网页：本软件不内嵌网页、不混合账号模式；豆包网页版用系统浏览器打开，官方 Windows 客户端（Wine）是独立软件。画布助手可单独使用（需本机 Chromium 调试端口）；云电脑、插件市场、语音/视频通话未接入。", "set-about");
                 l1.set_line_wrap(true);
                 l1.set_max_width_chars(72);
                 l1.set_xalign(0.0);
@@ -3071,7 +3154,7 @@ impl Ui {
                 let b_lic = small_button("开源许可说明", false);
                 let ui_l = self.clone();
                 b_lic.connect_clicked(move |_| {
-                    ui_l.open_simple("开源许可", "本程序使用以下开源组件：\n\n• GTK 3 / gtk-rs（MIT）——原生界面控件\n• glib / gdk / pango / cairo（MIT）——窗口、事件、字体与绘图\n• ureq 3（MIT / Apache-2.0）与 rustls（Apache-2.0 / ISC / MIT）——原生 HTTPS 请求\n• serde / serde_json（MIT / Apache-2.0）——设置与历史持久化\n• chrono（MIT / Apache-2.0）——时间格式化\n• libc（MIT / Apache-2.0）——向子进程发送 SIGTERM\n• python-docx、python-pptx、openpyxl（MIT）——离线文档生成\n\n详细许可文本请参见各项目官方仓库。", vec![SimpleAction { label: "关闭".into(), primary: true, action: None }]);
+                    ui_l.open_simple("开源许可", "本程序使用以下开源组件：\n\n• GTK 3 / gtk-rs（MIT）——原生界面控件\n• glib / gdk / pango / cairo（MIT）——窗口、事件、字体与绘图\n• ureq 3（MIT / Apache-2.0）与 rustls（Apache-2.0 / ISC / MIT）——原生 HTTPS 请求\n• serde / serde_json（MIT / Apache-2.0）——设置与历史持久化\n• chrono（MIT / Apache-2.0）——时间格式化\n• libc（MIT / Apache-2.0）——向子进程发送 SIGTERM\n• zip / gdk-pixbuf / image / gif / sha2 / tungstenite / base64（MIT/Apache-2.0）——压缩、图像处理、哈希、WebSocket 与编码\n• OOXML 文档生成由本项目用 Rust 直接写入，不依赖 Python 库\n\n详细许可文本请参见各项目官方仓库。", vec![SimpleAction { label: "关闭".into(), primary: true, action: None }]);
                 });
                 brow.add(&b_update);
                 brow.add(&b_lic);
@@ -3239,6 +3322,7 @@ fn build_welcome(ui: &Rc<Ui>, state: &SharedState) {
         }
         chips.add(&b);
     }
+    chips.show_all();
     ui.welcome_cards_box.attach(&chips, 0, 0, 2, 1);
 
     // 参考官方首页的三条建议任务
@@ -3274,11 +3358,38 @@ fn build_welcome(ui: &Rc<Ui>, state: &SharedState) {
             ui2.focus_prompt();
             ui2.toast("已填入任务描述，按 Enter 或点 ↑ 发送");
         });
+        b.show_all();
         ui.welcome_cards_box.attach(&b, 0, (i + 1) as i32, 2, 1);
     }
-    ui.welcome_cards_box.show_all();
+    show_dynamic(&ui.welcome_cards_box);
 }
 
+fn open_official_login(ui: &Rc<Ui>, state: &SharedState) {
+    let ui2 = ui.clone();
+    let st2 = state.clone();
+    crate::official_login::open_dialog(&ui.window, move |res| {
+        let sync = crate::official_login::sync_to_dock(&res);
+        {
+            let mut stb = st2.borrow_mut();
+            let s = &mut stb.data.settings;
+            s.official_cookie = res.cookie.clone();
+            s.official_user_id = res.user_id.clone();
+            s.official_nickname = res.nickname.clone();
+            s.official_device_id = res.device_id.clone();
+            s.official_web_id = res.web_id.clone();
+            s.official_logged_at = chrono::Utc::now().timestamp();
+            if !res.nickname.trim().is_empty() { s.account_name = res.nickname.clone(); }
+            s.account_id = res.user_id.clone();
+        }
+        save_state(&st2);
+        ui2.refresh_all(&st2);
+        let msg = match sync {
+            Ok(name) => format!("官方账号登录成功：{}（userId {}），已同步到豆包驿站", name, res.user_id),
+            Err(e) => format!("官方账号登录成功（userId {}），同步豆包驿站失败：{}", res.user_id, e),
+        };
+        ui2.toast(&msg);
+    });
+}
 pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
     // window close
     {
@@ -3383,7 +3494,9 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 ui2.toast("已填入 AI 创作示例，修改后按 Enter 发送");
             }
             "cron" => {
-                ui2.toast("原生版未内置定时调度器；可使用系统 cron / systemd timer 或后续版本");
+                let ui3 = ui2.clone();
+                let st3 = st2.clone();
+                crate::cron::open_window(&ui2.window, &st3, &ui3);
             }
             "canvas" => {
                 let _ = crate::canvas::ui::open_window(Some(&ui2.window), crate::canvas::global());
@@ -3399,6 +3512,9 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
             }
             "invite" => {
                 crate::invite::ui::open_window(Some(&ui2.window));
+            }
+            "scanlogin" => {
+                open_official_login(&ui2, &st2);
             }
             "plugins" => {
                 let body = "本原生版内置 6 类本地任务技能，由纯 Rust 本地任务引擎真实执行：\n\nW  Word 文档 — 项目周报、报告、方案、总结（.docx）\nP  PPT 演示文稿 — 封面、目录、内容页（.pptx）\nX  Excel 表格 — 数据表、汇总表（.xlsx）\n>_ 脚本 / 终端 — 在所选目录执行命令，执行前需确认\nM  Markdown — 结构化需求说明 / 方案文档\n▤  文件夹整理 — 分类、确认后移动、生成汇总表\n\n使用方式：直接在输入框描述任务（如“写一份项目周报”），本地引擎会自动识别类型；也可以点输入框下方「技能·插件」快速填入。\n\n官方插件市场需要登录官方账号并加载网页，本原生版未接入；豆包网页版请在系统浏览器打开，官方 Windows 客户端是独立的 Wine 软件包。";
@@ -3426,7 +3542,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                     popup_menu(&ui2, &anchor, PositionType::Right, vec![
                         ("▯", "手机版", "需要官方手机客户端", Rc::new(move || a1.toast("手机版请使用官方手机客户端；本机运行的是 Linux 原生桌面版"))),
                         ("◎", "网页版", "独立网页：用系统浏览器打开", Rc::new(move || { open_web_version(); a2.toast("已在系统浏览器打开豆包网页版（独立网页，不在本软件内嵌）"); })),
-                        ("▣", "电脑版", "当前：Linux 原生版 3.6.1", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.6.1（纯 Rust + GTK3）"))),
+                        ("▣", "电脑版", "当前：Linux 原生版 3.9.0", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.9.0（纯 Rust + GTK3）"))),
                         ("⚙", "开发者", "纯 Rust + GTK3（本地引擎也为 Rust）", Rc::new(move || a4.toast("技术栈：Rust + GTK3 原生界面；Rust 本地任务引擎 doubao-worker；ureq + rustls 原生 HTTPS；无 WebView / Electron / Python"))),
                         ("?", "帮助与反馈", "查看随包使用说明", Rc::new(move || a5.toast("使用说明见安装目录 /usr/share/doc/doubao-desktop/README.md 或交付包内文档"))),
                     ]);
@@ -3499,6 +3615,10 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
         let ui2 = ui.clone();
         let st_acc = state.clone();
         ui.btn_account.connect_clicked(move |_| {
+            let logged = {
+                let s = st_acc.borrow();
+                !s.data.settings.official_cookie.trim().is_empty() && !s.data.settings.official_user_id.trim().is_empty()
+            };
             let u = ui2.clone();
             let u2 = ui2.clone();
             let u3 = ui2.clone();
@@ -3507,15 +3627,21 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
             let u6 = ui2.clone();
             let u7 = ui2.clone();
             let u8 = ui2.clone();
+            let u_login = ui2.clone();
             let s1 = st_acc.clone();
             let s2 = st_acc.clone();
             let s3 = st_acc.clone();
             let s4 = st_acc.clone();
-            popup_menu(&ui2, &ui2.btn_account, PositionType::Top, vec![
-                ("⚙", "设置", "", Rc::new(move || u.open_settings(&s1, "通用"))),
+            let s_login = st_acc.clone();
+            let mut items: Vec<(&str, &str, &str, Rc<dyn Fn()>)> = Vec::new();
+            if !logged {
+                items.push(("▣", "登录官方账号", "二维码扫码或手机号验证码登录", Rc::new(move || open_official_login(&u_login, &s_login))));
+            }
+            items.extend(vec![
+                ("⚙", "设置", "", Rc::new(move || u.open_settings(&s1, "通用")) as Rc<dyn Fn()>),
                 ("◐", "外观设置", "", Rc::new(move || u2.open_settings(&s2, "外观"))),
-                ("☆", "收藏夹", "暂未内置（可在最近列表查看）", Rc::new(move || u3.toast("收藏夹功能暂未内置；可在左侧「最近」查看历史对话"))),
-                ("↻", "检查更新", "当前 3.6.1 本地安装包", Rc::new(move || u4.toast("当前为 3.6.1 本地安装包版本，未接入更新服务器"))),
+                
+                ("↻", "检查更新", "当前 3.9.0 本地安装包", Rc::new(move || u4.toast("当前为 3.9.0 本地安装包版本，未接入更新服务器"))),
                 ("◇", "免费豆包工作", "", Rc::new(move || u5.open_settings(&s3, "订阅"))),
                 ("▤", "订阅", "", Rc::new(move || u6.open_settings(&s4, "订阅"))),
                 ("＋", "账号与网页版", "网页是网页 · 本软件不内嵌官方网页", Rc::new(move || {
@@ -3527,6 +3653,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 })),
                 ("⇥", "退出", "", Rc::new(move || { let w = u8.window.clone(); w.close(); })),
             ]);
+            popup_menu(&ui2, &ui2.btn_account, PositionType::Top, items);
         });
     }
     {
@@ -3807,13 +3934,12 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
         ui.settings_search.connect_changed(move |_| ui2.filter_settings_nav());
     }
     {
-        let ui2 = ui.clone();
-        ui.modal_layer.connect_button_press_event(move |_, _| {
-            ui2.close_modal();
-            glib::Propagation::Stop
-        });
-        ui.settings_panel.connect_button_press_event(|_, _| glib::Propagation::Stop);
-        ui.simple_panel.connect_button_press_event(|_, _| glib::Propagation::Stop);
+        let d = ui.settings_dialog.clone();
+        d.connect_delete_event(|w, _| { w.hide(); glib::Propagation::Stop });
+        d.connect_response(|w, _| w.hide());
+        let d2 = ui.simple_dialog.clone();
+        d2.connect_delete_event(|w, _| { w.hide(); glib::Propagation::Stop });
+        d2.connect_response(|w, _| w.hide());
     }
 
     // global shortcuts
@@ -3823,7 +3949,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
         ui.window.connect_key_press_event(move |_, ev| {
             let key = ev.keyval();
             let ctrl = ev.state().contains(gdk::ModifierType::CONTROL_MASK);
-            if key == gdk::keys::constants::Escape && ui2.modal_layer.get_visible() {
+            if key == gdk::keys::constants::Escape && (ui2.settings_dialog.get_visible() || ui2.simple_dialog.get_visible()) {
                 ui2.close_modal();
                 return glib::Propagation::Stop;
             }

@@ -132,6 +132,18 @@ pub struct Settings {
     pub api_key: String,
     pub api_url: String,
     pub api_model: String,
+    #[serde(default)]
+    pub official_cookie: String,
+    #[serde(default)]
+    pub official_user_id: String,
+    #[serde(default)]
+    pub official_nickname: String,
+    #[serde(default)]
+    pub official_device_id: String,
+    #[serde(default)]
+    pub official_web_id: String,
+    #[serde(default)]
+    pub official_logged_at: i64,
 }
 
 impl Default for Settings {
@@ -155,8 +167,8 @@ impl Default for Settings {
             run_mode: "local".into(),
             plan_mode: false,
             goal_mode: false,
-            account_name: "秉烛夜游".into(),
-            account_id: "user_9xy…".into(),
+            account_name: String::new(),
+            account_id: String::new(),
             model_name: "DeepSeek V4.1 Flash".into(),
             model_reasoning: "高".into(),
             model_context: "300K".into(),
@@ -164,6 +176,12 @@ impl Default for Settings {
             api_key: String::new(),
             api_url: "https://ark.cn-beijing.volces.com/api/v3/chat/completions".into(),
             api_model: "deepseek-v4-1-flash-261214".into(),
+            official_cookie: String::new(),
+            official_user_id: String::new(),
+            official_nickname: String::new(),
+            official_device_id: String::new(),
+            official_web_id: String::new(),
+            official_logged_at: 0,
         }
     }
 }
@@ -241,12 +259,27 @@ pub struct ChatMsg {
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
+pub struct ScheduledTask {
+    pub id: String,
+    pub name: String,
+    pub prompt: String,
+    /// "daily HH:MM"（每天固定时间）或 "every N"（每 N 分钟）
+    pub schedule: String,
+    pub enabled: bool,
+    pub last_run: i64,
+    pub next_run: i64,
+    pub last_status: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
 pub struct AppData {
     pub settings: Settings,
     pub history: Vec<Record>,
     pub projects: Vec<Project>,
     pub active_project: Option<String>,
     pub chat: Vec<ChatMsg>,
+    pub schedules: Vec<ScheduledTask>,
 }
 
 pub fn config_dir() -> PathBuf {
@@ -259,10 +292,17 @@ pub fn state_file() -> PathBuf {
 }
 
 pub fn load_data() -> AppData {
-    match fs::read_to_string(state_file()) {
+    let mut d = match fs::read_to_string(state_file()) {
         Ok(s) => serde_json::from_str::<AppData>(&s).unwrap_or_default(),
         Err(_) => AppData::default(),
+    };
+    // 未登录官方账号时，不保留任何占位/历史账号显示名（修复 v3.8.0 的示例账号残留）。
+    let logged = !d.settings.official_cookie.trim().is_empty() && !d.settings.official_user_id.trim().is_empty();
+    if !logged {
+        d.settings.account_name.clear();
+        d.settings.account_id.clear();
     }
+    d
 }
 
 pub fn save_data(data: &AppData) {

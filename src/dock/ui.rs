@@ -169,7 +169,7 @@ fn run(parent: Option<&Window>, handle: DockHandle) -> Window {
     acc_page.set_margin_top(12); acc_page.set_margin_bottom(10); acc_page.set_margin_start(14); acc_page.set_margin_end(14);
     let acc_bar = hbox(7);
     let btn_add = btn("＋ 添加账号", "primary");
-    let btn_login = btn("浏览器登录", "");
+    let btn_login = btn("官方账号登录", "primary");
     let btn_export = btn("导出备份", "");
     let btn_import = btn("导入备份", "");
     let btn_check_all = btn("刷新全部", "");
@@ -180,7 +180,7 @@ fn run(parent: Option<&Window>, handle: DockHandle) -> Window {
     acc_bar.pack_start(&btn_export, false, false, 0);
     acc_bar.pack_start(&btn_import, false, false, 0);
     acc_page.pack_start(&acc_bar, false, false, 0);
-    acc_page.pack_start(&lab("账号池：独立浏览器登录采集会话（Cookie、请求身份 query），可多账号切换；所有会话仅保存在本机 0600 权限的 dock.json 中。", "dc-meta"), false, false, 0);
+    acc_page.pack_start(&lab("账号池：点击「官方账号登录」使用官方手机端扫码或手机号+短信验证码登录，自动获取会话（Cookie、请求身份参数），可多账号切换；所有会话仅保存在本机 0600 权限的 dock.json 中。", "dc-meta"), false, false, 0);
     let accounts_box = vbox(8);
     accounts_box.set_margin_top(4);
     acc_page.pack_start(&scroll(&accounts_box), true, true, 0);
@@ -420,7 +420,7 @@ fn refresh_accounts(ui: &Ui) {
         (d.accounts.clone(), d.selected_account.clone(), d.settings.bridge_mode.clone())
     };
     if accounts.is_empty() {
-        let empty = lab("还没有账号。点击「添加账号」打开独立浏览器登录并采集会话，或导入账号备份。", "dc-meta");
+        let empty = lab("还没有账号。点击「官方账号登录」使用官方手机端扫码或手机号验证码登录，或导入账号备份。", "dc-meta");
         empty.set_margin_top(30);
         ui.accounts_box.pack_start(&empty, false, false, 0);
     }
@@ -705,7 +705,7 @@ fn open_add_dialog(ui: &Rc<Ui>) {
     let e_ua = Entry::new(); e_ua.set_placeholder_text(Some("Mozilla/5.0 ...")); area.pack_start(&e_ua, false, false, 0);
     area.pack_start(&lab("sec-ch-ua（可选）", "dc-meta"), false, false, 0);
     let e_chua = Entry::new(); area.pack_start(&e_chua, false, false, 0);
-    area.pack_start(&lab("说明：导入时会调用身份接口核验 userId 与昵称；Cookie 仅保存在本机 dock.json（0600）。推荐使用「浏览器登录」自动采集。", "dc-meta"), false, false, 0);
+    area.pack_start(&lab("说明：导入时会调用身份接口核验 userId 与昵称；Cookie 仅保存在本机 dock.json（0600）。推荐使用「官方账号登录」自动获取会话。", "dc-meta"), false, false, 0);
     let row = hbox(7);
     let b_cancel = btn("取消", ""); { let d = dlg.clone(); b_cancel.connect_clicked(move |_| d.close()); }
     let b_ok = btn("导入并核验", "primary");
@@ -730,70 +730,15 @@ fn open_add_dialog(ui: &Rc<Ui>) {
 }
 
 fn open_login_dialog(ui: &Rc<Ui>) {
-    let dlg = Dialog::new();
-    dlg.set_transient_for(Some(&ui.window)); dlg.set_modal(true); dlg.set_title("浏览器登录 · 自动采集豆包工作会话");
-    dlg.set_default_size(600, 310); dlg.style_context().add_class("dc-dlg");
-    let area = dlg.content_area(); area.set_spacing(8); area.set_border_width(12);
-    area.pack_start(&lab("账号名称", "dc-meta"), false, false, 0);
-    let e_name = Entry::new(); e_name.set_placeholder_text(Some("例如：豆包工作号")); area.pack_start(&e_name, false, false, 0);
-    let info = lab("步骤：1) 点击「打开浏览器并登录」；2) 在弹出的独立 Chromium 窗口完成登录；3) 切到豆包「工作」模式并手动发送一条消息（用于采集请求 URL 中的 aid / device_id）；4) 本窗口自动采集 Cookie 与身份并保存。", "dc-meta");
-    info.set_line_wrap(true);
-    area.pack_start(&info, false, false, 0);
-    let status = lab("等待开始…", "dc-ok");
-    area.pack_start(&status, false, false, 0);
-    let row = hbox(7);
-    let b_cancel = btn("取消", ""); { let d = dlg.clone(); b_cancel.connect_clicked(move |_| d.close()); }
-    let b_start = btn("打开浏览器并登录", "primary");
-    {
-        let ui2 = ui.clone(); let ui_h = ui.clone(); let ui3 = ui.clone(); let d = dlg.clone(); let name = e_name.clone(); let status2 = status.clone();
-        let (tx, rx) = mpsc::channel::<Result<st::DockAccount, String>>();
-        let rx_cell = Rc::new(RefCell::new(rx));
-        b_start.connect_clicked(move |_| {
-            let n = name.text().trim().to_string();
-            let nm = if n.is_empty() { "豆包工作账号".to_string() } else { n };
-            match login::start_login(&ui2.handle, &nm) {
-                Ok(s) => {
-                    status2.set_text("已打开登录浏览器。请完成登录，并切到「工作」模式手动发一条消息；正在等待采集…");
-                    let tx2 = tx.clone();
-                    let h = ui_h.handle.clone();
-                    std::thread::spawn(move || {
-                        let mut last_err = String::new();
-                        for _ in 0..150 {
-                            std::thread::sleep(Duration::from_secs(2));
-                            match login::finish_login(&h, &s) {
-                                Ok(a) => { let _ = tx2.send(Ok(a)); return; }
-                                Err(e) => { last_err = e; }
-                            }
-                        }
-                        let _ = tx2.send(Err(format!("登录采集超时：{}", last_err)));
-                    });
-                }
-                Err(e) => { status2.set_text(&format!("无法启动登录浏览器：{}", e)); }
-            }
-        });
-        let status3 = status.clone(); let d2 = dlg.clone(); let ui3 = ui3;
-        gtk::glib::timeout_add_local(Duration::from_millis(350), move || {
-            match rx_cell.borrow().try_recv() {
-                Ok(Ok(a)) => {
-                    status3.set_text(&format!("登录成功：{}（userId {}），已保存会话", a.name, a.user_id));
-                    set_footer(&ui3, &format!("已添加账号：{}", a.name));
-                    d2.close();
-                    refresh_all(&ui3);
-                    gtk::glib::ControlFlow::Break
-                }
-                Ok(Err(e)) => {
-                    status3.set_text(&format!("登录失败/超时：{}", e));
-                    set_footer(&ui3, &e);
-                    gtk::glib::ControlFlow::Break
-                }
-                Err(mpsc::TryRecvError::Empty) => gtk::glib::ControlFlow::Continue,
-                Err(mpsc::TryRecvError::Disconnected) => gtk::glib::ControlFlow::Break,
-            }
-        });
-    }
-    row.pack_end(&b_start, false, false, 0); row.pack_end(&b_cancel, false, false, 0);
-    area.pack_start(&row, false, false, 0);
-    dlg.show_all();
+    let ui2 = ui.clone();
+    crate::official_login::open_dialog(&ui.window, move |res| {
+        let sync = crate::official_login::sync_to_dock(&res);
+        match sync {
+            Ok(name) => set_footer(&ui2, &format!("官方账号登录成功：{}（userId {}），已加入账号池", name, res.user_id)),
+            Err(e) => set_footer(&ui2, &format!("官方账号登录成功（userId {}），但同步账号池失败：{}", res.user_id, e)),
+        }
+        refresh_all(&ui2);
+    });
 }
 
 fn bind_models_page(ui: &Rc<Ui>, btn_sync: Button) {

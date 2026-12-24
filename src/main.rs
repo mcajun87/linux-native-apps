@@ -4,8 +4,10 @@ mod dock;
 mod checkin;
 mod invite;
 mod connect;
+mod cron;
 mod css;
 mod model;
+mod official_login;
 mod ui;
 mod wallpaper;
 
@@ -20,7 +22,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 use ui::Ui;
 
-const APP_VERSION: &str = "3.6.1";
+const APP_VERSION: &str = "3.9.0";
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -122,11 +124,8 @@ fn main() {
         }
     }
     let mode = data.settings.default_open_mode.clone();
-    let open_new = data.settings.open_new_chat_on_start;
-    let initial_view = if open_new || mode == "打开新对话" {
-        View::Welcome
-    } else if let Some(r) = data.history.first() {
-        View::Work(r.id.clone())
+    let initial_view = if mode == "记忆上次" {
+        data.history.first().map(|r| View::Work(r.id.clone())).unwrap_or(View::Welcome)
     } else {
         View::Welcome
     };
@@ -186,6 +185,14 @@ fn main() {
         ui.render_chat(&state, false);
     }
 
+    {
+        let ui2 = ui.clone();
+        let st2 = state.clone();
+        glib::timeout_add_seconds_local(15, move || {
+            cron::tick(&ui2, &st2);
+            glib::ControlFlow::Continue
+        });
+    }
     {
         let ui2 = ui.clone();
         let st2 = state.clone();
