@@ -1,0 +1,209 @@
+{
+  "id": "u2share",
+  "name": "U2Share",
+  "isShow": true,
+  "baseUrls": [
+    "https://u2.dmhy.org/"
+  ],
+  "primaryUrl": "https://u2.dmhy.org/",
+  "siteType": "NexusPHPWeb",
+  "searchCategories": [],
+  "features": {
+    "userProfile": true,
+    "torrentSearch": true,
+    "torrentDetail": true,
+    "download": true,
+    "favorites": true,
+    "downloadHistory": true,
+    "categorySearch": true,
+    "advancedSearch": true,
+    "showCover": false,
+    "nativeDetail": true
+  },
+  "discountMapping": {
+    "FREE": "FREE"
+  },
+  "infoFinder": {
+    "userInfo": {
+      "path": "usercp.php",
+      "rows": {
+        "selector": "table#info_block > span.medium"
+      },
+      "fields": {
+        "userId": {
+          "selector": "a[href^=\"userdetails.php?id=\"]",
+          "attribute": "href",
+          "filter": {
+            "name": "regexp",
+            "args": "id=(\\d+)",
+            "value": "$1"
+          }
+        },
+        "userName": {
+          "selector": "a[href^=\"userdetails.php?id=\"] > b",
+          "attribute": "text"
+        },
+        "ratio": {
+          "selector": "",
+          "attribute": "text",
+          "filter": {
+            "name": "regexp",
+            "args": "分享率:\\s*([^\\s]+)",
+            "value": "$1"
+          }
+        },
+        "upload": {
+          "selector": "",
+          "attribute": "text",
+          "filter": {
+            "name": "regexp",
+            "args": "(上传|上傳)量:\\s*(.*?B)",
+            "value": "$2"
+          }
+        },
+        "download": {
+          "selector": "",
+          "attribute": "text",
+          "filter": {
+            "name": "regexp",
+            "args": "(下载|下載)量:\\s*(.*?B)",
+            "value": "$2"
+          }
+        },
+        "bonus": {
+          "selector": "span.ucoin-notation",
+          "attribute": "text"
+        }
+      }
+    },
+    "passKey": {
+      "path": "usercp.php",
+      "rows": {
+        "selector": "#outer > table > tbody > td:contains('密匙' || '密钥' || 'Passkey') > next"
+      },
+      "fields": {
+        "passKey": {
+          "selector": "span.hidden-click",
+          "attribute": "data-content"
+        }
+      }
+    },
+    "search": {
+      "rows": {
+        "selector": "table.torrents > tbody:nth-child(1) > tr:nth-child"
+      },
+      "fields": {
+        "torrentId": {
+          "selector": "a[href^=\"details.php?id=\"]",
+          "attribute": "href",
+          "filter": {
+            "name": "regexp",
+            "args": "id=(\\d+)",
+            "value": "$1"
+          }
+        },
+        "torrentName": {
+          "selector": "a[href^=\"details.php?id=\"]",
+          "attribute": "text"
+        },
+        "description": {
+          "selector": "table.torrentname > tbody > tr:nth-child(2)  > td:nth-child(1) > *:last-node",
+          "attribute": "text"
+        },
+        "discount": {
+          "selector": "table.torrentname > img[class^=\"pro_\"]",
+          "attribute": "alt"
+        },
+        "discountEndTime": {
+          "selector": "table.torrentname > img[class^=\"pro_\"] > next > time",
+          "attribute": "title",
+          "time": {
+            "format": "yyyy-MM-dd HH:mm:ss",
+            "zone": "+08:00"
+          }
+        },
+        "downloadUrl": {
+          "value": "{baseUrl}/download.php?id={torrentId}&passkey={passKey}&http=1"
+        },
+        "seedersText": {
+          "selector": "td:nth-child(6)",
+          "attribute": "text"
+        },
+        "leechersText": {
+          "selector": "td:nth-child(7)",
+          "attribute": "text"
+        },
+        "sizeText": {
+          "selector": "td:nth-child(5)",
+          "attribute": "text"
+        },
+        "downloadStatus": {
+          "selector": "table.torrentname > tbody > tr > td:nth-child(1) > div[title]",
+          "attribute": "title",
+          "filter": {
+            "name": "regexp",
+            "args": "(\\d+)%",
+            "value": "$1"
+          }
+        },
+        "collection": {
+          "selector": "table.torrentname > tbody > tr > img.bookmark",
+          "attribute": "src"
+        },
+        "isTop": {
+          "selector": "table.torrentname > img[title~=\"置顶|置頂\"]",
+          "attribute": "src"
+        },
+        "createDate": {
+          "selector": "td:nth-child(4) > time[title]",
+          "attribute": "title",
+          "time": {
+            "format": "yyyy-MM-dd HH:mm:ss",
+            "zone": "+08:00"
+          }
+        },
+        "doubanRating": {
+          "selector": "table.torrentname > img[title==\"douban\"] > next",
+          "attribute": "text"
+        },
+        "imdbRating": {
+          "selector": "table.torrentname > a[href~=\"anidb\"] > next",
+          "attribute": "text"
+        }
+      }
+    },
+    "categories": {
+      "path": "usercp.php?action=tracker",
+      "rows": {
+        "selector": "#outer > form > tbody > tr:nth-child(2) > td.rowfollow > table:nth-child(1) > tbody > tr:nth-child"
+      },
+      "fields": {
+        "categoryId": {
+          "selector": "a[href~=\"torrents\\.php.*\"]",
+          "attribute": "href",
+          "filter": {
+            "name": "regexp",
+            "args": "cat=(\\d+)",
+            "value": "$1"
+          }
+        },
+        "categoryName": {
+          "selector": "a[href~=\"torrents\\.php?\"]",
+          "attribute": "text"
+        }
+      }
+    },
+    "detail": {
+      "isBbcode": false,
+      "rows": {
+        "selector": "div#kdescr"
+      }
+    }
+  },
+  "request": {
+    "loginPage": {
+      "path": "/portal.php"
+    }
+  },
+  "logo": "assets/sites_icon/u2share.png"
+}

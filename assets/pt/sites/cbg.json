@@ -1,0 +1,21 @@
+{
+  "id": "cbg",
+  "name": "藏宝阁",
+  "isShow": true,
+  "baseUrls": ["https://cangbao.ge/"],
+  "primaryUrl": "https://cangbao.ge/",
+  "siteType": "NexusPHP",
+  "searchCategories": [],
+  "features": {
+    "userProfile": true,
+    "torrentSearch": true,
+    "torrentDetail": true,
+    "download": true,
+    "favorites": false,
+    "downloadHistory": false,
+    "categorySearch": true,
+    "advancedSearch": true
+  },
+  "discountMapping": {},
+  "logo": "assets/sites_icon/cbg.png"
+}

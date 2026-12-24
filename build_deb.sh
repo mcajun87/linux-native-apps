@@ -2,7 +2,7 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$ROOT/dist}"
-VER="2.0.0"
+VER="3.0.0"
 PKG="fluxdown-native"
 BIN="$ROOT/target/release/$PKG"
 [ -x "$BIN" ] || { echo "请先 cargo build --release --offline"; exit 1; }
@@ -31,7 +31,7 @@ Type=Application
 Name=FluxDown 下载中心
 Name[zh_CN]=FluxDown 下载管理器
 GenericName=Download Manager
-Comment=下载中心合并版：HTTP/FTP/HLS/DASH、yt-dlp 视频、站点抓取、SOCKS5 代理、MCP 工具服务（Linux 原生版）
+Comment=下载中心 + PT 伴侣三合一：HTTP/FTP/HLS/DASH、yt-dlp、站点抓取、PT 站点/种子与做种管理（Linux 原生版）
 Exec=/usr/bin/fluxdown-native
 Icon=fluxdown-native
 Terminal=false
@@ -84,7 +84,7 @@ tar -C "$PSTAGE" -czf "$OUT/${PKG}-${VER}-linux-x64.tar.gz" "$PKG-$VER-linux-x64
 SSTAGE="$(mktemp -d /tmp/fluxdown-src.XXXXXX)"
 SDIR="$SSTAGE/$PKG-$VER"; mkdir -p "$SDIR/src"
 cp "$ROOT/Cargo.toml" "$ROOT/Cargo.lock" "$ROOT/build_deb.sh" "$ROOT/README.md" "$ROOT/使用说明.md" "$ROOT/LICENSE" "$SDIR/"
-cp "$ROOT"/src/*.rs "$SDIR/src/"
+cp -R "$ROOT/src/." "$SDIR/src/"
 cp -r "$ROOT/assets" "$SDIR/assets"
 cat > "$SDIR/.gitignore" <<'GI'
 /target

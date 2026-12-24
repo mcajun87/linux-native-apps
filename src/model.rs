@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-pub const APP_VERSION: &str = "2.0.0";
+pub const APP_VERSION: &str = "3.0.0";
 pub const MAIN_QUEUE_ID: &str = "main";
 pub const LATER_QUEUE_ID: &str = "later";
 

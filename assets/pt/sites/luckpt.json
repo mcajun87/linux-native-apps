@@ -1,0 +1,23 @@
+{
+  "id": "luckpt",
+  "name": "幸运",
+  "isShow": true,
+  "baseUrls": [
+    "https://pt.luckpt.de/"
+  ],
+  "primaryUrl": "https://pt.luckpt.de/",
+  "siteType": "NexusPHP",
+  "searchCategories": [],
+  "features": {
+    "userProfile": true,
+    "torrentSearch": true,
+    "torrentDetail": true,
+    "download": true,
+    "favorites": true,
+    "downloadHistory": true,
+    "categorySearch": true,
+    "advancedSearch": true
+  },
+  "discountMapping": {},
+  "logo": "assets/sites_icon/luckpt.png"
+}

@@ -3,7 +3,7 @@ use crate::events::ProbeInfo;
 use crate::model::{RssItem, Settings};
 
 pub fn fetch_feed(url: &str, settings: &Settings, timeout_secs: u64) -> Result<(Vec<RssItem>, String), String> {
-    let ua = if settings.default_user_agent.trim().is_empty() { "FluxDown/2.0.0" } else { settings.default_user_agent.trim() };
+    let ua = if settings.default_user_agent.trim().is_empty() { "FluxDown/3.0.0" } else { settings.default_user_agent.trim() };
     let client = crate::engine::build_client(settings, ua)?;
     let resp = client.get(url).timeout(std::time::Duration::from_secs(timeout_secs.max(5))).send().map_err(|e| format!("请求失败: {e}"))?;
     let status = resp.status();

@@ -1,0 +1,23 @@
+{
+  "id": "zmpt",
+  "name": "织梦",
+  "isShow": true,
+  "baseUrls": [
+    "https://zmpt.cc/"
+  ],
+  "primaryUrl": "https://zmpt.cc/",
+  "siteType": "NexusPHP",
+  "searchCategories": [],
+  "features": {
+    "userProfile": true,
+    "torrentSearch": true,
+    "torrentDetail": true,
+    "download": true,
+    "favorites": true,
+    "downloadHistory": false,
+    "categorySearch": true,
+    "advancedSearch": true
+  },
+  "discountMapping": {},
+  "logo": "assets/sites_icon/zmpt.png"
+}

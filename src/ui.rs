@@ -25,6 +25,7 @@ thread_local! {
     static ACTIVE_LABEL: RefCell<Option<gtk::Label>> = RefCell::new(None);
     static THEME_BTN: RefCell<Option<gtk::Button>> = RefCell::new(None);
     static SEARCH_ENTRY: RefCell<Option<gtk::Entry>> = RefCell::new(None);
+    static GTK_APP: RefCell<Option<gtk::Application>> = RefCell::new(None);
 }
 
 pub fn bg_sender() -> glib::Sender<BgEvent> {
@@ -44,6 +45,8 @@ pub fn with_app_ret<T: Default, F: FnOnce(&mut App) -> T>(f: F) -> T {
     out
 }
 pub fn main_window() -> Option<gtk::ApplicationWindow> { MAIN_WINDOW.with(|c| c.borrow().clone()) }
+
+pub fn open_pt_window() { GTK_APP.with(|c| { if let Some(app) = c.borrow().as_ref() { crate::pt::ui::open_window(app); } }); }
 
 pub fn refresh_all() {
     if !UI_READY.load(Ordering::SeqCst) { return; }
@@ -97,6 +100,7 @@ pub fn run_app() {
 }
 
 fn build_ui(application: &gtk::Application, rx: glib::Receiver<BgEvent>) {
+    GTK_APP.with(|c| *c.borrow_mut() = Some(application.clone()));
     let window = gtk::ApplicationWindow::builder()
         .application(application)
         .title("FluxDown · 下载，全面加速")

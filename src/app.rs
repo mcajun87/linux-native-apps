@@ -8,7 +8,7 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Page { Downloads, Queues, Rss, Webhooks, Tools, Settings }
+pub enum Page { Downloads, Queues, Rss, Webhooks, Tools, Pt, Settings }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SettingsTab { General, Appearance, Download, Network, Automation, About }
@@ -92,7 +92,7 @@ impl App {
     pub fn set_accent(&mut self, a: AccentScheme) { self.state.settings.accent = a; self.apply_theme_now(); self.persist_now(); }
     pub fn toggle_quick_theme(&mut self) { let dark = !self.theme.dark; self.state.settings.theme_mode = if dark { ThemeModePref::Dark } else { ThemeModePref::Light }; self.state.settings.theme_preset = "auto".into(); self.apply_theme_now(); self.persist_now(); }
 
-    pub fn active_page_name(&self) -> &'static str { match self.page { Page::Downloads => "downloads", Page::Queues => "queues", Page::Rss => "rss", Page::Webhooks => "webhooks", Page::Tools => "tools", Page::Settings => "settings" } }
+    pub fn active_page_name(&self) -> &'static str { match self.page { Page::Downloads => "downloads", Page::Queues => "queues", Page::Rss => "rss", Page::Webhooks => "webhooks", Page::Tools => "tools", Page::Pt => "pt", Page::Settings => "settings" } }
 
     // ─── 任务筛选/排序 ───
     pub fn visible_tasks(&self) -> Vec<DownloadTask> {

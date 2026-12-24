@@ -1,0 +1,24 @@
+{
+  "id": "afun",
+  "name": "AFUN",
+  "isShow": true,
+  "baseUrls": [
+    "https://www.ptlover.cc/"
+  ],
+  "primaryUrl": "https://www.ptlover.cc/",
+  "siteType": "NexusPHPWeb",
+  "searchCategories": [],
+  "features": {
+    "userProfile": true,
+    "torrentSearch": true,
+    "torrentDetail": true,
+    "download": true,
+    "favorites": true,
+    "downloadHistory": true,
+    "categorySearch": true,
+    "advancedSearch": true,
+    "nativeDetail": true
+  },
+  "discountMapping": {},
+  "logo": "assets/sites_icon/afun.png"
+}

@@ -14,6 +14,7 @@ mod theme;
 mod app;
 mod views;
 mod ui;
+mod pt;
 #[cfg(test)]
 mod tests;
 

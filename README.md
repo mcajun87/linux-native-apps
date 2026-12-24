@@ -1,11 +1,11 @@
-# fluxdown-native · FluxDown 下载中心 Linux 原生版 2.0.0
+# fluxdown-native · FluxDown 下载中心 Linux 原生版 3.0.0
 
-> 按上游 [zerx-lab/FluxDown](https://github.com/zerx-lab/FluxDown)（commit `756df3a`，AGPL-3.0）源码语义，使用 **纯 Rust + GTK3** 重做的 Linux 桌面下载中心；**2.0.0 合并版**并入 `download-manager-native`、`qwdownload-native`、`sluice-native`、`lensing-native`、`htdlp-native` 五个下载器分支，统一为一个软件、一个分支。  
+> 按上游 [zerx-lab/FluxDown](https://github.com/zerx-lab/FluxDown)（commit `756df3a`，AGPL-3.0）源码语义，使用 **纯 Rust + GTK3** 重做的 Linux 桌面下载中心；**3.0.0 三合一合并版**并入 `ptmate-native`、`lensing-native`（以及此前已合并的 download-manager / qwdownload / sluice / htdlp），把 FluxDown 下载引擎、PT 站点/种子/做种管理与 Lensing 协议能力统一为一个软件、一个分支 `fluxdown-native`。  
 > 无 Electron、无 WebView / WebKit、无 Python、无网页壳；全部界面由 GTK3 原生控件绘制，下载引擎、队列、RSS、Webhook、DASH、站点抓取、MCP 均为 Rust 实现。
 
 | 项目 | 说明 |
 | --- | --- |
-| 版本 | 2.0.0（下载器六合一合并版：FluxDown + download-manager + qwdownload + sluice + lensing + htdlp） |
+| 版本 | 3.0.0（三合一合并版：FluxDown 下载引擎 + PT Mate + Lensing，并保留此前下载器合并能力） |
 | 技术栈 | Rust 2021 + GTK3（gtk-rs 0.18）/ reqwest 0.12(rustls) / tokio 风格的线程分段引擎 / serde / aes-cbc / hmac-sha256 / sha2 / sha1 / md-5 / chrono / regex |
 | 平台 | Linux x86_64（deb / 便携包 / 源码包） |
 | 许可 | AGPL-3.0-only（随上游） |
@@ -13,6 +13,8 @@
 | 本仓库分支 | `fluxdown-native`（属于 `mcajun87/linux-native-apps`） |
 
 ## 功能一览
+
+- **PT 伴侣（并入自 ptmate-native，3.0.0）**：左侧导航「PT 伴侣」进入并打开原生面板；内置 41 个 PT 站点预设与 M-Team/NexusPHP/Unit3D/Gazelle 等适配器，支持首页/多站点聚合搜索、分类标签筛选、种子详情/收藏/下载、qBittorrent v2 / Transmission RPC / ruTorrent 任务管理、Cookie Cloud 本地 AES 解密同步、WebDAV 备份恢复。
 
 - **HTTP / HTTPS 多连接下载**：HEAD/Range 探测大小与 `Accept-Ranges`；预分配文件后按连接数分段并行下载；空闲连接（worker）在任务进行中自动参加最慢分段的「后半段」实现**运行期动态拆分 / 慢段接管**；连接中断自动重试、不可续传时明确标记失败；支持自定义 `User-Agent`、保存目录与文件名。
 - **单流降级**：服务器不支持 Range 或大小未知时自动回退单流下载；进度、速度实时刷新。

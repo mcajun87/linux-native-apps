@@ -164,7 +164,7 @@ pub fn build_nav(app: &App) -> gtk::Widget {
         if let Some(bd) = badge { let bl = lbl(&bd, &["nav-badge"]); h.pack_end(&bl, false, false, 0); }
         b.add(&h);
         b.set_tooltip_text(Some(label));
-        b.connect_clicked(move |_| { with_app(|a| { a.page = page; }); refresh_all(); });
+        b.connect_clicked(move |_| { with_app(|a| { a.page = page; }); if page == Page::Pt { crate::ui::open_pt_window(); } refresh_all(); });
         rail.pack_start(&b, false, false, 0);
     };
     let active = app.active_count();
@@ -174,6 +174,7 @@ pub fn build_nav(app: &App) -> gtk::Widget {
     if app.state.settings.show_rss_nav { add_nav(&rail, "◉", "RSS 订阅", Page::Rss, if !app.state.rss_feeds.is_empty() { Some(app.state.rss_feeds.len().to_string()) } else { None }); }
     if app.state.settings.show_webhooks_nav { add_nav(&rail, "⌁", "Webhooks", Page::Webhooks, if !app.state.webhooks.is_empty() { Some(app.state.webhooks.len().to_string()) } else { None }); }
     add_nav(&rail, "◎", "站点抓取", Page::Tools, None);
+    add_nav(&rail, "◈", "PT 伴侣", Page::Pt, None);
     let sep = gtk::Separator::new(Orientation::Horizontal); sep.set_margin_top(8); sep.set_margin_bottom(8); rail.pack_start(&sep, false, false, 0);
     add_nav(&rail, "⚙", "设置", Page::Settings, None);
     rail.pack_start(&spacer(true), true, true, 0);
@@ -210,6 +211,7 @@ pub fn build_content(app: &App) -> gtk::Widget {
         Page::Rss => page_rss(app),
         Page::Webhooks => page_webhooks(app),
         Page::Tools => page_tools(app),
+        Page::Pt => page_pt(app),
         Page::Settings => page_settings(app),
     }
 }
@@ -836,10 +838,32 @@ fn page_webhooks(app: &App) -> gtk::Widget {
 fn event_label(e: &str) -> &'static str { match e { "task.started" => "任务开始", "task.completed" => "任务完成", "task.failed" => "任务失败", "ping" => "测试", _ => "事件" } }
 
 // ═════════════════════════ 站点抓取与合并工具页 ═════════════════════════
+
+fn page_pt(_app: &App) -> gtk::Widget {
+    let root = gtk::Box::new(Orientation::Vertical, 12);
+    root.set_margin_start(20); root.set_margin_end(20); root.set_margin_top(16); root.set_margin_bottom(20);
+    root.pack_start(&page_header("PT 伴侣 · 私有站点与做种管理", "3.0.0 三合一合并版：FluxDown 下载引擎 + PT Mate 站点/种子/下载器管理 + Lensing 协议与抓取能力，同一软件、同一分支"), false, false, 0);
+    let (card, body) = settings_card("PT Mate（并入自 ptmate-native）", "私有 PT 站点聚合搜索、种子详情与下载、qBittorrent v2 / Transmission RPC / ruTorrent 任务管理、Cookie Cloud 同步、WebDAV 备份恢复；内置 41 个站点预设与多站点适配器。");
+    let row = gtk::Box::new(Orientation::Horizontal, 8);
+    let open = btn("打开 PT 伴侣面板", &["primary-btn"]); open.connect_clicked(|_| { crate::ui::open_pt_window(); refresh_all(); });
+    row.pack_start(&open, false, false, 0);
+    row.pack_start(&lbl("独立窗口共享当前应用进程，可同时管理下载任务与 PT 站点", &["small", "muted"]), false, false, 0);
+    body.pack_start(&row, false, false, 0);
+    root.pack_start(&card, false, false, 0);
+    let (c2, b2) = settings_card("合并能力总览", "");
+    for line in [
+        "• FluxDown 原生：HTTP/HTTPS 动态分段、慢段接管、断点续传、FTP、HLS/m3u8 AES-128、DASH/MPD、yt-dlp、站点抓取、RSS、Webhook、校验值、队列/限速与命令行。",
+        "• PT Mate 原生：41 站点预设、M-Team/NexusPHP/Unit3D/Gazelle 等适配、首页/聚合搜索、种子详情与收藏、下载器任务管理、Cookie Cloud、WebDAV 备份。",
+        "• Lensing 原生：多连接分段、HLS/DASH 与 ffmpeg 合流、FTP、站点抓取/通配批量、HTTP API 与诊断等能力由 FluxDown 2.x 内核承接，本版继续统一到同一入口。",
+    ] { b2.pack_start(&wrap_lbl(line, &["small"], 92), false, false, 0); }
+    root.pack_start(&c2, false, false, 0);
+    root.upcast()
+}
+
 fn page_tools(app: &App) -> gtk::Widget {
     let root = gtk::Box::new(Orientation::Vertical, 12);
     root.set_margin_start(20); root.set_margin_end(20); root.set_margin_top(16); root.set_margin_bottom(20);
-    root.pack_start(&page_header("Download Center · 站点抓取与工具箱", "FluxDown 2.0.0 合并版：原生 HTTP/FTP/HLS + DASH/MPD + yt-dlp 视频 + 站点抓取 + SOCKS5 代理 + MCP 工具服务 + A–M 兼容引擎入口"), false, false, 0);
+    root.pack_start(&page_header("Download Center · 站点抓取与工具箱", "FluxDown 3.0.0 三合一合并版：原生 HTTP/FTP/HLS + DASH/MPD + yt-dlp 视频 + 站点抓取 + SOCKS5 代理 + MCP 工具服务 + A–M 兼容引擎入口"), false, false, 0);
 
     let (gcard, gbody) = settings_card("站点抓取 / 通配符批量下载（并入自 lensing-native）", "同站 BFS 抓取 HTML 中的 href/src 链接，按扩展名过滤资源并镜像保存到本地目录；默认仅抓取资源文件，页面上限 60、文件上限 200。");
     let grid = gtk::Grid::new(); grid.set_column_spacing(12); grid.set_row_spacing(9);
@@ -883,7 +907,7 @@ fn page_tools(app: &App) -> gtk::Widget {
     ybody.pack_start(&wrap_lbl("可执行文件路径可在 设置→下载 中修改；Linux 可安装 yt-dlp 与 ffmpeg（DASH 双轨合并同样使用 ffmpeg -c copy）。", &["tiny", "muted"], 90), false, false, 0);
     root.pack_start(&ycard, false, false, 0);
 
-    let (mcard, mbody) = settings_card("2.0.0 合并能力总览（一个分支 · 一个软件）", "");
+    let (mcard, mbody) = settings_card("3.0.0 三合一合并能力总览（一个分支 · 一个软件）", "");
     for line in [
         "• FluxDown 原生能力（保留）：HTTP/HTTPS 动态分段、慢段接管、断点续传、FTP、HLS/m3u8 AES-128、命名队列、三级限速、RSS、Webhook、校验值、TXT 导出、主题、CLI。",
         "• download-manager-native：多线程分段 HTTP / 断点续传 / 任务队列，已由 FluxDown 原生引擎完整覆盖；其 IDM 风格入口并入 QW 兼容引擎 M·IDM。",
@@ -1133,7 +1157,7 @@ fn build_settings_about(app: &App, root: &gtk::Box) {
     let hv = gtk::Box::new(Orientation::Vertical, 5); hv.set_hexpand(true);
     hv.pack_start(&lbl("FluxDown 下载中心 · Linux 原生版", &["page-title"]), false, false, 0);
     hv.pack_start(&lbl(&format!("{} · 纯 Rust + GTK3 · 按 zerx-lab/FluxDown 源码语义重做", APP_VERSION), &["bold", "accent-text"]), false, false, 0);
-    hv.pack_start(&wrap_lbl("Downloads, Supercharged. 2.0.0 合并版下载中心：以 FluxDown 为底座，合并 download-manager-native、qwdownload-native、sluice-native、lensing-native、htdlp-native——动态分段 HTTP/FTP/HLS/DASH、yt-dlp 视频、站点抓取、SOCKS5/系统代理、A–M 兼容引擎、剪贴板监听与 MCP 工具服务。界面全部由 GTK3 原生控件绘制，不含 Electron / WebView / WebKit / Python / 网页壳。", &["small", "muted"], 88), false, false, 0);
+    hv.pack_start(&wrap_lbl("Downloads, Supercharged. 3.0.0 三合一合并版下载中心：以 FluxDown 为底座，合并 download-manager-native、qwdownload-native、sluice-native、lensing-native、htdlp-native——动态分段 HTTP/FTP/HLS/DASH、yt-dlp 视频、站点抓取、SOCKS5/系统代理、合并 PT Mate（41 站点预设、聚合搜索、qBittorrent/Transmission/ruTorrent、Cookie Cloud、WebDAV）。界面全部由 GTK3 原生控件绘制，不含 Electron / WebView / WebKit / Python / 网页壳。", &["small", "muted"], 88), false, false, 0);
     let tags = gtk::Box::new(Orientation::Horizontal, 6);
     for t in ["AGPL-3.0", "无 Electron", "无 WebView", "无 Python", "本地优先", "无遥测"] { tags.pack_start(&lbl(t, &["tag", "cat-chip"]), false, false, 0); }
     hv.pack_start(&tags, false, false, 0);
@@ -1154,7 +1178,7 @@ fn build_settings_about(app: &App, root: &gtk::Box) {
         "• 剧集分组：移植上游 series_title 正则与字幕/视频后缀处理，使用上游测试夹具 series_title_cases.json 全量校验通过。",
         "• 主题：内置调色板对齐上游 crates/theme（默认深/浅、午夜蓝、Nord、暖阳浅色、石墨、石墨·纸面）与四强调色；明暗模式支持跟随系统。",
         "• 图标：文件类型图标采用上游 assets/icon-packs/thunder，Logo 采用上游 assets/logo/fluxdown_logo.png。",
-        "• 2.0.0 合并：DASH/MPD 原生引擎与站点抓取（lensing-native）、yt-dlp 视频引擎与 m3u8dl:// 协议（htdlp-native）、A–M 兼容引擎入口与剪贴板监听（qwdownload-native）、SOCKS5/系统代理与 MCP stdio 服务（sluice-native）、多线程分段核心（download-manager-native，已由原生引擎覆盖）。",
+        "• 3.0.0 三合一：FluxDown 下载引擎 + PT Mate（并入 ptmate-native 站点/种子/下载器/CookieCloud/WebDAV）+ Lensing（并入 lensing-native DASH/MPD、FTP、站点抓取等），yt-dlp 视频引擎与 m3u8dl:// 协议（htdlp-native）、A–M 兼容引擎入口与剪贴板监听（qwdownload-native）、SOCKS5/系统代理与 MCP stdio 服务（sluice-native）、多线程分段核心（download-manager-native，已由原生引擎覆盖）。",
     ] { body.pack_start(&wrap_lbl(line, &["small"], 92), false, false, 0); }
     root.pack_start(&card, false, false, 0);
 

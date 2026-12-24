@@ -1,0 +1,25 @@
+{
+  "id": "piggo",
+  "name": "猪猪",
+  "primaryUrl": "https://piggo.me/",
+  "baseUrls": [
+    "https://piggo.me/"
+  ],
+  "siteType": "PigGo",
+  "logo": "assets/sites_icon/piggo.png",
+  "searchCategories": [],
+  "features": {
+    "userProfile": true,
+    "torrentSearch": true,
+    "torrentBrowse": true,
+    "torrentDetail": true,
+    "download": true,
+    "favorites": false,
+    "downloadHistory": false,
+    "categorySearch": true,
+    "advancedSearch": false,
+    "showCover": true,
+    "commentDetail": false,
+    "nativeDetail": true
+  }
+}
