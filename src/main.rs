@@ -8,6 +8,7 @@
 mod browser;
 mod fusion;
 mod usage;
+mod agent;
 
 use gtk::prelude::*;
 use gtk::{Align, Box as GBox, Button, CheckButton, ComboBoxText, Entry, FileChooserAction,
@@ -20,10 +21,10 @@ use std::path::PathBuf;
 use std::os::unix::fs::PermissionsExt;
 use std::process::Command;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
-const VERSION: &str = "6.1.1";
+const VERSION: &str = "7.0.0";
 
 fn home_dir() -> PathBuf { PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/home/user".into())) }
 fn cfg_dir() -> PathBuf { home_dir().join(".config/deepseek-harness-native") }
@@ -59,7 +60,7 @@ fn d_base() -> String { "https://api.deepseek.com".into() }
 fn d_model() -> String { "deepseek-chat".into() }
 fn d_ws() -> String { std::env::var("HOME").unwrap_or_else(|_| "/home/user".into()) }
 fn d_true() -> bool { true }
-fn d_perm() -> String { "完全权限".into() }
+fn d_perm() -> String { "审批执行".into() }
 fn d_mode() -> String { "标准模式".into() }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -72,11 +73,17 @@ struct Config {
     #[serde(default = "d_perm")] permission: String,
     #[serde(default = "d_mode")] mode: String,
     #[serde(default = "d_true")] memory_enabled: bool,
+    #[serde(default)] use_account: bool,
+    #[serde(default)] account_token: String,
+    #[serde(default)] account_name: String,
+    #[serde(default)] account_contact: String,
+    #[serde(default)] account_models: Vec<(String, String)>,
 }
 impl Default for Config {
     fn default() -> Self {
         Config { api_key: std::env::var("DEEPSEEK_API_KEY").unwrap_or_default(), base_url: d_base(), model: d_model(),
-                 workspace: d_ws(), workspaces: vec![d_ws()], permission: d_perm(), mode: d_mode(), memory_enabled: true }
+                 workspace: d_ws(), workspaces: vec![d_ws()], permission: "审批执行".into(), mode: d_mode(), memory_enabled: true,
+                 use_account: false, account_token: String::new(), account_name: String::new(), account_contact: String::new(), account_models: Vec::new() }
     }
 }
 fn load_cfg() -> Config {
@@ -94,6 +101,7 @@ struct Msg {
     #[serde(default)] thought: String,
     #[serde(default)] error: String,
     #[serde(default)] code: String,
+    #[serde(default)] trace: String,
 }
 #[derive(Clone, Serialize, Deserialize)]
 struct Session {
@@ -123,6 +131,7 @@ fn model_display(m: &str) -> String {
     match m {
         "deepseek-chat" | "DeepSeek-V4.1-Flash High" => "DeepSeek-V4.1-Flash High".into(),
         "deepseek-reasoner" | "DeepSeek-V4.1-Thinking High" => "DeepSeek-V4.1-Thinking High".into(),
+        "deepseek-flash" => "DeepSeek-V4.1-Flash-1214".into(),
         "dsh-agent" => "dsh-agent".into(),
         other => other.into(),
     }
@@ -384,6 +393,8 @@ struct App {
     usage_pending: Arc<Mutex<Option<usage::UsageSnapshot>>>,
     state_text: RefCell<String>, busy: RefCell<bool>,
     pending: Arc<Mutex<Option<Result<(String, String), (String, String)>>>>,
+    agent_events: Arc<Mutex<Option<mpsc::Receiver<agent::AgentEvent>>>>,
+    account_lbl: Label,
 }
 
 impl App {
@@ -540,6 +551,10 @@ impl App {
                         let th = lbl(&m.thought, "think"); th.set_line_wrap(true); th.set_line_wrap_mode(gtk::pango::WrapMode::WordChar);
                         th.set_max_width_chars(88); th.set_xalign(0.0); th.set_halign(Align::Start); v.pack_start(&th, false, false, 0);
                     }
+                    if !m.trace.is_empty() {
+                        let tr = lbl(&format!("工具调用\n{}", m.trace), "think"); tr.set_line_wrap(true); tr.set_line_wrap_mode(gtk::pango::WrapMode::WordChar);
+                        tr.set_max_width_chars(88); tr.set_xalign(0.0); tr.set_halign(Align::Start); v.pack_start(&tr, false, false, 0);
+                    }
                     if !m.content.is_empty() {
                         let a = lbl(&m.content, "assistant"); a.set_line_wrap(true); a.set_line_wrap_mode(gtk::pango::WrapMode::WordChar);
                         a.set_max_width_chars(88); a.set_xalign(0.0); a.set_halign(Align::Start); a.set_selectable(true); v.pack_start(&a, false, false, 0);
@@ -630,16 +645,25 @@ impl App {
     fn open_model_menu(&self, btn: &Button) {
         let pop = Popover::new(None::<&gtk::Widget>); pop.set_relative_to(Some(btn)); pop.style_context().add_class("pop");
         let vb = GBox::new(Orientation::Vertical, 2);
-        let cur = self.cfg.borrow().model.clone();
+        let cfg = self.cfg.borrow().clone();
         let ap = self as *const App as usize;
-        for (_id, label) in [("deepseek-chat", "DeepSeek-V4.1-Flash High"), ("deepseek-reasoner", "DeepSeek-V4.1-Thinking High"), ("deepseek-chat", "deepseek-chat"), ("deepseek-reasoner", "deepseek-reasoner"), ("dsh-agent", "dsh-agent")] {
-            let b = Button::with_label(label);
-            let is_active = cur == label;
-            if is_active { b.style_context().add_class("active"); }
+        let mut entries: Vec<(String, String)> = vec![
+            ("deepseek-chat".into(), "DeepSeek-V4.1-Flash High · API".into()),
+            ("deepseek-reasoner".into(), "DeepSeek-V4.1-Thinking High · API".into()),
+            ("dsh-agent".into(), "dsh-agent · 本机官方 dsh CLI".into()),
+        ];
+        if !cfg.account_models.is_empty() {
+            for (id, name) in &cfg.account_models { entries.push((id.clone(), format!("{} · 官方账号", name))); }
+        } else if cfg.use_account && !cfg.account_token.is_empty() {
+            entries.push(("deepseek-flash".into(), "DeepSeek-V4.1-Flash-1214 · 官方账号".into()));
+        }
+        for (id, label) in entries {
+            let b = Button::with_label(&label);
+            if cfg.model == id { b.style_context().add_class("active"); }
             let pop2 = pop.clone(); let ap2 = ap;
             b.connect_clicked(move |_| {
                 let app = unsafe { &*(ap2 as *const App) };
-                app.cfg.borrow_mut().model = label.to_string(); app.persist_cfg(); app.update_model_btn(); app.update_footer();
+                app.cfg.borrow_mut().model = id.clone(); app.persist_cfg(); app.update_model_btn(); app.update_footer();
                 pop2.popdown();
             });
             vb.pack_start(&b, false, false, 0);
@@ -651,7 +675,7 @@ impl App {
         let vb = GBox::new(Orientation::Vertical, 2);
         let cur = self.cfg.borrow().permission.clone();
         let ap = self as *const App as usize;
-        for p in ["完全权限", "仅询问", "只读"] {
+        for p in ["审批执行", "只读", "完全权限"] {
             let b = Button::with_label(p); if cur == p { b.style_context().add_class("active"); }
             let pop2 = pop.clone(); let ap2 = ap;
             b.connect_clicked(move |_| { let app = unsafe { &*(ap2 as *const App) }; app.cfg.borrow_mut().permission = p.to_string(); app.persist_cfg(); app.update_model_btn(); pop2.popdown(); });
@@ -691,7 +715,7 @@ impl App {
             let mut ss = self.sessions.borrow_mut();
             let s = &mut ss[idx];
             if s.title == "新对话" { s.title = text.chars().take(18).collect(); }
-            s.messages.push(Msg { role: "user".into(), content: text.clone(), thought: String::new(), error: String::new(), code: String::new() });
+            s.messages.push(Msg { role: "user".into(), content: text.clone(), thought: String::new(), error: String::new(), code: String::new(), trace: String::new() });
         }
         let low = text.to_lowercase();
         if (text.starts_with("记住") || low.starts_with("remember")) && !text.contains("不要记住") {
@@ -699,98 +723,118 @@ impl App {
             ms.push(MemItem { text: text.clone(), created: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string() });
             save_json(&memory_path(), &*ms);
         }
+        let cfg = self.cfg.borrow().clone();
+        let history: Vec<agent::ChatMsg> = self.cur_session().messages.iter().map(|m| agent::ChatMsg { role: m.role.clone(), content: m.content.clone(), thought: m.thought.clone(), error: m.error.clone() }).collect();
+        let memories: Vec<String> = self.memories.borrow().iter().map(|m| m.text.clone()).collect();
+        // 为流式输出先插入占位助手消息
+        {
+            let mut ss = self.sessions.borrow_mut();
+            ss[idx].messages.push(Msg { role: "assistant".into(), content: String::new(), thought: String::new(), error: String::new(), code: String::new(), trace: String::new() });
+        }
         self.persist_sessions(); self.rebuild_sidebar(); self.refresh_chat(); self.update_footer();
         self.switch_tab("chat");
-        let cfg = self.cfg.borrow().clone();
-        let history = self.cur_session().messages.clone();
-        let memories: Vec<String> = self.memories.borrow().iter().map(|m| m.text.clone()).collect();
         *self.state_text.borrow_mut() = "生成中…".into();
         self.update_footer();
         *self.busy.borrow_mut() = true;
-        let pending = self.pending.clone(); pending.lock().unwrap().take();
+        let acfg = agent::AgentConfig {
+            api_key: cfg.api_key.clone(), base_url: cfg.base_url.clone(), model: cfg.model.clone(), workspace: cfg.workspace.clone(),
+            permission: cfg.permission.clone(), mode: cfg.mode.clone(), memory_enabled: cfg.memory_enabled,
+            use_account: cfg.use_account, account_token: cfg.account_token.clone(), account_name: cfg.account_name.clone(), account_models: cfg.account_models.clone(),
+        };
+        let model = cfg.model.clone();
+        let (tx, rx) = mpsc::channel::<agent::AgentEvent>();
+        *self.agent_events.lock().unwrap() = Some(rx);
         std::thread::spawn(move || {
-            let res: Result<(String, String), (String, String)> = if model_api_id(&cfg.model) == "dsh-agent" {
-                let out = Command::new("dsh").args(["--profile", "headless", "--", &text]).current_dir(&cfg.workspace).env("LC_ALL", "C").output();
-                match out {
-                    Ok(o) => {
-                        let s = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
-                        if o.status.success() { Ok((s.trim().to_string(), String::new())) }
-                        else { Err((format!("dsh 退出码 {:?}", o.status.code()), "DSH_ERROR".into())) }
+            let emit_tx = tx.clone();
+            let emit = move |ev: agent::AgentEvent| { let _ = emit_tx.send(ev); };
+            let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| agent::run_agent(acfg, &history, memories, &emit)));
+            let ev = match res {
+                Ok(Ok((content, thought, new_mem))) => {
+                    if !new_mem.is_empty() {
+                        let mut ms = load_json::<Vec<MemItem>>(&memory_path());
+                        for t in new_mem { if !ms.iter().any(|m| m.text == t) { ms.push(MemItem { text: t, created: chrono::Local::now().format("%Y-%m-%d %H:%M").to_string() }); } }
+                        save_json(&memory_path(), &ms);
                     }
-                    Err(e) => Err((format!("未找到 dsh：{}。可在设置页一键安装官方 @deepseek-ai/dsh（需要 Node.js 24.22.3+）。", e), "DSH_NOT_FOUND".into())),
+                    agent::AgentEvent::Finished { content, thought, error: String::new(), code: String::new() }
                 }
-            } else if cfg.api_key.trim().is_empty() {
-                Err(("尚未配置 DeepSeek API Key。请在「设置」中填入 API Key，或将模型切到 dsh-agent 使用本地官方 dsh 后端。".into(), "NOT_CONFIGURED".into()))
-            } else {
-                let url = format!("{}/chat/completions", cfg.base_url.trim_end_matches('/'));
-                let mut msgs: Vec<serde_json::Value> = Vec::new();
-                let mut sys: Vec<String> = Vec::new();
-                if cfg.memory_enabled && !memories.is_empty() {
-                    sys.push(format!("以下是用户的长期记忆，请在合适时使用：\n{}", memories.iter().map(|m| format!("- {}", m)).collect::<Vec<_>>().join("\n")));
+                Ok(Err((msg, code))) => {
+                    let friendly = if code == "ACCOUNT_QUOTA" { "当前请求的额度已用尽".to_string() } else { msg };
+                    agent::AgentEvent::Finished { content: String::new(), thought: String::new(), error: friendly, code }
                 }
-                if cfg.permission == "只读" { sys.push("当前权限为只读：只做分析与建议，不要输出将直接执行的修改命令。".into()); }
-                if cfg.mode == "规划模式" { sys.push("当前为规划模式：先给出分步计划，再给出关键说明。".into()); }
-                if !sys.is_empty() { msgs.push(serde_json::json!({"role": "system", "content": sys.join("\n\n")})); }
-                for m in history.iter() {
-                    if m.role == "user" { msgs.push(serde_json::json!({"role": "user", "content": m.content})); }
-                    else if m.error.is_empty() && !m.content.is_empty() { msgs.push(serde_json::json!({"role": "assistant", "content": m.content})); }
-                }
-                let body = serde_json::json!({"model": model_api_id(&cfg.model), "messages": msgs, "stream": false});
-                let ag: ureq::Agent = ureq::Agent::config_builder().timeout_global(Some(Duration::from_secs(180)))
-                    .http_status_as_error(false).user_agent("deepseek-harness-native/6.0 (Linux; Rust GTK3)").build().into();
-                match ag.post(&url).header("Authorization", &format!("Bearer {}", cfg.api_key.trim()))
-                    .header("Content-Type", "application/json").send(serde_json::to_string(&body).unwrap_or_default()) {
-                    Ok(mut res) => {
-                        let status = res.status().as_u16();
-                        let t = res.body_mut().read_to_string().unwrap_or_default();
-                        let v: serde_json::Value = serde_json::from_str(&t).unwrap_or(serde_json::Value::Null);
-                        let err_obj = v.get("error");
-                        if err_obj.map(|x| !x.is_null()).unwrap_or(false) {
-                            let obj = err_obj.unwrap();
-                            let raw_code = obj.get("code").and_then(|x| x.as_str()).or_else(|| obj.get("type").and_then(|x| x.as_str())).unwrap_or("API_ERROR").to_string();
-                            let code = if raw_code.to_uppercase().contains("QUOTA") { "ACCOUNT_QUOTA".to_string() } else { raw_code };
-                            let raw_msg = obj.get("message").and_then(|x| x.as_str()).unwrap_or("请求失败").to_string();
-                            let friendly = if code.to_uppercase().contains("QUOTA") || status == 402 || status == 429 { "当前请求的额度已用尽".to_string() } else { raw_msg };
-                            Err((friendly, if code == "API_ERROR" && status == 402 { "ACCOUNT_QUOTA".into() } else { code }))
-                        } else if status < 200 || status >= 300 {
-                            let friendly = if status == 402 || status == 429 { "当前请求的额度已用尽".into() } else { format!("请求失败（HTTP {}）", status) };
-                            Err((friendly, if status == 402 { "ACCOUNT_QUOTA".into() } else { format!("HTTP_{}", status) }))
-                        } else {
-                            let msg = &v["choices"][0]["message"];
-                            let content = msg["content"].as_str().unwrap_or("").to_string();
-                            let thought = msg["reasoning_content"].as_str().unwrap_or("").to_string();
-                            if content.is_empty() && thought.is_empty() { Err(("API 返回内容为空".into(), "EMPTY_RESPONSE".into())) } else { Ok((content, thought)) }
-                        }
-                    }
-                    Err(e) => {
-                        let es = e.to_string();
-                        if es.contains("402") || es.contains("429") { Err(("当前请求的额度已用尽".into(), "ACCOUNT_QUOTA".into())) }
-                        else { Err((format!("请求失败：{}（可检查网络 / Base URL / API Key）", e), "NETWORK".into())) }
-                    }
-                }
+                Err(_) => agent::AgentEvent::Finished { content: String::new(), thought: String::new(), error: "本机代理线程异常退出".into(), code: "AGENT_PANIC".into() },
             };
-            *pending.lock().unwrap() = Some(res);
+            let _ = tx.send(ev);
         });
         let ap = self as *const App as usize;
-        gtk::glib::timeout_add_local(Duration::from_millis(200), move || {
+        let last_ui = Arc::new(Mutex::new(std::time::Instant::now() - Duration::from_secs(1)));
+        gtk::glib::timeout_add_local(Duration::from_millis(80), move || {
             let app = unsafe { &*(ap as *const App) };
-            let done = app.pending.lock().unwrap().take();
-            if let Some(res) = done {
-                *app.busy.borrow_mut() = false; *app.state_text.borrow_mut() = "就绪".into();
-                let idx = app.cur();
-                {
-                    let mut ss = app.sessions.borrow_mut();
-                    match res {
-                        Ok((content, thought)) => ss[idx].messages.push(Msg { role: "assistant".into(), content, thought, error: String::new(), code: String::new() }),
-                        Err((message, code)) => ss[idx].messages.push(Msg { role: "assistant".into(), content: String::new(), thought: String::new(), error: message, code }),
+            let mut finished = false; let mut need_refresh = false;
+            {
+                let mut guard = app.agent_events.lock().unwrap();
+                if let Some(rx) = guard.as_ref() {
+                    loop {
+                        match rx.try_recv() {
+                            Ok(agent::AgentEvent::Delta { thought, content }) => {
+                                let sidx = *app.current.borrow(); let mut ss = app.sessions.borrow_mut();
+                                if let Some(m) = ss.get_mut(sidx).and_then(|s| s.messages.last_mut()) { m.thought.push_str(&thought); m.content.push_str(&content); }
+                                need_refresh = true;
+                            }
+                            Ok(agent::AgentEvent::ToolStart { name, args }) => {
+                                let sidx = *app.current.borrow(); let mut ss = app.sessions.borrow_mut();
+                                if let Some(m) = ss.get_mut(sidx).and_then(|s| s.messages.last_mut()) {
+                                    if !m.trace.is_empty() { m.trace.push('\n'); }
+                                    m.trace.push_str(&format!("• {}（{}）", name, args));
+                                }
+                                need_refresh = true;
+                            }
+                            Ok(agent::AgentEvent::ToolResult { name, summary }) => {
+                                let sidx = *app.current.borrow(); let mut ss = app.sessions.borrow_mut();
+                                if let Some(m) = ss.get_mut(sidx).and_then(|s| s.messages.last_mut()) { m.trace.push_str(&format!("\n  → [{}] {}", name, summary)); }
+                                need_refresh = true;
+                            }
+                            Ok(agent::AgentEvent::Confirm { name, args, decision }) => {
+                                let answer = {
+                                    let dlg = gtk::MessageDialog::new(Some(&app.win), gtk::DialogFlags::MODAL, gtk::MessageType::Question, gtk::ButtonsType::YesNo, "需要确认工具操作");
+                                    dlg.set_secondary_text(Some(&format!("工具：{}\n\n{}", name, args)));
+                                    dlg.set_title("DeepSeek Harness · 工具审批");
+                                    let resp = dlg.run();
+                                    dlg.close();
+                                    resp == gtk::ResponseType::Yes
+                                };
+                                let (lock, cv) = &*decision; *lock.lock().unwrap() = Some(answer); cv.notify_all();
+                            }
+                            Ok(agent::AgentEvent::Finished { content, thought, error, code }) => {
+                                {
+                                    let sidx = *app.current.borrow(); let mut ss = app.sessions.borrow_mut();
+                                    if let Some(m) = ss.get_mut(sidx).and_then(|s| s.messages.last_mut()) {
+                                        if !content.trim().is_empty() { m.content = content; }
+                                        if !thought.trim().is_empty() { m.thought = thought; }
+                                        if !error.is_empty() { m.error = error; m.code = code; }
+                                    }
+                                }
+                                completed_state(app);
+                                finished = true;
+                            }
+                            Err(mpsc::TryRecvError::Empty) => break,
+                            Err(mpsc::TryRecvError::Disconnected) => { finished = true; break; }
+                        }
                     }
                 }
+                if finished { *guard = None; }
+            }
+            if need_refresh {
+                let mut lu = last_ui.lock().unwrap();
+                if lu.elapsed() >= Duration::from_millis(160) { *lu = std::time::Instant::now(); drop(lu); app.refresh_chat(); app.update_footer(); }
+            }
+            if finished {
                 app.persist_sessions(); app.refresh_chat(); app.update_footer();
                 if app.panel_stack.visible_child_name().map(|s| s == "context").unwrap_or(false) { app.rebuild_panel_context(); app.rebuild_context_views(); }
                 return gtk::glib::ControlFlow::Break;
             }
             if *app.busy.borrow() { gtk::glib::ControlFlow::Continue } else { gtk::glib::ControlFlow::Break }
         });
+        let _ = model;
     }
 
     fn new_session(&self) {
@@ -834,7 +878,7 @@ impl App {
                 let hint: String = title_hint.chars().take(16).collect();
                 s.title = format!("Fusion · {}", hint);
             }
-            s.messages.push(Msg { role: "assistant".into(), content, thought, error: String::new(), code: String::new() });
+            s.messages.push(Msg { role: "assistant".into(), content, thought, error: String::new(), code: String::new(), trace: String::new() });
         }
         self.persist_sessions(); self.rebuild_sidebar(); self.refresh_chat(); self.update_footer();
     }
@@ -1441,7 +1485,7 @@ impl App {
         let row1 = GBox::new(Orientation::Horizontal, 8); name_e.set_hexpand(true); combo.set_size_request(120, -1); row1.pack_start(&name_e, true, true, 0); row1.pack_start(&combo, false, false, 0);
         let row2 = GBox::new(Orientation::Horizontal, 8); prompt_e.set_hexpand(true); let add = Button::with_label("新建任务"); add.style_context().add_class("accent"); row2.pack_start(&prompt_e, true, true, 0); row2.pack_start(&add, false, false, 0);
         cardin.pack_start(&row1, false, false, 0); cardin.pack_start(&row2, false, false, 0);
-        let hint = lbl("说明：本版本按计划展示与手动触发；定时自动执行需要保持应用运行（后台调度将在后续版本接入）。", "meta"); hint.set_halign(Align::Start); hint.set_line_wrap(true);
+        let hint = lbl("说明：定时任务由应用内后台调度器每 20 秒检查一次，到点后自动在新会话中运行（需要保持应用打开，且上一轮对话已结束）；也可以随时点击「立即运行」。", "meta"); hint.set_halign(Align::Start); hint.set_line_wrap(true);
         cardin.pack_start(&hint, false, false, 0); card.pack_start(&cardin, true, true, 0);
         self.schedule_box.pack_start(&card, false, false, 0);
         let ap = self as *const App as usize;
@@ -1608,15 +1652,98 @@ impl App {
         let cfg = self.cfg.borrow().clone();
         let head = GBox::new(Orientation::Vertical, 4);
         let t = lbl("设置", "h2"); t.set_halign(Align::Start); head.pack_start(&t, false, false, 0);
-        let sub = lbl("DeepSeek Harness Desktop · Linux 原生版 v6.1.0 · 纯 Rust + GTK3 · 界面与结构参考官方 deepseek-ai/deepseek-harness（apps/desktop、packages/client）", "sub");
+        let sub = lbl("DeepSeek Harness Desktop · Linux 原生版 v7.0.0 · 纯 Rust + GTK3 · 官方 DeepSeek 账号 OAuth / 流式工具代理 / 工作区读写与终端审批", "sub");
         sub.set_halign(Align::Start); sub.set_line_wrap(true); sub.set_max_width_chars(96); head.pack_start(&sub, false, false, 0);
         self.settings_box.pack_start(&head, false, false, 0);
+
+        // ===== 官方 DeepSeek 账号（OAuth + PKCE，对应官方 dsh-desktop 账号登录） =====
+        let signed = cfg.use_account && !cfg.account_token.is_empty();
+        let acc_card = GBox::new(Orientation::Vertical, 10); acc_card.style_context().add_class("card"); acc_card.set_margin_top(6);
+        let acc_in = GBox::new(Orientation::Vertical, 8); acc_in.set_margin_top(14); acc_in.set_margin_bottom(14); acc_in.set_margin_start(16); acc_in.set_margin_end(16);
+        let acc_title = lbl("DeepSeek 官方账号", "h3"); acc_title.set_halign(Align::Start); acc_in.pack_start(&acc_title, false, false, 0);
+        let acc_st_text = if signed { format!("已登录：{}（{}）", if cfg.account_name.is_empty() { "DeepSeek 用户" } else { &cfg.account_name }, if cfg.account_contact.is_empty() { &cfg.account_name } else { &cfg.account_contact }) } else { "未登录。登录后可直接使用官方账号对话（无需 API Key），登录在系统浏览器完成官方授权，令牌只保存在本机 0600 配置文件中。".to_string() };
+        let acc_st = lbl(&acc_st_text, "sub");
+        acc_st.set_halign(Align::Start); acc_st.set_line_wrap(true); acc_st.set_max_width_chars(96); acc_in.pack_start(&acc_st, false, false, 0);
+        let acc_note = lbl(if signed { "当前对话优先使用官方账号（Anthropic Messages 流式接口）；API Key 仅作为可选备用。模型列表来自账号 /models 目录。" } else { "登录后会自动拉取账号可用模型并写入模型菜单；退出登录不会删除会话、记忆与 API Key。" }, "meta");
+        acc_note.set_halign(Align::Start); acc_note.set_line_wrap(true); acc_note.set_max_width_chars(96); acc_in.pack_start(&acc_note, false, false, 0);
+        let acc_btns = GBox::new(Orientation::Horizontal, 8);
+        let login_btn = Button::with_label(if signed { "重新登录官方账号" } else { "登录 DeepSeek 官方账号" }); login_btn.style_context().add_class("accent");
+        let logout_btn = Button::with_label("退出官方账号"); logout_btn.style_context().add_class("pill"); logout_btn.set_sensitive(signed);
+        let refresh_btn = Button::with_label("刷新账号模型"); refresh_btn.style_context().add_class("pill"); refresh_btn.set_sensitive(signed);
+        acc_btns.pack_start(&login_btn, false, false, 0); acc_btns.pack_start(&logout_btn, false, false, 0); acc_btns.pack_start(&refresh_btn, false, false, 0);
+        acc_in.pack_start(&acc_btns, false, false, 0); acc_card.pack_start(&acc_in, true, true, 0); self.settings_box.pack_start(&acc_card, false, false, 0);
+        let ap_acc = self as *const App as usize;
+        { let ap2 = ap_acc; let st = acc_st.clone(); let ap_for_timer = ap_acc;
+          login_btn.connect_clicked(move |_| {
+              let app = unsafe { &*(ap2 as *const App) };
+              let _ = app;
+              let st = st.clone();
+              st.set_text("正在向 DeepSeek 平台申请授权，并打开系统浏览器…");
+              let slot: Arc<Mutex<Option<Result<(String, String, String, Vec<(String, String)>), String>>>> = Arc::new(Mutex::new(None));
+              let slot2 = slot.clone(); let prog = Arc::new(Mutex::new(String::from("正在申请官方授权…"))); let prog2 = prog.clone();
+              std::thread::spawn(move || {
+                  let r = agent::login_blocking(|m| { if let Ok(mut p) = prog2.lock() { *p = m.to_string(); } }).map(|(tok, name, contact)| {
+                      if let Ok(mut p) = prog2.lock() { *p = "正在拉取账号可用模型…".into(); }
+                      let models = agent::fetch_models(&tok);
+                      (tok, name, contact, models)
+                  });
+                  *slot2.lock().unwrap() = Some(r);
+              });
+              gtk::glib::timeout_add_local(Duration::from_millis(200), move || {
+                  let app = unsafe { &*(ap_for_timer as *const App) };
+                  if let Ok(p) = prog.lock() { let t = p.clone(); drop(p); st.set_text(&t); }
+                  let done = slot.lock().unwrap().take();
+                  if let Some(res) = done {
+                      match res {
+                          Ok((tok, name, contact, models)) => {
+                              { let mut c = app.cfg.borrow_mut(); c.use_account = true; c.account_token = tok; c.account_name = name.clone(); c.account_contact = contact; c.account_models = models; if c.model == "deepseek-chat" { c.model = "deepseek-flash".into(); } save_cfg(&c); }
+                              app.account_lbl.set_text(&name); app.update_model_btn(); app.rebuild_settings();
+                          }
+                          Err(e) => { st.set_text(&format!("登录失败：{}", e)); }
+                      }
+                      return gtk::glib::ControlFlow::Break;
+                  }
+                  gtk::glib::ControlFlow::Continue
+              });
+          });
+        }
+        { let ap2 = ap_acc;
+          logout_btn.connect_clicked(move |_| {
+              let app = unsafe { &*(ap2 as *const App) };
+              let tok = app.cfg.borrow().account_token.clone();
+              { let mut c = app.cfg.borrow_mut(); c.use_account = false; c.account_token.clear(); c.account_name.clear(); c.account_contact.clear(); c.account_models.clear(); if c.model == "deepseek-flash" { c.model = "deepseek-chat".into(); } save_cfg(&c); }
+              std::thread::spawn(move || agent::logout(&tok));
+              app.rebuild_settings(); app.update_model_btn();
+          });
+        }
+        { let ap2 = ap_acc; let st = acc_st.clone();
+          refresh_btn.connect_clicked(move |_| {
+              let app = unsafe { &*(ap2 as *const App) };
+              let tok = app.cfg.borrow().account_token.clone();
+              st.set_text("正在刷新账号模型目录…");
+              let slot: Arc<Mutex<Option<Vec<(String, String)>>>> = Arc::new(Mutex::new(None)); let slot2 = slot.clone();
+              std::thread::spawn(move || { let models = agent::fetch_models(&tok); *slot2.lock().unwrap() = Some(models); });
+              let ap3 = ap2;
+              gtk::glib::timeout_add_local(Duration::from_millis(150), move || {
+                  let app = unsafe { &*(ap3 as *const App) };
+                  let done = slot.lock().unwrap().take();
+                  if let Some(models) = done {
+                      let n = models.len();
+                      { let mut c = app.cfg.borrow_mut(); c.account_models = models; save_cfg(&c); }
+                      app.rebuild_settings(); app.update_model_btn();
+                      let _ = n; return gtk::glib::ControlFlow::Break;
+                  }
+                  gtk::glib::ControlFlow::Continue
+              });
+          });
+        }
+
         let card = GBox::new(Orientation::Vertical, 12); card.style_context().add_class("card"); card.set_margin_top(6);
         let inner = GBox::new(Orientation::Vertical, 12); inner.set_margin_top(14); inner.set_margin_bottom(14); inner.set_margin_start(16); inner.set_margin_end(16);
         let fields: Vec<(&str, &str, bool)> = vec![
-            ("API Key（DeepSeek 开放平台，也可用环境变量 DEEPSEEK_API_KEY）", &cfg.api_key, true),
+            ("API Key（可选备用：DeepSeek 开放平台，也可用环境变量 DEEPSEEK_API_KEY）", &cfg.api_key, true),
             ("Base URL（OpenAI 兼容接口，默认 https://api.deepseek.com）", &cfg.base_url, false),
-            ("模型 ID（deepseek-chat / deepseek-reasoner / dsh-agent）", &cfg.model, false),
+            ("模型 ID（官方账号模型如 deepseek-flash；API 用 deepseek-chat / deepseek-reasoner；dsh-agent）", &cfg.model, false),
             ("默认工作区", &cfg.workspace, false),
         ];
         let mut entries = Vec::new();
@@ -1625,13 +1752,13 @@ impl App {
             let e = Entry::new(); e.set_text(val); e.set_placeholder_text(Some(label)); if secret { e.set_visibility(false); e.set_input_purpose(gtk::InputPurpose::Password); }
             row.pack_start(&l, false, false, 0); row.pack_start(&e, false, false, 0); inner.pack_start(&row, false, false, 0); entries.push(e);
         }
-        let hint = lbl("API 模式直接请求 OpenAI 兼容的 /chat/completions 接口；模型填 dsh-agent 时调用本机官方 dsh CLI（dsh --profile headless -- <消息>）在所选工作区执行完整 Agent 任务。", "meta");
+        let hint = lbl("官方账号模式：登录后直接用官方账号令牌调用 /anthropic/v1/messages 流式接口，不需要 API Key。API 模式：请求 OpenAI 兼容的 /chat/completions（支持工具调用）。dsh-agent：调用本机官方 dsh CLI（外部运行时）。", "meta");
         hint.set_line_wrap(true); hint.set_halign(Align::Start); inner.pack_start(&hint, false, false, 0);
         let btns = GBox::new(Orientation::Horizontal, 8);
         let save = Button::with_label("保存设置"); save.style_context().add_class("accent");
         let addws = Button::with_label("添加工作区…"); addws.style_context().add_class("pill");
         let env = Button::with_label("运行环境自检"); env.style_context().add_class("pill");
-        let open = Button::with_label("安装官方 dsh 0.3.0-rc.4"); open.style_context().add_class("pill");
+        let open = Button::with_label("安装官方 dsh 0.3.0-rc.5（外部运行时）"); open.style_context().add_class("pill");
         btns.pack_start(&save, false, false, 0); btns.pack_start(&addws, false, false, 0); btns.pack_start(&env, false, false, 0); btns.pack_start(&open, false, false, 0);
         inner.pack_start(&btns, false, false, 0);
         let status = lbl("配置保存于 ~/.config/deepseek-harness-native/config.json", "meta"); status.set_halign(Align::Start); status.set_line_wrap(true); inner.pack_start(&status, false, false, 0);
@@ -1657,7 +1784,7 @@ impl App {
           });
         }
         { let st = status.clone(); env.connect_clicked(move |_| { let out = run_cmd("sh", &["-c", "echo dsh:; dsh --version 2>&1 || echo 未安装; echo; echo node:; node --version 2>&1 || echo 未安装; echo; echo npx:; npx --version 2>&1 || echo 未安装"]); st.set_text(out.trim()); }); }
-        { let st = status.clone(); open.connect_clicked(move |_| { st.set_text("正在安装 @deepseek-ai/dsh@0.3.0-rc.4（需要网络与 Node/npm）…"); let out = run_cmd("sh", &["-c", "npm install -g @deepseek-ai/dsh@0.3.0-rc.4 2>&1 | tail -5"]); st.set_text(&format!("安装结果：{}", out.trim())); }); }
+        { let st = status.clone(); open.connect_clicked(move |_| { st.set_text("正在安装 @deepseek-ai/dsh@0.3.0-rc.5（需要网络与 Node/npm）…"); let out = run_cmd("sh", &["-c", "npm install -g @deepseek-ai/dsh@0.3.0-rc.5 2>&1 | tail -5"]); st.set_text(&format!("安装结果：{}", out.trim())); }); }
         let about = GBox::new(Orientation::Vertical, 5); about.style_context().add_class("card"); about.set_margin_top(6);
         let ab_in = GBox::new(Orientation::Vertical, 5); ab_in.set_margin_top(12); ab_in.set_margin_bottom(12); ab_in.set_margin_start(16); ab_in.set_margin_end(16);
         let at = lbl("关于与调研来源", "h3"); at.set_halign(Align::Start); ab_in.pack_start(&at, false, false, 0);
@@ -1704,6 +1831,11 @@ impl App {
         }
         self.panel_context_box.show_all();
     }
+}
+
+fn completed_state(app: &App) {
+    *app.busy.borrow_mut() = false;
+    *app.state_text.borrow_mut() = "就绪".into();
 }
 
 fn build_team_view(team_box: &GBox) {
@@ -1845,8 +1977,9 @@ fn main() {
 
     let account = Button::new(); account.style_context().add_class("account"); account.set_halign(Align::Fill);
     let ah = GBox::new(Orientation::Horizontal, 9);
-    let user_name = std::env::var("USER").unwrap_or_else(|_| "user".into());
-    let av = lbl(&user_name.chars().next().unwrap_or('U').to_uppercase().to_string(), "avatar"); av.set_halign(Align::Center); av.set_valign(Align::Center);
+    let user_name = if cfg.use_account && !cfg.account_name.is_empty() { cfg.account_name.clone() } else { std::env::var("USER").unwrap_or_else(|_| "user".into()) };
+    let avatar_text = if cfg.use_account && !cfg.account_name.is_empty() { "D".to_string() } else { user_name.chars().next().unwrap_or('U').to_uppercase().to_string() };
+    let av = lbl(&avatar_text, "avatar"); av.set_halign(Align::Center); av.set_valign(Align::Center);
     ah.pack_start(&av, false, false, 0); let ul = lbl(&user_name, ""); ul.set_hexpand(true); ul.set_xalign(0.0); ah.pack_start(&ul, true, true, 0); ah.pack_end(&lbl("⚙", "meta"), false, false, 0);
     account.add(&ah); side.pack_start(&account, false, false, 0);
     body.pack1(&side, false, false);
@@ -1941,6 +2074,7 @@ fn main() {
         fusion_pending: Arc::new(Mutex::new(None)), fusion_draft: RefCell::new(String::new()),
         usage: RefCell::new(None), usage_busy: RefCell::new(false), usage_pending: Arc::new(Mutex::new(None)),
         state_text, busy: RefCell::new(false), pending,
+        agent_events: Arc::new(Mutex::new(None)), account_lbl: ul.clone(),
     });
     let ap = Rc::as_ptr(&app) as usize;
 
@@ -2054,5 +2188,28 @@ fn main() {
     app.show_panel("chat");
     input.grab_focus();
     if let Some(bu) = browser_arg { browser::open(Some(&win), if bu.trim().is_empty() { None } else { Some(bu.trim()) }); }
+    // 后台调度器：每 20 秒检查一次启用的定时任务（应用运行期间生效）
+    { let ap2 = ap;
+      gtk::glib::timeout_add_seconds_local(20, move || {
+          let app = unsafe { &*(ap2 as *const App) };
+          if *app.busy.borrow() { return gtk::glib::ControlFlow::Continue; }
+          let now = chrono::Local::now();
+          let hour_key = now.format("%Y-%m-%d %H").to_string();
+          let day_key = now.format("%Y-%m-%d").to_string();
+          let hm = now.format("%H:%M").to_string();
+          let picked: Option<(usize, String, String)> = {
+              let ts = app.tasks.borrow();
+              ts.iter().enumerate().find_map(|(i, t)| {
+                  if !t.enabled { return None; }
+                  let due = if t.schedule == "每小时" { !t.last_run.starts_with(&hour_key) }
+                      else if let Some(time) = t.schedule.strip_prefix("每天 ") { hm.as_str() >= time.trim() && !t.last_run.starts_with(&day_key) }
+                      else { false };
+                  if due { Some((i, t.name.clone(), t.prompt.clone())) } else { None }
+              })
+          };
+          if let Some((i, name, prompt)) = picked { app.run_task_prompt(&name, &prompt, i); }
+          gtk::glib::ControlFlow::Continue
+      });
+    }
     gtk::main();
 }

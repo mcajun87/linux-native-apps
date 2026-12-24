@@ -79,3 +79,20 @@ class EmptyAutoArtView(ctx: Context) : View(ctx) {
         p.color = line; canvas.drawLine(cx - 22 * dens, h * 0.86f, cx + 16 * dens, h * 0.86f, p)
     }
 }
+
+
+class MiniRingView(ctx: Context, pct: Int, private val ringColor: Int, private val trackColor: Int, private val textColor: Int) : View(ctx) {
+    private val value = pct.coerceIn(0, 100)
+    private val dens = resources.displayMetrics.density
+    private val stroke = 2.4f * dens
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val d = minOf(width, height).toFloat(); val r = (d - stroke) / 2f; val cx = width / 2f; val cy = height / 2f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = stroke; strokeCap = Paint.Cap.ROUND }
+        p.color = trackColor; canvas.drawCircle(cx, cy, r, p)
+        if (value > 0) { p.color = ringColor; canvas.drawArc(RectF(cx - r, cy - r, cx + r, cy + r), -90f, 360f * value / 100f, false, p) }
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = textColor; textAlign = Paint.Align.CENTER; textSize = 9.5f * dens }
+        val fm = tp.fontMetrics; val baseY = cy - (fm.ascent + fm.descent) / 2f
+        canvas.drawText("$value%", cx, baseY, tp)
+    }
+}

@@ -1,4 +1,16 @@
-# DeepSeek Harness Desktop · Linux 原生版 v6.1.0
+# DeepSeek Harness Desktop · Linux 原生版 v7.0.0
+
+纯 **Rust + GTK3** 原生桌面客户端（`deepseek-harness-native`）。不是 Electron/Tauri 壳，不内嵌 WebView/WebKit，不含 Python；内置浏览器为纯 Rust 原生文字视图，仅在用户主动打开时使用，需要完整网页交互时可调用系统浏览器外部打开。
+
+## v7.0.0：对照官方 DeepSeek Harness 44.11.5 补齐 P0 执行层
+
+- **官方 DeepSeek 账号 OAuth + PKCE 登录**：设置页新增「DeepSeek 官方账号」卡片，调用官方 `auth_init` / `auth_exchange`，在系统浏览器完成授权、本机回环 `127.0.0.1` 接收回调；令牌仅保存在本机 0600 权限的 `config.json`；登录后自动拉取 `/models` 并写入模型菜单，退出登录会调用官方 `/users/logout` 并清除令牌。与 Android 6.19+ 的账号实现一致。
+- **官方账号 Anthropic Messages 流式对话**：已登录且选择账号模型时，携带 `x-dsh-auth-token` / `x-client-platform: web` / `x-client-version: 0.4.0-alpha.1` 请求 `https://api.deepseek.com/anthropic/v1/messages`；支持 SSE `thinking / text / tool_use / tool_result` 增量显示，不再需要 API Key。API Key + OpenAI 兼容 `/chat/completions` 保持为可选备用，并同样升级为流式。
+- **真实工具循环（最多 8 轮）**：`list_dir`、`read_file`、`write_file`、`run_command`（45 秒超时）、`web_search`、`fetch_url`、`save_memory` 全部真实执行；文件读写强制限制在工作区内；`write_file` / `run_command` 在「审批执行」权限下弹出 GTK 原生确认框；工具调用与结果实时显示在消息的「工具调用」区域。
+- **权限/模式不再是纯提示词**：权限改为「审批执行 / 只读 / 完全权限」三档真实策略（只读会拒绝写入/命令/联网/记忆工具，审批执行会弹窗），默认改为「审批执行」；规划/专家模式仍作用于系统提示，但不再冒充沙箱。
+- **自动化任务接入真实后台调度器**：应用运行期间每 20 秒检查启用的任务，「每天 HH:MM」「每小时」到点自动在新会话运行，手动运行保留。
+- **插件/技能标注外部运行时**：dsh-agent 与插件安装明确标为「外部运行时」，一键安装脚本升级为官方 `@deepseek-ai/dsh@0.3.0-rc.5`（与 DeepSeek Harness 44.11.5 一致）。
+- **仓库同步**：将 Android 6.21.24 全部源码（含 `dsh_bundle.zip`、`DshRuntime.kt`、`Charts.kt`、`Glyphs.kt`、Manifest 等）纳入 `deepseek-harness-native` 分支，解决「APK 6.21.x 是新的、源码停在 6.19/6.21.6」的问题。
 
 纯 **Rust + GTK3** 原生桌面客户端（`deepseek-harness-native`）。不是 Electron/Tauri 壳，不内嵌 WebView/WebKit，不含 Python；内置浏览器为纯 Rust 原生文字视图，仅在用户主动打开时使用，需要完整网页交互时可调用系统浏览器外部打开。
 

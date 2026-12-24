@@ -16,7 +16,7 @@ import java.util.zip.ZipInputStream
  * 通过 stdio JSON-RPC 与官方 --profile sdk 进程通信；所有上下文压缩、长期记忆、联网搜索、token 计量均由官方插件执行。
  */
 object DshRuntime {
-    private const val MARKER = ".dsh_v4"
+    private const val MARKER = ".dsh_v6"
     private val nextId = AtomicInteger(1)
     private val pending = ConcurrentHashMap<Int, CountDownLatch>()
     private val responses = ConcurrentHashMap<Int, JSONObject>()
@@ -157,13 +157,46 @@ object DshRuntime {
 
     fun setCallback(cb: ((JSONObject) -> Unit)?) { callback = cb }
 
+    /** 通过官方 agentTeams.setEnabled 持久化当前根会话的团队协作开关。 */
+    fun setTeam(ctx: Context, sessionId: String, provider: String, model: String, apiKey: String, enabled: Boolean): Boolean {
+        if (!ensureStarted(ctx, provider, model, apiKey)) return false
+        val res = request("session/team/set", JSONObject().put("sessionId", sessionId).put("enabled", enabled), 60_000)
+        if (res == null) { lastError = "团队协作设置超时：${lastError.take(300)}"; android.util.Log.e("DSH", "team/set timeout: $lastError"); return false }
+        if (res.has("error")) { lastError = res.optJSONObject("error")?.toString() ?: "团队协作设置失败"; android.util.Log.e("DSH", "team/set error: $lastError"); return false }
+        return res.has("result")
+    }
+
+    /** 通过官方权限预设切换当前会话模式（/permission <preset>），未启动会话时带 permissionMode 恢复。 */
+    fun setPermission(ctx: Context, sessionId: String, provider: String, model: String, apiKey: String, preset: String): Boolean {
+        if (!ensureStarted(ctx, provider, model, apiKey)) return false
+        if (!liveSessions.contains(sessionId)) {
+            val rr = request("session/resume", JSONObject().put("sessionId", sessionId).put("permissionMode", preset), 60_000)
+            if (rr == null) { lastError = "权限模式切换超时：${lastError.take(300)}"; return false }
+            if (rr.has("error")) { lastError = rr.optJSONObject("error")?.toString() ?: "权限模式切换失败"; return false }
+            liveSessions.add(sessionId)
+            return true
+        }
+        val blocks = org.json.JSONArray().put(JSONObject().put("type", "text").put("text", "/permission $preset"))
+        val res = request("session/query", JSONObject().put("sessionId", sessionId).put("contentBlocks", blocks), 60_000)
+        if (res == null) { lastError = "权限模式切换超时：${lastError.take(300)}"; android.util.Log.e("DSH", "perm timeout: $lastError"); return false }
+        if (res.has("error")) { lastError = res.optJSONObject("error")?.toString() ?: "权限模式切换失败"; android.util.Log.e("DSH", "perm error: $lastError"); return false }
+        android.util.Log.i("DSH", "perm ok: " + res.toString().take(300))
+        return true
+    }
+
     /** 发送一轮用户消息；结果通过 session.event 通知异步返回。 */
-    fun query(ctx: Context, sessionId: String, provider: String, model: String, apiKey: String, text: String, imagePath: String?, onNotify: (JSONObject) -> Unit): Boolean {
+    fun query(ctx: Context, sessionId: String, provider: String, model: String, apiKey: String, text: String, imagePath: String?, permissionMode: String = "", teamEnabled: Boolean = false, onNotify: (JSONObject) -> Unit): Boolean {
         callback = onNotify
         if (!ensureStarted(ctx, provider, model, apiKey)) return false
         if (!liveSessions.contains(sessionId)) {
-            val rr = request("session/resume", JSONObject().put("sessionId", sessionId), 60_000)
+            val rp = JSONObject().put("sessionId", sessionId)
+            if (permissionMode.isNotBlank()) rp.put("permissionMode", permissionMode)
+            val rr = request("session/resume", rp, 60_000)
             if (rr != null && !rr.has("error")) liveSessions.add(sessionId)
+        }
+        if (liveSessions.contains(sessionId)) {
+            val tr = request("session/team/set", JSONObject().put("sessionId", sessionId).put("enabled", teamEnabled), 30_000)
+            if (tr != null && tr.has("error")) lastError = "团队协作设置失败：" + (tr.optJSONObject("error")?.toString() ?: "")
         }
         val blocks = org.json.JSONArray()
         if (!imagePath.isNullOrBlank()) {

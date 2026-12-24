@@ -1,6 +1,6 @@
 [package]
 name = "deepseek-harness-native"
-version = "6.1.1"
+version = "7.0.0"
 edition = "2021"
 description = "DeepSeek Harness Desktop Linux 原生版（纯 Rust + GTK3 + ureq，并入 AustinPerfect/Fusion Mars 0.8.3 多模型协作）"
 publish = false
@@ -12,6 +12,8 @@ serde_json = "1"
 chrono = "0.4"
 libc = "0.2"
 ureq = "3.5"
+base64 = "0.22"
+sha2 = "0.10"
 
 [profile.release]
 opt-level = 2

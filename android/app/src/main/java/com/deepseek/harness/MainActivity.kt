@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -38,6 +39,9 @@ import android.widget.*
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -55,7 +59,7 @@ import kotlin.concurrent.thread
 
 class MainActivity : Activity() {
     companion object {
-        const val PREFS = "dsh_native_prefs"; const val DSH_CLIENT_VERSION = "0.4.0-alpha.1"; const val ACCOUNT_PLATFORM = "https://platform.deepseek.com"; const val ACCOUNT_INFERENCE = "https://api.deepseek.com"; const val VERSION = "6.21.6"; const val TOKEN_LIMIT = 1_048_576L
+        const val PREFS = "dsh_native_prefs"; const val DSH_CLIENT_VERSION = "0.4.0-alpha.1"; const val ACCOUNT_PLATFORM = "https://platform.deepseek.com"; const val ACCOUNT_INFERENCE = "https://api.deepseek.com"; const val VERSION = "6.21.24"; const val TOKEN_LIMIT = 1_048_576L
         data class NativePlugin(val id: String, val name: String, val desc: String, val icon: String, val toolName: String)
         // 对齐官方仓库 packages/llm/llm-deepseek/src/models.ts 的 DEFAULT_MODELS（deepseek-flash / deepseek-v4-pro，上下文 1,048,576）
         val MODELS = listOf("deepseek-flash" to "DeepSeek-V4.1-Flash-1214", "deepseek-v4-pro" to "DeepSeek-V4-Pro")
@@ -107,7 +111,7 @@ class MainActivity : Activity() {
         )
     }
     data class Msg(val role: String, var content: String, var reasoning: String = "", var errorCode: String = "", var errorMsg: String = "", var ts: Long = System.currentTimeMillis(), var like: Int = 0, var image: String = "", var fav: Boolean = false, var toolTrace: String = "")
-    data class Session(val id: String, var title: String, var workspace: String, val msgs: MutableList<Msg> = mutableListOf(), var updated: Long = System.currentTimeMillis(), var isPrivate: Boolean = false, var agentName: String = "", var agentPrompt: String = "", var skillName: String = "", var skillDesc: String = "")
+    data class Session(val id: String, var title: String, var workspace: String, val msgs: MutableList<Msg> = mutableListOf(), var updated: Long = System.currentTimeMillis(), var isPrivate: Boolean = false, var agentName: String = "", var agentPrompt: String = "", var skillName: String = "", var skillDesc: String = "", var teamEnabled: Boolean = false, var statIn: Long = 0, var statOut: Long = 0, var statCache: Long = 0)
     data class PluginItem(val name: String, val desc: String, val author: String, val stars: Int, val pkg: String, val homepage: String = "", val repo: String = "", val downloads: Int = 0, val category: String = "", val version: String = "", val updated: Long = 0L)
     data class AgentItem(val name: String, val desc: String, val prompt: String, val cat: String, val icon: String, val examples: List<String>, val custom: Boolean = false)
     data class CustomModel(val name: String, val id: String, val desc: String)
@@ -124,6 +128,8 @@ class MainActivity : Activity() {
     private var autos = ArrayList<String>() // JSON strings
     private var plugins = ArrayList<PluginItem>(); private var pluginLoading = false; private var pluginQuery = ""; private var pluginErr = ""
     private var expanded = HashSet<String>()
+    private var actionKey = ""
+    private val actionRows = HashMap<String, View>()
     private var pluginCfg = HashSet<String>(); private var pluginMarketOpen = false; private var pluginMarketQuery = ""; private var pluginMarketItems = ArrayList<PluginItem>(); private var pluginMarketLoading = false; private var pluginMarketErr = ""; private var pluginMarketCat = "全部"; private var pluginMarketSort = 0; private var pluginMarketShown = 30; private var pluginMarketCats = ArrayList<Pair<String, String>>(); private var pluginMarketIndexTitle = ""
     private var memTab = 0; private var skillHubTab = 0; private var skillFilter = 0; private var skillQuery = ""; private var skillTabMem = 0
     private var wsName = "联想"; private var modeName = "创造模式"
@@ -150,7 +156,7 @@ class MainActivity : Activity() {
     private val welcomeSuggestions = listOf("帮我总结一段长文的核心观点", "把这段代码改得更可靠", "制定本周的工作与学习计划", "对比两个技术方案并给出建议", "帮我把这段文字改得简洁清楚")
     // 6.8.0：智能体、收藏、字号、昵称与朗读语速
     private var customAgents = ArrayList<AgentItem>(); private var agentQuery = ""; private var agentCat = "全部"
-    private var fontScale = 1.0f; private var profileName = "本机用户"; private var ttsRate = 1.0f
+    private var fontScale = 1.0f; private var ttsRate = 1.0f
     // 6.9.0：自动模型三档、自定义模型、技能选择弹层、多服务端点
     private var autoTier = 1; private var customModels = ArrayList<CustomModel>(); private var customModelId = ""
     private var customSkills = ArrayList<Pair<String, String>>(); private var skillCat = "推荐"
@@ -159,8 +165,9 @@ class MainActivity : Activity() {
     private var accountModels = ArrayList<Pair<String, String>>()
     @Volatile private var accountLoginSocket: ServerSocket? = null
     @Volatile private var accountLoginCancelled = false
-    private var accountLoginDialog: AlertDialog? = null
+    private var accountLoginDialog: android.app.Dialog? = null
     private var accountLoginWebView: WebView? = null
+    private var apiExpanded = false
     private var mainView: LinearLayout? = null
     private var sysTop = 0; private var sysBottom = 0; private var imeBottom = 0
     private fun applyWindowInsets() {
@@ -182,7 +189,7 @@ class MainActivity : Activity() {
         p.getString("chip_x", null)?.toFloatOrNull()?.let { chipX = it }; p.getString("chip_y", null)?.toFloatOrNull()?.let { chipY = it }
         currentProject = "默认"
         autoModel = p.getBoolean("auto_model", false); autoTts = p.getBoolean("auto_tts", false)
-        fontScale = p.getFloat("font_scale", 1.0f).coerceIn(0.85f, 1.3f); profileName = p.getString("profile_name", "本机用户") ?: "本机用户"; ttsRate = p.getFloat("tts_rate", 1.0f).coerceIn(0.6f, 1.6f)
+        fontScale = p.getFloat("font_scale", 1.0f).coerceIn(0.85f, 1.3f); ttsRate = p.getFloat("tts_rate", 1.0f).coerceIn(0.6f, 1.6f)
         autoTier = p.getInt("auto_tier", 1).coerceIn(0, 2); customModelId = p.getString("custom_model_id", "") ?: ""
         permPreset = p.getInt("perm_preset", 1).coerceIn(0, 2); reasoningEffort = p.getString("reasoning_effort", "high")?.takeIf { it in effortKeys } ?: "high"
         loadExtras()
@@ -202,13 +209,14 @@ class MainActivity : Activity() {
             runCatching { val rid = resources.getIdentifier("status_bar_height", "dimen", "android"); if (rid > 0) sysTop = resources.getDimensionPixelSize(rid); val nid = resources.getIdentifier("navigation_bar_height", "dimen", "android"); if (nid > 0) sysBottom = resources.getDimensionPixelSize(nid) }
         }
         render()
+        if (accountToken().isNotEmpty()) refreshAccountDetails()
     }
     private fun defaultPluginCfg(): Set<String> = NATIVE_PLUGINS.map { it.id }.toSet()
     private fun cur(): Session {
         if (privateMode) return privateSession ?: Session("private-" + UUID.randomUUID(), "私密聊天", currentProject, isPrivate = true).also { privateSession = it; currentId = it.id }
         return sessions.firstOrNull { it.id == currentId } ?: Session(UUID.randomUUID().toString(), "新会话", currentProject).also { sessions.add(0, it); currentId = it.id; saveAll() }
     }
-    private fun modelNameOf(id: String, label: String): String { val raw = label.ifBlank { id }; return if (id == "deepseek-flash" && !raw.contains("1214")) raw + "-1214" else raw }
+    private fun modelNameOf(id: String, label: String): String { val raw = label.ifBlank { id }; return if (id == "deepseek-flash") "DeepSeek-V4.1-Flash-1214" else raw }
     private fun loadExtras() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
         customModels.clear(); runCatching { val a = JSONArray(p.getString("custom_models", "[]") ?: "[]"); for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; val m = CustomModel(o.optString("name"), o.optString("id"), o.optString("desc")); if (m.name.isNotBlank() && m.id.isNotBlank()) customModels.add(m) } }
@@ -248,13 +256,14 @@ class MainActivity : Activity() {
     private val autoTierDescs = listOf("最高推理能力，处理复杂办公任务首选", "平衡效果与性能，适合日常办公任务", "轻量快速，简单任务的高效选择")
     private val autoTierModels = listOf("deepseek-v4-pro", "deepseek-flash", "deepseek-flash")
     private val permNames = listOf("仅可查看", "工作区内修改", "完全权限")
+    private val permIds = listOf("read-only", "workspace-write", "danger-full-access")
     private var permPreset = 1
     private val effortKeys = listOf("low", "high", "max")
     private var reasoningEffort = "high"
     private fun effortLabel(): String = when (reasoningEffort) { "low" -> "Low"; "max" -> "Max"; else -> "High" }
     private fun customModel(): CustomModel? = customModels.firstOrNull { it.id == customModelId }
     private fun allModels(): List<Pair<String, String>> = if (accountModels.isNotEmpty()) accountModels else MODELS
-    private fun modelLabel(): String = when { autoModel -> "自动·" + autoTierNames[autoTier.coerceIn(0, 2)]; customModel() != null -> customModel()!!.name; else -> allModels()[modelIdx.coerceIn(0, allModels().lastIndex)].second.replace("DeepSeek-", "") }
+    private fun modelLabel(): String = when { autoModel -> "自动·" + autoTierNames[autoTier.coerceIn(0, 2)]; customModel() != null -> customModel()!!.name; else -> allModels()[modelIdx.coerceIn(0, allModels().lastIndex)].second }
     private fun modelFullLabel(): String = when { autoModel -> "自动（${autoTierNames[autoTier.coerceIn(0, 2)]} · ${autoTierModels[autoTier.coerceIn(0, 2)]}）"; customModel() != null -> "${customModel()!!.name} · ${customModel()!!.id}"; else -> allModels()[modelIdx.coerceIn(0, allModels().lastIndex)].second + " · " + allModels()[modelIdx.coerceIn(0, allModels().lastIndex)].first }
     private fun effectiveModel(@Suppress("UNUSED_PARAMETER") prompt: String): String = when { autoModel -> autoTierModels[autoTier.coerceIn(0, 2)]; customModel() != null -> customModel()!!.id; else -> allModels()[modelIdx.coerceIn(0, allModels().lastIndex)].first }
     private fun serviceName(): String = endpoints.getOrNull(activeEndpoint)?.name ?: "本机默认"
@@ -354,7 +363,7 @@ class MainActivity : Activity() {
     // ---------- persistence ----------
     private fun saveAll() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val arr = JSONArray(); sessions.filter { !it.isPrivate }.forEach { s -> val o = JSONObject().put("id", s.id).put("title", s.title).put("workspace", "默认").put("updated", s.updated).put("agentName", s.agentName).put("agentPrompt", s.agentPrompt).put("skillName", "").put("skillDesc", ""); val ms = JSONArray(); s.msgs.forEach { m -> ms.put(JSONObject().put("role", m.role).put("content", m.content).put("reasoning", m.reasoning).put("errorCode", m.errorCode).put("errorMsg", m.errorMsg).put("ts", m.ts).put("like", m.like).put("image", m.image).put("fav", m.fav).put("toolTrace", m.toolTrace)) }; o.put("msgs", ms); arr.put(o) }
+        val arr = JSONArray(); sessions.filter { !it.isPrivate }.forEach { s -> val o = JSONObject().put("id", s.id).put("title", s.title).put("workspace", "默认").put("updated", s.updated).put("statIn", s.statIn).put("statOut", s.statOut).put("statCache", s.statCache).put("agentName", s.agentName).put("agentPrompt", s.agentPrompt).put("skillName", "").put("skillDesc", "").put("teamEnabled", s.teamEnabled); val ms = JSONArray(); s.msgs.forEach { m -> ms.put(JSONObject().put("role", m.role).put("content", m.content).put("reasoning", m.reasoning).put("errorCode", m.errorCode).put("errorMsg", m.errorMsg).put("ts", m.ts).put("like", m.like).put("image", m.image).put("fav", m.fav).put("toolTrace", m.toolTrace)) }; o.put("msgs", ms); arr.put(o) }
         val mm = JSONArray(); memories.forEach { mm.put(it) }; val aa = JSONArray(); autos.forEach { aa.put(it) }
         val persistCurrent = if (sessions.any { it.id == currentId }) currentId else sessions.firstOrNull()?.id.orEmpty()
         // 6.18.0：工作区概念已删除；旧的联想项目/假技能配置一并清理
@@ -363,7 +372,9 @@ class MainActivity : Activity() {
     }
     private fun loadAll() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
-        runCatching { val a = JSONArray(p.getString("sessions", "[]")); for (i in 0 until a.length()) { val o = a.getJSONObject(i); val s = Session(o.optString("id", UUID.randomUUID().toString()), o.optString("title", "新会话"), "默认", agentName = o.optString("agentName", ""), agentPrompt = o.optString("agentPrompt", "")); s.updated = o.optLong("updated", System.currentTimeMillis()); val ms = o.optJSONArray("msgs") ?: JSONArray(); for (j in 0 until ms.length()) { val m = ms.getJSONObject(j); s.msgs.add(Msg(m.optString("role"), m.optString("content"), m.optString("reasoning"), m.optString("errorCode"), m.optString("errorMsg"), m.optLong("ts", System.currentTimeMillis()), m.optInt("like", 0), m.optString("image", ""), m.optBoolean("fav", false), m.optString("toolTrace", ""))) }; sessions.add(s) } }
+        runCatching { val a = JSONArray(p.getString("sessions", "[]")); for (i in 0 until a.length()) { val o = a.getJSONObject(i); val s = Session(o.optString("id", UUID.randomUUID().toString()), o.optString("title", "新会话"), "默认", agentName = o.optString("agentName", ""), agentPrompt = o.optString("agentPrompt", ""), teamEnabled = o.optBoolean("teamEnabled", false), statIn = o.optLong("statIn", 0), statOut = o.optLong("statOut", 0), statCache = o.optLong("statCache", 0)); s.updated = o.optLong("updated", System.currentTimeMillis()); val ms = o.optJSONArray("msgs") ?: JSONArray(); for (j in 0 until ms.length()) { val m = ms.getJSONObject(j); val mm = Msg(m.optString("role"), m.optString("content"), m.optString("reasoning"), m.optString("errorCode"), m.optString("errorMsg"), m.optLong("ts", System.currentTimeMillis()), m.optInt("like", 0), m.optString("image", ""), m.optBoolean("fav", false), m.optString("toolTrace", "")); if (mm.content == "正在启动官方 DSH 运行时…" || mm.content == "正在思考…" || mm.content.startsWith("正在调用工具")) mm.content = ""
+        if (mm.errorCode == "账户余额不足" || mm.errorMsg.startsWith("DeepSeek 账户余额不足") || mm.errorMsg.contains("Insufficient Balance", true) || mm.errorCode.contains("ACCOUNT_QUOTA") || mm.errorMsg.contains("ACCOUNT_QUOTA")) { mm.errorCode = "ACCOUNT_QUOTA"; mm.errorMsg = "当前请求的额度已用尽" }
+        s.msgs.add(mm) }; sessions.add(s) } }
         runCatching { val m = JSONArray(p.getString("memories", "[]")); for (i in 0 until m.length()) memories.add(m.getString(i)) }
         runCatching { val a = JSONArray(p.getString("autos", "[]")); for (i in 0 until a.length()) autos.add(a.getString(i)) }
         currentId = p.getString("current", "") ?: ""
@@ -383,7 +394,7 @@ class MainActivity : Activity() {
         val sv = ScrollView(this); sv.isFillViewport = true; sv.isVerticalScrollBarEnabled = false; scroll = sv
         val body = LinearLayout(this); body.orientation = LinearLayout.VERTICAL; body.setPadding(dp(12), dp(2), dp(12), dp(14)); body.setBackgroundColor(bg)
         sv.addView(body, ViewGroup.LayoutParams(-1, -2)); main.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
-        when (page) { 0 -> renderChat(body); 1 -> { if (pluginMarketOpen) renderPluginMarket(body) else renderPlugins(body) }; 2 -> renderAutomations(body); 3 -> renderContext(body); 4 -> renderSkills(body); 5 -> renderMemory(body); 6 -> renderMore(body); 7 -> renderSettings(body); 8 -> renderPhotos(body); 9 -> renderAgents(body); else -> renderFavorites(body) }
+        when (page) { 0 -> renderChat(body); 1 -> { if (pluginMarketOpen) renderPluginMarket(body) else renderPlugins(body) }; 2 -> renderAutomations(body); 3 -> renderContext(body); 4 -> renderSkills(body); 5 -> renderMemory(body); 6 -> renderMore(body); 7 -> renderSettings(body); 8 -> renderChat(body); 9 -> renderAgents(body); else -> renderFavorites(body) }
         if (page == 0 && !(cur().msgs.isEmpty() && chatTab == 0)) main.addView(buildInputBar())
         if (!privateMode && page != 0) main.addView(buildBottomNav())
         if (!privateMode && !drawerOpen && (page == 0 || page == 9 || page == 10)) attachFloatingMemory()
@@ -501,6 +512,45 @@ class MainActivity : Activity() {
     }
     private fun accountToken(): String = getSharedPreferences(PREFS, MODE_PRIVATE).getString("account_token", "")?.trim().orEmpty()
     private fun accountName(): String = getSharedPreferences(PREFS, MODE_PRIVATE).getString("account_name", "")?.trim().orEmpty()
+    private fun accountContact(): String = getSharedPreferences(PREFS, MODE_PRIVATE).getString("account_contact", "")?.trim().orEmpty().ifBlank { accountName() }
+    private fun displayAccountName(raw: String): String {
+        val v = raw.trim(); if (v.isEmpty() || v == "DeepSeek 用户" || v == "本机用户") return "DeepSeek 用户"
+        if (v.contains("@")) { val a = v.substringBefore("@"); val d = v.substringAfter("@"); return (if (a.length <= 4) a.take(2) + "****" else a.take(2) + "****" + a.takeLast(2)) + "@" + d }
+        val digits = v.filter { it.isDigit() }; if (digits.length >= 7) return digits.take(3) + "******" + digits.takeLast(2)
+        return v
+    }
+    private fun accountBalance(): String = getSharedPreferences(PREFS, MODE_PRIVATE).getString("account_balance", "")?.trim().orEmpty()
+    private fun bizObject(txt: String): JSONObject { val o = JSONObject(txt); val d = o.optJSONObject("data"); return d?.optJSONObject("biz_data") ?: d ?: o }
+    private fun refreshAccountDetails() {
+        val tok = accountToken(); if (tok.isEmpty()) return
+        thread {
+            runCatching {
+                val p = getSharedPreferences(PREFS, MODE_PRIVATE)
+                var contact = accountContact(); var name = accountName()
+                val (pc, ptxt) = accountHttp("$ACCOUNT_PLATFORM/auth-api/v0/users/current", "GET", null, accountHeaders(tok))
+                if (pc in 200..299) {
+                    val b = bizObject(ptxt)
+                    contact = listOf("mobile_number", "mobile", "email").map { b.optString(it).trim() }.firstOrNull { it.isNotEmpty() && it != "null" } ?: contact
+                    val nm = b.optJSONObject("id_profile")?.optString("name")?.trim().orEmpty()
+                    if (nm.isNotEmpty() && nm != "null") name = nm
+                }
+                var balance = accountBalance()
+                val (bc, btxt) = accountHttp("$ACCOUNT_PLATFORM/api/v0/users/get_user_summary", "GET", null, accountHeaders(tok))
+                if (bc in 200..299) {
+                    val b = bizObject(btxt)
+                    var total = 0.0; var found = false; var cny = true
+                    listOf("normal_wallets", "bonus_wallets").forEach { key ->
+                        val arr = b.optJSONArray(key) ?: return@forEach
+                        for (i in 0 until arr.length()) { val w = arr.optJSONObject(i) ?: continue; if (w.optString("currency", "CNY") != "CNY") { cny = false }; w.optString("balance").toDoubleOrNull()?.let { total += it; found = true } }
+                    }
+                    if (found) balance = (if (cny) "¥%.2f" else "$%.2f").format(java.util.Locale.US, total)
+                }
+                android.util.Log.i("DSH_ACCOUNT", "profile http=$pc balance http=$bc contact=${contact.isNotEmpty()} name=${name.isNotEmpty()} bal=${balance.isNotEmpty()}")
+                p.edit().putString("account_contact", contact).putString("account_name", name.ifBlank { contact }).putString("account_balance", balance).putString("account_debug", "p=$pc b=$bc").apply()
+                runOnUiThread { if (!isFinishing && !isDestroyed && (page == 7 || drawerOpen)) render() }
+            }.onFailure { android.util.Log.w("DSH_ACCOUNT", "refresh details failed: ${it.javaClass.simpleName}: ${it.message}") }
+        }
+    }
     private fun preferAccount(): Boolean = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("use_account", true)
     private fun usingAccount(): Boolean = activeEndpoint == -1 && preferAccount() && accountToken().isNotEmpty()
     private fun apiKeyForCurrent(): String { val ep = endpoints.getOrNull(activeEndpoint); return (ep?.key ?: getSharedPreferences(PREFS, MODE_PRIVATE).getString("key", "") ?: "").trim() }
@@ -520,9 +570,28 @@ class MainActivity : Activity() {
     }
     private fun buildInputBar(): LinearLayout {
         val outer = LinearLayout(this); outer.orientation = LinearLayout.VERTICAL; outer.setPadding(dp(8), dp(2), dp(8), dp(8)); outer.setBackgroundColor(bg)
-        val (box, _) = buildOfficialComposer(if (privateMode) "临时对话" else "发消息或输入 / 调用指令", 1)
+        val s = cur()
+        if (s.msgs.isNotEmpty()) outer.addView(buildSessionStatsRow(s), LinearLayout.LayoutParams(-1, -2))
+        val (box, _) = buildOfficialComposer(if (privateMode) "临时对话" else "发消息或按住说话...", 2)
         outer.addView(box, LinearLayout.LayoutParams(-1, -2))
         return outer
+    }
+    private fun buildSessionStatsRow(s: Session): LinearLayout {
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL
+        row.setPadding(dp(8), dp(1), dp(8), dp(3))
+        val rounds = s.msgs.count { it.role == "user" }
+        val steps = s.msgs.count { it.role == "assistant" } + s.msgs.sumOf { m -> m.toolTrace.lines().count { it.trimStart().startsWith("•") } }
+        val realTok = s.statIn + s.statOut
+        val tok = if (realTok > 0) realTok else sessionTokens(s)
+        val cacheText = if (s.statIn > 0) "${(s.statCache * 100 / s.statIn).coerceIn(0, 100)}%" else "—"
+        val ctxPct = (sessionTokens(s) * 100 / TOKEN_LIMIT).coerceIn(0, 100).toInt()
+        row.addView(icon("gauge", 13, muted), LinearLayout.LayoutParams(dp(14), dp(14)))
+        row.addView(tv("$rounds 轮 $steps 步", 11f, false, muted).apply { setPadding(dp(4), 0, 0, 0) })
+        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        row.addView(icon("database", 13, muted), LinearLayout.LayoutParams(dp(14), dp(14)))
+        row.addView(tv("${fmtTok(tok.toDouble())} tok · 缓存命中 $cacheText", 11f, false, muted).apply { maxLines = 1; setPadding(dp(4), 0, 0, 0) })
+        row.addView(MiniRingView(this, ctxPct, accent, stroke, muted), LinearLayout.LayoutParams(dp(30), dp(30)).apply { leftMargin = dp(6) })
+        return row
     }
     private fun suggestionBlock(body: LinearLayout, compact: Boolean = false) {
         val hint = if (compact) "试试这样问" else "试试这样问 · 点一下填入输入框"
@@ -563,15 +632,17 @@ class MainActivity : Activity() {
         composer.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
         return composer to inp
     }
-    private fun showPopover(anchor: View, title: String, items: List<Pair<String, String>>, selected: Int, onPick: (Int) -> Unit) {
+    private fun showPopover(anchor: View, title: String, items: List<Pair<String, String>>, selected: Int, icons: List<String> = emptyList(), arrowIndex: Int = -1, onPick: (Int) -> Unit) {
         val r = root ?: return; dismissPopover()
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(6), dp(6), dp(6), dp(6)); col.background = round(card, 18, stroke); col.elevation = dp(6).toFloat(); col.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; col.clipToOutline = false
         if (title.isNotBlank()) col.addView(tv(title, 11f, false, muted).apply { setPadding(dp(10), dp(4), dp(10), dp(4)) })
         items.forEachIndexed { i, (label, right) ->
             val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(10), dp(10), dp(10), dp(10)); row.background = round(if (i == selected) tint else Color.TRANSPARENT, 12)
+            if (i < icons.size) row.addView(icon(icons[i], 16, if (i == selected) accent else muted), LinearLayout.LayoutParams(dp(18), dp(18)).apply { rightMargin = dp(9) })
             row.addView(tv(label, 14f, i == selected, text), LinearLayout.LayoutParams(0, -2, 1f))
             if (right.isNotBlank()) row.addView(tv(right, 12.5f, false, muted).apply { setPadding(0, 0, dp(8), 0) })
-            if (i == selected) row.addView(icon("check", 15, accent), LinearLayout.LayoutParams(dp(18), dp(18)))
+            if (arrowIndex == i) row.addView(icon("chevron", 12, muted), LinearLayout.LayoutParams(dp(15), dp(15)))
+            else if (i == selected) row.addView(icon("check", 15, accent), LinearLayout.LayoutParams(dp(18), dp(18)))
             row.setOnClickListener { haptic(it); dismissPopover(); onPick(i) }
             col.addView(row, LinearLayout.LayoutParams(-1, -2))
         }
@@ -585,43 +656,139 @@ class MainActivity : Activity() {
         r.addView(overlay, FrameLayout.LayoutParams(-1, -1)); popLayer = overlay
     }
     private fun showPermMenu(anchor: View) {
-        infoDialog("本机权限说明", "DeepSeek Harness Android 只能读写应用自己的私有目录（会话、长期记忆、图片缓存）。\n\n· 没有终端、系统文件浏览、无障碍、后台自动化或自动执行系统操作的能力\n· 联网仅用于访问你配置的模型接口，以及你启用后由模型调用的本机插件（联网搜索 / 网页读取）\n· 所有发送、读取、写入记忆都需要你在界面上手动点按触发")
+        showPopover(anchor, "", permNames.map { it to "" }, permPreset, icons = listOf("shield", "edit", "code")) { i ->
+            if (i != permPreset) {
+                if (i == 2) {
+                    AlertDialog.Builder(this).setTitle("使用完全权限？").setMessage("完全权限会允许智能体直接执行文件修改与工具操作，不再逐次请求批准。\n\nAndroid 端仍受应用私有目录沙箱限制，不能浏览系统文件或执行系统终端命令。").setPositiveButton("确认切换") { d, _ -> d.dismiss(); applyPermission(i) }.setNegativeButton("取消", null).show()
+                } else applyPermission(i)
+            }
+        }
+    }
+    private fun applyPermission(i: Int) {
+        val old = permPreset; val target = i.coerceIn(0, 2)
+        permPreset = target; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("perm_preset", permPreset).apply(); render()
+        if (!usingAccount()) { toast("权限模式：${permNames[target]}"); return }
+        val s = cur(); val custom = getSharedPreferences(PREFS, MODE_PRIVATE).getString("custom", "")?.trim().orEmpty(); val model = if (custom.isNotEmpty()) custom else effectiveModel("")
+        toast("正在切换权限模式…")
+        thread {
+            val ok = DshRuntime.setPermission(applicationContext, s.id, "deepseek-account", model, "", permIds[target])
+            runOnUiThread {
+                if (!ok) { permPreset = old; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putInt("perm_preset", old).apply(); toast("权限模式切换失败：" + DshRuntime.lastError.take(100)); if (!isFinishing && !isDestroyed) render() }
+                else toast("权限模式：${permNames[target]}")
+            }
+        }
     }
     private fun showEffortMenu(anchor: View) {
         val names = listOf("Low", "High", "Max")
         showPopover(anchor, "推理等级（写入系统提示词）", names.map { it to "" }, effortKeys.indexOf(reasoningEffort)) { i -> reasoningEffort = effortKeys[i]; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("reasoning_effort", reasoningEffort).apply(); render() }
     }
     private fun showModelMenu(anchor: View) {
-        showPopover(anchor, "", listOf("模型" to modelLabel(), "推理等级" to effortLabel()), -1) { i -> if (i == 0) pickModel() else showEffortMenu(anchor) }
+        val s = cur()
+        val items = if (s.isPrivate) listOf("模型" to modelLabel(), "推理等级" to effortLabel()) else listOf("模型" to modelLabel(), "推理等级" to effortLabel(), "智能体团队协作" to if (s.teamEnabled) "开启" else "关闭")
+        showPopover(anchor, "", items, -1, arrowIndex = if (s.isPrivate) -1 else 2) { i -> if (i == 0) pickModel() else if (i == 1) showEffortMenu(anchor) else showTeamPane(anchor) }
+    }
+    private fun showTeamPane(anchor: View) {
+        val r = root ?: return; dismissPopover(); val s = cur()
+        val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(16), dp(16), dp(14), dp(16)); col.background = round(card, 18, stroke); col.elevation = dp(6).toFloat(); col.outlineProvider = android.view.ViewOutlineProvider.BACKGROUND; col.clipToOutline = false
+        col.addView(tv("智能体团队协作", 15f, true, text))
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(0, dp(14), 0, dp(4))
+        row.addView(tv("开启智能体团队协作", 14f, false, text), LinearLayout.LayoutParams(0, -2, 1f))
+        val sw = Switch(this); sw.isChecked = s.teamEnabled; sw.isEnabled = !sending; sw.buttonTintList = ColorStateList.valueOf(accent)
+        sw.setOnCheckedChangeListener { _, checked ->
+            if (checked) { dismissPopover(); applyTeamMode(s, true) }
+            else if (s.msgs.any { it.role == "assistant" }) { dismissPopover(); confirmDisableTeam(s) }
+            else { dismissPopover(); applyTeamMode(s, false) }
+        }
+        row.addView(sw); col.addView(row)
+        col.addView(tv("通过共享任务板协调多个智能体的分工与进度，复杂任务表现更佳，token 开销也相应更高。", 12.5f, false, muted).apply { setLineSpacing(dp(3).toFloat(), 1f) })
+        val w = dp(300); col.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val ph = col.measuredHeight; val loc = IntArray(2); anchor.getLocationInWindow(loc); val swPix = resources.displayMetrics.widthPixels
+        val x = (loc[0] + anchor.width - w).coerceAtMost(swPix - w - dp(8)).coerceAtLeast(dp(8))
+        var y = loc[1] - ph - dp(8); if (y < sysTop + dp(8)) y = loc[1] + anchor.height + dp(8)
+        val overlay = FrameLayout(this); overlay.setBackgroundColor(Color.TRANSPARENT); overlay.setOnClickListener { dismissPopover() }
+        overlay.addView(col, FrameLayout.LayoutParams(w, -2, Gravity.TOP or Gravity.START).apply { leftMargin = x; topMargin = y })
+        r.addView(overlay, FrameLayout.LayoutParams(-1, -1)); popLayer = overlay
+    }
+    private fun confirmDisableTeam(s: Session) {
+        AlertDialog.Builder(this).setTitle("确认关闭智能体团队协作？").setMessage("关闭后将停用共享任务板与团队协作工具；已保存的任务记录和子智能体不会被删除。").setPositiveButton("关闭") { d, _ -> d.dismiss(); applyTeamMode(s, false) }.setNegativeButton("取消", null).show()
+    }
+    private fun applyTeamMode(s: Session, enabled: Boolean) {
+        if (!usingAccount()) { toast("需要 DeepSeek 账号（官方运行时）才可使用智能体团队协作"); if (!isFinishing && !isDestroyed) render(); return }
+        s.teamEnabled = enabled; saveAll(); render()
+        val custom = getSharedPreferences(PREFS, MODE_PRIVATE).getString("custom", "")?.trim().orEmpty(); val model = if (custom.isNotEmpty()) custom else effectiveModel("")
+        toast(if (enabled) "正在开启智能体团队协作…" else "正在关闭智能体团队协作…")
+        thread {
+            val ok = DshRuntime.setTeam(applicationContext, s.id, "deepseek-account", model, "", enabled)
+            runOnUiThread {
+                if (!ok) { s.teamEnabled = !enabled; saveAll(); toast("无法确认智能体团队协作设置已保存，请重试：" + DshRuntime.lastError.take(120)) }
+                else toast(if (enabled) "智能体团队协作已开启" else "智能体团队协作已关闭")
+                if (!isFinishing && !isDestroyed) render()
+            }
+        }
     }
     private fun buildOfficialComposer(hint: String, rows: Int): Pair<LinearLayout, EditText> {
-        val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL; box.setPadding(dp(14), dp(8), dp(10), dp(8)); box.background = round(card, 24, stroke)
-        val inp = EditText(this); inputBox = inp; inp.hint = if (sending) "正在生成，可点右侧停止…" else hint; inp.isEnabled = !sending; inp.textSize = 15.5f * fontScale; if (fReg != null) inp.typeface = fReg; inp.setTextColor(text); inp.setHintTextColor(muted); inp.background = null; inp.minLines = rows; inp.maxLines = 7; inp.setPadding(dp(2), dp(6), dp(2), dp(6))
-        box.addView(inp, LinearLayout.LayoutParams(-1, -2))
-        val attChip = attachmentChip(); if (attChip != null) box.addView(attChip, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(2) })
-        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(0, dp(2), 0, 0)
-        row.addView(icon("plus", 18, text, tint) { showPlusMenu(it, inp) }, LinearLayout.LayoutParams(dp(34), dp(34)))
-        val perm = LinearLayout(this); perm.orientation = LinearLayout.HORIZONTAL; perm.gravity = Gravity.CENTER_VERTICAL; perm.setPadding(dp(8), dp(4), dp(8), dp(4)); perm.contentDescription = "本机权限说明"
-        perm.addView(tv("⛨", 15f, false, text))
+        val wrap = LinearLayout(this); wrap.orientation = LinearLayout.VERTICAL
+        // 顶部能力胶囊：访问模式 + 模型/推理等级（与官方移动端输入区上方的胶囊排布一致）
+        val util = LinearLayout(this); util.orientation = LinearLayout.HORIZONTAL; util.gravity = Gravity.CENTER_VERTICAL; util.setPadding(dp(4), 0, dp(4), dp(6))
+        val perm = LinearLayout(this); perm.orientation = LinearLayout.HORIZONTAL; perm.gravity = Gravity.CENTER_VERTICAL; perm.setPadding(dp(11), 0, dp(13), 0); perm.background = round(card, 100, stroke); perm.contentDescription = "访问模式：${permNames[permPreset]}"
+        perm.addView(icon("shield", 17, text)); perm.addView(tv(permNames[permPreset], 12f, true, muted).apply { setPadding(dp(5), 0, 0, 0); includeFontPadding = false })
         perm.setOnClickListener { haptic(it); showPermMenu(it) }
-        row.addView(perm)
-        row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val gear = LinearLayout(this); gear.orientation = LinearLayout.HORIZONTAL; gear.gravity = Gravity.CENTER_VERTICAL; gear.setPadding(dp(6), dp(4), dp(4), dp(4))
-        gear.addView(icon("settings", 17, muted)); gear.addView(icon("chevronDown", 11, muted), LinearLayout.LayoutParams(dp(14), dp(14)).apply { leftMargin = dp(2) })
+        util.addView(perm, LinearLayout.LayoutParams(-2, dp(38)))
+        val gear = LinearLayout(this); gear.orientation = LinearLayout.HORIZONTAL; gear.gravity = Gravity.CENTER_VERTICAL; gear.setPadding(dp(11), 0, dp(9), 0); gear.background = round(card, 100, stroke); gear.contentDescription = "模型与推理等级"
+        gear.addView(icon("settings", 19, muted)); gear.addView(icon("chevronDown", 12, muted), LinearLayout.LayoutParams(dp(15), dp(15)).apply { leftMargin = dp(3) })
         gear.setOnClickListener { haptic(it); showModelMenu(it) }
-        row.addView(gear)
-        if (sending) {
-            val stop = icon("stop", 14, Color.WHITE, 0) { cancelGeneration() }
-            stop.background = round(if (dark) 0xFF5A606E.toInt() else 0xFF2B303C.toInt(), 100)
-            stop.contentDescription = "停止生成"
-            row.addView(stop, LinearLayout.LayoutParams(dp(36), dp(36)).apply { leftMargin = dp(4) })
-        } else {
-            val send = icon("send", 16, Color.WHITE, 0) { sendFromComposer(inp) }
-            send.background = round(accent, 100)
-            row.addView(send, LinearLayout.LayoutParams(dp(36), dp(36)).apply { leftMargin = dp(4) })
+        util.addView(gear, LinearLayout.LayoutParams(-2, dp(38)).apply { leftMargin = dp(8) })
+        wrap.addView(util, LinearLayout.LayoutParams(-1, -2))
+
+        val box = LinearLayout(this); box.orientation = LinearLayout.VERTICAL; box.setPadding(dp(12), dp(8), dp(10), dp(8)); box.background = round(card, 27, stroke)
+        val attChip = attachmentChip(); if (attChip != null) box.addView(attChip, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
+        val inputRow = LinearLayout(this); inputRow.orientation = LinearLayout.HORIZONTAL; inputRow.gravity = Gravity.CENTER_VERTICAL
+        val cam = icon("camera", 24, text) { haptic(it); launchCamera(true) }
+        cam.contentDescription = "拍照"
+        inputRow.addView(cam, LinearLayout.LayoutParams(dp(38), dp(38)))
+        val inp = EditText(this); inputBox = inp; inp.hint = hint; inp.isEnabled = !sending; inp.textSize = 15.5f * fontScale; if (fReg != null) inp.typeface = fReg; inp.setTextColor(text); inp.setHintTextColor(muted); inp.background = null; inp.minLines = rows; inp.maxLines = 7; inp.setPadding(dp(2), dp(6), dp(6), dp(6))
+        inputRow.addView(inp, LinearLayout.LayoutParams(0, -2, 1f))
+        box.addView(inputRow, LinearLayout.LayoutParams(-1, -2))
+
+        val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.END or Gravity.CENTER_VERTICAL; row.setPadding(0, dp(4), 0, 0)
+        val actions = LinearLayout(this); actions.orientation = LinearLayout.HORIZONTAL; actions.gravity = Gravity.CENTER_VERTICAL
+        val outlineStroke = (1.4f * resources.displayMetrics.density + .5f).toInt().coerceAtLeast(1)
+        fun outlineBtn(name: String, desc: String, fn: ((View) -> Unit)?): FrameLayout {
+            val f = FrameLayout(this); val g = android.graphics.drawable.GradientDrawable(); g.shape = android.graphics.drawable.GradientDrawable.OVAL; g.setColor(card); g.setStroke(outlineStroke, stroke); f.background = g
+            val iv = GlyphView(this, name, text, 0); iv.layoutParams = FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER); f.addView(iv)
+            f.contentDescription = desc; if (fn != null) f.setOnClickListener { haptic(it); fn(it) }
+            return f
         }
-        box.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
-        return box to inp
+        fun addRight(v: View, w: Int, h: Int = 42, left: Int = 8) { actions.addView(v, LinearLayout.LayoutParams(dp(w), dp(h)).apply { leftMargin = if (actions.childCount == 0) 0 else dp(left) }) }
+        fun rebuildActions() {
+            actions.removeAllViews()
+            if (sending) {
+                addRight(outlineBtn("voice", "语音输入") { toast("正在生成中，请先停止当前任务") }, 42)
+                addRight(outlineBtn("stop", "停止生成") { cancelGeneration() }, 42)
+            } else {
+                val hasInput = inp.text.toString().isNotBlank() || attachedImage != null
+                if (hasInput) {
+                    addRight(outlineBtn("plus", "更多输入选项") { v -> showPlusMenu(v, inp) }, 42)
+                    val sendWrap = FrameLayout(this); val sg = android.graphics.drawable.GradientDrawable(); sg.shape = android.graphics.drawable.GradientDrawable.RECTANGLE; sg.cornerRadius = dp(21).toFloat(); sg.setColor(Color.parseColor("#0266FF")); sendWrap.background = sg; sendWrap.contentDescription = "发送"
+                    val arrow = GlyphView(this, "send", Color.WHITE, 0); arrow.layoutParams = FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER); sendWrap.addView(arrow)
+                    sendWrap.setOnClickListener { haptic(it); sendFromComposer(inp) }
+                    addRight(sendWrap, 58)
+                } else {
+                    addRight(outlineBtn("voice", "语音输入") { askVoice(inp) }, 42)
+                    addRight(outlineBtn("plus", "更多输入选项") { v -> showPlusMenu(v, inp) }, 42)
+                }
+            }
+        }
+        inp.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) { rebuildActions() }
+        })
+        rebuildActions()
+        row.addView(actions, LinearLayout.LayoutParams(-2, -2))
+        box.addView(row, LinearLayout.LayoutParams(-1, -2))
+        wrap.addView(box, LinearLayout.LayoutParams(-1, -2))
+        return wrap to inp
     }
     private fun renderChat(body: LinearLayout) {
         val s = cur()
@@ -650,11 +817,12 @@ class MainActivity : Activity() {
                 ar.addView(tv("停用", 11.5f, true, muted).apply { setPadding(dp(8), dp(4), dp(8), dp(4)); setOnClickListener { s.agentName = ""; s.agentPrompt = ""; saveAll(); render(); toast("已停用当前会话的智能体设定") } })
                 col.addView(ar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
             }
-            val (composer, _) = buildOfficialComposer("发消息或创建任务，/ 调用指令", 2)
+            val (composer, _) = buildOfficialComposer("发消息或按住说话...", 2)
             col.addView(composer, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
             body.addView(col, LinearLayout.LayoutParams(-1, -2))
             return
         }
+        actionRows.clear()
         s.msgs.forEachIndexed { idx, m ->
             if (m.role == "user") {
                 val bubble = LinearLayout(this); bubble.orientation = LinearLayout.VERTICAL; bubble.setPadding(dp(11), dp(8), dp(11), dp(8)); bubble.background = round(soft, 18)
@@ -679,30 +847,39 @@ class MainActivity : Activity() {
                 tc.addView(tv(m.toolTrace, 12f, false, text).apply { setPadding(0, dp(6), 0, 0); setTextIsSelectable(true) })
                 col.addView(tc, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(4) })
             }
+            val mKey = "${s.id}:$idx"
+            val toggleActions = View.OnClickListener {
+                haptic(it); actionKey = if (actionKey == mKey) "" else mKey
+                actionRows.forEach { (k, rv) ->
+                    rv.visibility = if (k == actionKey) View.VISIBLE else View.GONE
+                    if (k == actionKey) rv.post { rv.requestRectangleOnScreen(android.graphics.Rect(0, 0, rv.width, rv.height), true) }
+                }
+            }
             if (m.content.isNotBlank()) {
                 val c = cardView(12); c.background = round(card, 16, stroke)
                 val t = tv(m.content, 14.5f, false, text); t.setTextIsSelectable(true); c.addView(t)
                 if (sending && idx == s.msgs.lastIndex && (m.content == "正在思考…" || m.content.startsWith("正在调用工具"))) { c.addView(tv("生成中… 点击输入栏右侧 ■ 可停止", 11f, false, muted).apply { setPadding(0, dp(6), 0, 0) }) }
                 if (s.isPrivate && m.content.isNotBlank() && m.content != "正在思考…") c.addView(tv("私密回复 · 不写入历史", 10.5f, false, muted).apply { setPadding(0, dp(6), 0, 0) })
+                if (!sending) { c.setOnClickListener(toggleActions); t.setOnClickListener(toggleActions) }
                 col.addView(c, LinearLayout.LayoutParams(-1, -2))
             }
             if (m.errorCode.isNotEmpty() || m.errorMsg.isNotEmpty()) {
                 val c = cardView(12); c.background = round(Color.parseColor(if (dark) "#3A1D20" else "#FFF1F1"), 14, Color.parseColor("#E5484D"))
-                c.addView(tv("● 本轮运行失败  ${m.errorMsg}  ${m.errorCode}", 12.5f, true, Color.parseColor("#E5484D")))
+                c.addView(tv("● 本轮运行失败  ${m.errorMsg}", 12.5f, true, Color.parseColor("#E5484D")))
+                if (!sending) c.setOnClickListener(toggleActions)
                 col.addView(c, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
             }
             if (m.content.isNotBlank() || m.errorCode.isNotEmpty()) {
                 val tsv = HorizontalScrollView(this); tsv.isHorizontalScrollBarEnabled = false
+                tsv.visibility = if (actionKey == mKey) View.VISIBLE else View.GONE
                 val tools = LinearLayout(this); tools.orientation = LinearLayout.HORIZONTAL; tools.gravity = Gravity.CENTER_VERTICAL; tools.setPadding(dp(2), dp(4), dp(2), 0)
                 fun tool(label: String, sel: Boolean = false, act: () -> Unit): TextView = tv(label, 12f, sel, if (sel) accent else muted).apply { setPadding(dp(9), dp(5), dp(9), dp(5)); setOnClickListener { haptic(it); act() } }
                 tools.addView(tool("复制") { copyText(m.content) })
-                tools.addView(tool("赞", m.like == 1) { m.like = if (m.like == 1) 0 else 1; saveAll(); render() })
-                tools.addView(tool("踩", m.like == -1) { m.like = if (m.like == -1) 0 else -1; saveAll(); render() })
-                tools.addView(tool(if (m.fav) "已收藏" else "收藏", m.fav) { m.fav = !m.fav; saveAll(); render(); toast(if (m.fav) "已加入收藏" else "已取消收藏") })
                 tools.addView(tool("重新生成") { regenerate() })
                 tools.addView(tool("分享") { markShared(s); shareText(m.content) })
                 tools.addView(tool(if (speakingKey == "${s.id}:${idx}") "停止朗读" else "朗读") { toggleSpeak("${s.id}:${idx}", m.content) })
                 tsv.addView(tools); col.addView(tsv, LinearLayout.LayoutParams(-1, -2))
+                actionRows[mKey] = tsv
             }
             if (m.role == "assistant" && m.content.isNotBlank() && m.errorCode.isEmpty() && idx == s.msgs.lastIndex && !sending) {
                 val fRow = LinearLayout(this); fRow.orientation = LinearLayout.HORIZONTAL; fRow.setPadding(dp(2), dp(2), dp(2), dp(4))
@@ -1288,8 +1465,6 @@ class MainActivity : Activity() {
         }
         group("对话与工具", listOf(
             Triple("智能体", "按角色开新会话并注入系统提示词", "wand" to { page = 9; render() }),
-            Triple("收藏", "汇总收藏的智能体回复与提问", "star" to { page = 10; render() }),
-            Triple("图片与拍照", "选择或拍摄图片，附加到对话", "image" to { page = 8; render() }),
             Triple("私密聊天", "只存在运行内存中，不写入历史与记忆，退出即销毁", "private" to { enterPrivate() })))
         group("模型与应用", listOf(
             Triple("上下文", "查看下一次请求真实的上下文构成与 token 估算", "chart" to { page = 3; render() }),
@@ -1404,50 +1579,68 @@ class MainActivity : Activity() {
             val cc = LinearLayout(this); cc.orientation = LinearLayout.VERTICAL; cc.addView(tv(title, 13f, true, text)); if (sub.isNotEmpty()) cc.addView(tv(sub, 10.5f, false, muted).apply { setPadding(0, dp(1), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }); r.addView(cc, LinearLayout.LayoutParams(0, -2, 1f)); r.addView(icon("chevron", 11, muted), LinearLayout.LayoutParams(dp(15), dp(15))); r.setOnClickListener { haptic(it); action() }; c.addView(r)
             val line = View(this); line.setBackgroundColor(stroke); c.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
         }
-        // DeepSeek 账号（官方账号登录）
-        val acc = cardView(); acc.addView(tv("DeepSeek 账号", 15f, true))
+        // 模型（对照官方桌面端 builtin-plugin-model/ModelsSection：账号行 + DeepSeek API 行 + 添加模型提供商）
         val signed = accountToken().isNotEmpty()
+        val c = cardView()
+        c.addView(tv("模型", 17f, true))
+        c.addView(tv("填入各提供商的 API 密钥即可使用其模型。", 11.5f, false, muted).apply { setPadding(0, dp(6), 0, dp(2)) })
+        val green = Color.parseColor(if (dark) "#4ADE80" else "#22A559"); val redDot = Color.parseColor("#E5484D")
+        fun providerRow(name: String, status: String, ok: Boolean, actionLabel: String, onAction: () -> Unit) {
+            val r = LinearLayout(this); r.orientation = LinearLayout.HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL; r.setPadding(0, dp(14), 0, dp(14))
+            r.addView(tv(name, 14.5f, true, text))
+            val dot = View(this); dot.background = round(if (ok) green else redDot, 100); r.addView(dot, LinearLayout.LayoutParams(dp(8), dp(8)).apply { leftMargin = dp(7); rightMargin = dp(6) })
+            r.addView(tv(status, 11.5f, false, if (ok) green else redDot), LinearLayout.LayoutParams(0, -2, 1f))
+            r.addView(tv(actionLabel, 12f, true, text).apply { setPadding(dp(14), dp(6), dp(14), dp(6)); background = round(card, 10, stroke); setOnClickListener { haptic(it); onAction() } }, LinearLayout.LayoutParams(-2, -2))
+            c.addView(r)
+            val line = View(this); line.setBackgroundColor(stroke); c.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
+        }
+        providerRow("DeepSeek 账号", if (signed) "已登录" else "未登录", signed, if (signed) "管理" else "登录") { if (!signed) startAccountLogin() else accountManageDialog() }
         if (signed) {
-            acc.addView(tv("已登录：${accountName().ifBlank { "DeepSeek 用户" }}", 13.5f, true, accent).apply { setPadding(0, dp(8), 0, 0) })
-            acc.addView(tv("付费账号直接使用：账号令牌写入官方凭证存储，由内置官方 DeepSeek Harness SDK 运行时执行对话与插件，按你账号内的余额/额度计费，不需要填写 API Key。", 11.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) })
-            val ar = LinearLayout(this); ar.orientation = LinearLayout.HORIZONTAL
-            ar.addView(btn("重新登录", false) { startAccountLogin() }, LinearLayout.LayoutParams(0, -2, 1f))
-            ar.addView(btn("退出 DeepSeek 账号", false) {
-                AlertDialog.Builder(this@MainActivity).setTitle("退出 DeepSeek 账号").setMessage("将删除本机保存的 DeepSeek 账号令牌并通知官方退出登录；会话、记忆、图片和 API Key 不会被删除。").setPositiveButton("退出账号") { _, _ -> signOutAccount(); toast("已退出 DeepSeek 账号"); render() }.setNegativeButton("取消", null).show()
-            }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) })
-            acc.addView(ar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        } else {
-            acc.addView(tv("登录你的 DeepSeek 付费账号后，直接使用账号额度对话，不需要再填写 API Key。登录使用内置的 DeepSeek 官方授权页（手机号 / 邮箱 / 验证码 / 密码 / 微信等方式以官方页面为准），授权完成后令牌只保存在本机私有存储。", 11.5f, false, muted).apply { setPadding(0, dp(6), 0, 0) })
-            acc.addView(btn("登录 DeepSeek 账号", true) { startAccountLogin() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+            c.addView(tv(displayAccountName(accountContact()) + (if (accountBalance().isNotBlank()) " · 余额 ${accountBalance()}" else "") + " · 由内置官方 DSH 运行时按账号额度执行", 10.8f, false, muted).apply { setPadding(0, 0, 0, dp(8)) })
         }
-        val modeOn = signed && preferAccount()
-        settingRow(acc, "当前认证方式", when { !signed && apiKeyForCurrent().isEmpty() -> "未登录、未填 API Key"; modeOn -> "DeepSeek 账号（已付费账号直连官方）"; activeEndpoint >= 0 -> "自定义服务：${serviceName()}（API Key）"; else -> "API Key（OpenAI 兼容接口，其他模型）" }) {
-            if (!signed) { startAccountLogin(); return@settingRow }
-            p.edit().putBoolean("use_account", !modeOn).apply()
-            toast(if (!modeOn) "已切换为 DeepSeek 账号对话" else "已切换为 API Key / 自定义服务对话"); render()
+        val defKey = p.getString("key", "")?.trim().orEmpty()
+        providerRow("DeepSeek API", if (defKey.isNotEmpty()) "已配置 API 密钥" else "未配置 API Key", defKey.isNotEmpty(), "编辑") { apiExpanded = !apiExpanded; render() }
+        if (apiExpanded) {
+            fun field(label: String, value: String, hint: String, pw: Boolean = false): EditText { c.addView(tv(label, 11.5f, true, muted).apply { setPadding(0, dp(7), 0, dp(3)) }); val e = edit(hint, value); if (pw) e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; c.addView(e, LinearLayout.LayoutParams(-1, -2)); return e }
+            val base = field("API 地址", p.getString("base", "https://api.deepseek.com/v1") ?: "", "https://api.deepseek.com/v1")
+            val key = field("API 密钥", p.getString("key", "") ?: "", "输入 API 密钥", true)
+            val custom = field("自定义模型 ID（可选，留空用所选模型）", p.getString("custom", "") ?: "", "deepseek-flash")
+            val sys = field("自定义系统提示词（追加，可选）", p.getString("sys", "") ?: "", "例如：回答尽量简洁，用中文")
+            val br = LinearLayout(this); br.orientation = LinearLayout.HORIZONTAL
+            br.addView(btn("保存", true) { p.edit().putString("base", base.text.toString().trim()).putString("key", key.text.toString().trim()).putString("custom", custom.text.toString().trim()).putString("sys", sys.text.toString().trim()).apply(); toast("已保存到本机私有存储"); render() }, LinearLayout.LayoutParams(0, -2, 1f))
+            br.addView(btn("清除 API 密钥", false) { p.edit().remove("key").apply(); toast("已清除 DeepSeek API 密钥"); render() }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) })
+            c.addView(br, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
+            val line0 = View(this); line0.setBackgroundColor(stroke); c.addView(line0, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(10) })
         }
-        body.addView(acc, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
-        // 模型与连接
-        val c = cardView(); c.addView(tv("模型与连接（API Key / 其他模型）", 14f, true))
-        fun field(label: String, value: String, hint: String, pw: Boolean = false): EditText { c.addView(tv(label, 11.5f, true, muted).apply { setPadding(0, dp(7), 0, dp(3)) }); val e = edit(hint, value); if (pw) e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD; c.addView(e, LinearLayout.LayoutParams(-1, -2)); return e }
-        val base = field("Base URL（OpenAI 兼容接口）", p.getString("base", "https://api.deepseek.com/v1") ?: "", "https://api.deepseek.com/v1")
-        val key = field("API Key（可选：其他模型 / 你自己的 Key）", p.getString("key", "") ?: "", "sk-…", true)
-        val custom = field("自定义模型 ID（留空用所选模型）", p.getString("custom", "") ?: "", "deepseek-chat")
-        val sys = field("自定义系统提示词（追加）", p.getString("sys", "") ?: "", "例如：回答尽量简洁，用中文")
-        c.addView(btn("保存配置", true) { p.edit().putString("base", base.text.toString().trim()).putString("key", key.text.toString().trim()).putString("custom", custom.text.toString().trim()).putString("sys", sys.text.toString().trim()).apply(); toast("已保存到本机私有存储") }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-        val line0 = View(this); line0.setBackgroundColor(stroke); c.addView(line0, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(8) })
-        settingRow(c, "当前模型：${modelLabel()}", "点按选择自动三档 / 内置模型 / 自定义模型") { pickModel() }
-        settingRow(c, "当前服务：${serviceName()}", "管理并切换多个 OpenAI 兼容服务端点（本机直连，无云端设备）") { pickService() }
-        if (signed) settingRow(c, "账号 / API Key 切换", if (preferAccount() && activeEndpoint == -1) "当前使用 DeepSeek 账号；点按改用 API Key / 自定义服务" else "当前使用 API Key / 自定义服务；点按改回 DeepSeek 账号") { p.edit().putBoolean("use_account", !(preferAccount() && activeEndpoint == -1)).apply(); render() }
+        if (endpoints.isNotEmpty()) {
+            val ep = endpoints.getOrNull(activeEndpoint)
+            c.addView(tv("已添加模型提供商：${endpoints.joinToString("、") { it.name }}" + (ep?.let { " · 当前使用 ${it.name}" } ?: ""), 10.8f, false, muted).apply { setPadding(0, dp(8), 0, dp(2)) })
+        }
+        val add = LinearLayout(this); add.orientation = LinearLayout.HORIZONTAL; add.gravity = Gravity.CENTER_VERTICAL; add.setPadding(dp(6), dp(12), dp(6), dp(12))
+        add.addView(tv("＋", 17f, true, accent), LinearLayout.LayoutParams(-2, -2)); add.addView(tv("添加模型提供商", 13.5f, true, accent).apply { setPadding(dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f)); add.addView(tv("OpenAI 兼容 / 自定义 API", 10.5f, false, muted)); add.setOnClickListener { haptic(it); pickService() }; c.addView(add)
+        val lineAdd = View(this); lineAdd.setBackgroundColor(stroke); c.addView(lineAdd, LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(2) })
+        // 当前模型 / 推理等级（对照桌面端底部 1214 DeepSeek-V4.1-Flash High）
+        val mr = LinearLayout(this); mr.orientation = LinearLayout.HORIZONTAL; mr.gravity = Gravity.CENTER_VERTICAL; mr.setPadding(0, dp(14), 0, dp(14))
+        val midNow = if (autoModel || customModelId.isNotBlank()) "" else allModels().getOrNull(modelIdx)?.first.orEmpty()
+        if (midNow == "deepseek-flash") { mr.addView(tv("1214", 11f, true, accent).apply { setPadding(dp(7), dp(3), dp(7), dp(3)); background = round(soft, 100) }, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) }) }
+        mr.addView(tv(if (midNow == "deepseek-flash") "DeepSeek-V4.1-Flash" else modelLabel(), 14f, true, text))
+        mr.addView(tv(effortLabel(), 11.5f, false, muted).apply { setPadding(dp(8), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        mr.addView(icon("chevron", 11, muted), LinearLayout.LayoutParams(dp(15), dp(15))); mr.setOnClickListener { haptic(it); pickModel() }; c.addView(mr)
+        val lineM = View(this); lineM.setBackgroundColor(stroke); c.addView(lineM, LinearLayout.LayoutParams(-1, dp(1)))
+        val er = LinearLayout(this); er.orientation = LinearLayout.HORIZONTAL; er.gravity = Gravity.CENTER_VERTICAL; er.setPadding(0, dp(12), 0, dp(12))
+        er.addView(tv("推理等级", 13f, true, text), LinearLayout.LayoutParams(0, -2, 1f)); er.addView(tv(effortLabel(), 12f, false, muted).apply { setPadding(dp(8), 0, dp(8), 0) }); er.addView(icon("chevron", 11, muted), LinearLayout.LayoutParams(dp(15), dp(15))); er.setOnClickListener { haptic(it); pickEffort() }; c.addView(er)
+        if (signed && apiKeyForCurrent().isNotEmpty()) {
+            val lineS = View(this); lineS.setBackgroundColor(stroke); c.addView(lineS, LinearLayout.LayoutParams(-1, dp(1)))
+            val sr = LinearLayout(this); sr.orientation = LinearLayout.HORIZONTAL; sr.gravity = Gravity.CENTER_VERTICAL; sr.setPadding(0, dp(12), 0, dp(12))
+            val modeOn = preferAccount() && activeEndpoint == -1
+            sr.addView(tv("当前认证方式", 13f, true, text), LinearLayout.LayoutParams(0, -2, 1f)); sr.addView(tv(if (modeOn) "DeepSeek 账号" else serviceName(), 12f, false, muted).apply { setPadding(dp(8), 0, dp(8), 0) }); sr.addView(icon("chevron", 11, muted), LinearLayout.LayoutParams(dp(15), dp(15)))
+            sr.setOnClickListener { p.edit().putBoolean("use_account", !modeOn).apply(); toast(if (!modeOn) "已切换为 DeepSeek 账号对话" else "已切换为 API Key / 自定义服务对话"); render() }; c.addView(sr)
+        }
         body.addView(c)
         // 账号与数据
         val a = cardView(); a.addView(tv("账号与数据", 15f, true).apply { setPadding(0, dp(2), 0, dp(2)) })
         val totalTok = sessions.sumOf { sessionTokens(it) }
-        settingRow(a, "形象设置（本机昵称）", "当前显示为「$profileName」，用于抽屉与设置页的本机账号展示") {
-            val e = edit("本机昵称", profileName); val wrap = LinearLayout(this).apply { setPadding(dp(20), dp(8), dp(20), 0); addView(e, LinearLayout.LayoutParams(-1, -2)) }
-            AlertDialog.Builder(this).setTitle("形象设置").setView(wrap).setPositiveButton("保存") { _, _ -> val n = e.text.toString().trim(); if (n.isNotEmpty()) { profileName = n.take(20); p.edit().putString("profile_name", profileName).apply(); render(); toast("已更新本机昵称") } }.setNegativeButton("取消", null).show()
-        }
-        settingRow(a, "本机账号与凭据", if (signed) "DeepSeek 账号：${accountName().ifBlank { "已登录" }} · 令牌仅保存在本机" else "未登录 DeepSeek 账号 · API Key 仅保存在本机") { infoDialog("本机账号与凭据", "DeepSeek Harness Android 支持两种凭据：\n\n· DeepSeek 账号：通过系统浏览器完成官方授权，账号令牌保存在本机私有存储；对话按账号余额/额度计费，不需要 API Key\n· API Key：可接入 OpenAI 兼容接口或其他模型，保存在本机\n· 昵称、会话、记忆、图片、收藏与智能体均只保存在本机应用私有目录\n· 在「DeepSeek 账号」卡片可登录/退出或切换当前认证方式") }
+        settingRow(a, "本机账号与凭据", if (signed) "DeepSeek 账号：${displayAccountName(accountContact())} · 令牌仅保存在本机" else "未登录 DeepSeek 账号 · API Key 仅保存在本机") { infoDialog("本机账号与凭据", "DeepSeek Harness Android 支持两种凭据：\n\n· DeepSeek 账号：通过系统浏览器完成官方授权，账号令牌保存在本机私有存储；对话按账号余额/额度计费，不需要 API Key\n· API Key：可接入 OpenAI 兼容接口或其他模型，保存在本机\n· 会话、记忆、图片、收藏与智能体均只保存在本机应用私有目录\n· 在「DeepSeek 账号」卡片可登录/退出或切换当前认证方式") }
         settingRow(a, "上下文用量", "已累计约 ${if (totalTok > 1000000) "%.2fM".format(totalTok / 1000000.0) else if (totalTok > 1000) "%.1fk".format(totalTok / 1000.0) else "$totalTok"} 估算 tokens · 模型上下文窗口 1,048,576") { page = 3; render() }
         settingRow(a, "导入记忆", "从粘贴文本或 .txt / .md 文件按行导入长期记忆") { importMemoryDialog() }
         settingRow(a, "已分享对话", "本机共 ${sharedIds.size} 个标记") { showSharedDialog() }
@@ -1477,11 +1670,11 @@ class MainActivity : Activity() {
         body.addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         // 支持与关于
         val ab = cardView(); ab.addView(tv("支持与关于", 15f, true))
-        settingRow(ab, "客服中心与帮助", "常用操作、功能入口与使用说明") { infoDialog("客服中心与帮助", "· 对话：输入框 ＋ 可添加图片/拍照/语音输入、插入代码块、查看斜杠命令；生成时输入栏右侧 ■ 可停止\n· 上下文：顶栏「上下文 ≈x%」查看下一次请求真实会发送的系统提示词、长期记忆和最近消息；可清理早期消息\n· 记忆：抽屉 → 记忆，管理本机长期记忆与注入开关；普通对话每轮自动带上\n· 插件：抽屉 → 插件，可开关本机真实执行的联网搜索 / 网页读取 / 长期记忆写入工具，模型在需要时自动调用；社区市场是只读目录\n· 智能体：抽屉 → 智能体，选择角色开新会话并注入系统提示词；可新建自定义智能体，长按删除\n· 收藏：回复下方点「收藏」，在抽屉 → 收藏中回看、打开会话或取消收藏\n· 私密聊天：顶栏帽子图标进入，只存在运行内存中，不写入历史与长期记忆，退出即销毁（内容仍发送到配置的接口）\n· 图片：选择系统图片或拍照，保存在应用私有目录，可附加到对话发给支持视觉的模型\n· 朗读：消息下方点朗读，或在设置里开启自动朗读、调整语速（系统 TextToSpeech）") }
+        settingRow(ab, "客服中心与帮助", "常用操作、功能入口与使用说明") { infoDialog("客服中心与帮助", "· 对话：输入框 ＋ 可添加图片/拍照/语音输入、插入代码块、查看斜杠命令；生成时输入栏右侧 ■ 可停止\n· 上下文：顶栏「上下文 ≈x%」查看下一次请求真实会发送的系统提示词、长期记忆和最近消息；可清理早期消息\n· 记忆：抽屉 → 记忆，管理本机长期记忆与注入开关；普通对话每轮自动带上\n· 插件：抽屉 → 插件，可开关本机真实执行的联网搜索 / 网页读取 / 长期记忆写入工具，模型在需要时自动调用；社区市场是只读目录\n· 智能体：抽屉 → 智能体，选择角色开新会话并注入系统提示词；可新建自定义智能体，长按删除\n· 私密聊天：顶栏帽子图标进入，只存在运行内存中，不写入历史与长期记忆，退出即销毁（内容仍发送到配置的接口）\n· 图片：选择系统图片或拍照，保存在应用私有目录，可附加到对话发给支持视觉的模型\n· 朗读：消息下方点朗读，或在设置里开启自动朗读、调整语速（系统 TextToSpeech）") }
         settingRow(ab, "功能改进建议", "通过邮件发送建议或问题反馈") { feedback() }
-        settingRow(ab, "开源许可证", "Kotlin · Android SDK · 思源黑体") { infoDialog("开源许可证", "DeepSeek Harness Android 原生版使用以下组件：\n\n· Kotlin / kotlin-stdlib — Apache License 2.0\n· Android SDK / org.json — Android Open Source Project\n· 思源黑体 Source Han Sans — SIL Open Font License 1.1\n\n本应用不包含 WebView、React Native 或网页壳。") }
+        settingRow(ab, "开源许可证", "Kotlin · Android SDK · 思源黑体") { infoDialog("开源许可证", "DeepSeek Harness Android 原生版使用以下组件：\n\n· Kotlin / kotlin-stdlib — Apache License 2.0\n· Android SDK / org.json — Android Open Source Project\n· 思源黑体 Source Han Sans — SIL Open Font License 1.1\n\n除登录页使用系统 WebView 承载 DeepSeek 官方授权页外，其余界面为原生 Android View，不使用 React Native 或网页壳。") }
         settingRow(ab, "使用条款与隐私政策", "本机存储与请求说明") { infoDialog("使用条款与隐私政策", "· 本应用为 DeepSeek Harness 的 Android 原生客户端，不提供模型服务本身\n· 你的 DeepSeek 账号令牌、API Key、Base URL 与系统提示词保存在本机私有存储；退出账号会清除默认服务与所有自定义服务的 Key\n· 对话内容、长期记忆与勾选的插件工具结果仅发送到你配置的模型接口；图片在附加发送时以 Base64 随请求发送\n· 私密聊天只保存在运行内存中，退出即销毁，不写入历史与长期记忆与插件写入；但仍会发送到你配置的模型接口\n· 清除全部会话只删除本机记录，不会删除模型服务商侧的记录") }
-        settingRow(ab, "版本更新记录", "6.21.1 内置官方 DSH 运行时 + 应用内官方登录页 + 模型版本明确到 1214") { infoDialog("版本更新记录", "6.21.1（当前）\n· 登录页改为应用内官方 DeepSeek 授权页（手机号 / 邮箱 / 验证码 / 密码 / 微信等方式由官方页面提供），无需跳出 App 到系统浏览器\n· 模型显示明确版本：DeepSeek-V4.1-Flash-1214（接口模型 ID：deepseek-flash），避免误选旧快照\n\n6.21.0\n· 内置真实官方 DeepSeek Harness SDK 运行时：Node 24.24.0 + 裁剪后的官方 @deepseek-ai/dsh 0.3.0-rc.4（279 个官方包）\n· 账号对话改由官方 SDK stdio JSON-RPC 引擎执行，实时记录官方返回的 token 用量\n\n6.19.0\\n· DeepSeek 账号登录：对照官方 deepseek-account 实现 auth_init/auth_exchange + PKCE，系统浏览器授权后本机回环接收回调，令牌只存本机\n· 账号对话：携带 x-dsh-auth-token / x-client-platform / x-client-version 调用官方 api.deepseek.com/anthropic/v1/messages，无需填写 API Key\n· 账号模型目录：登录后 GET /models 拉取你账号可用的模型并写入模型选择器\n· 工具调用与思考：Anthropic Messages 流式解析 thinking/text/tool_use，本机插件工具按 tool_result 回传，最多 5 轮\n· API Key / 自定义 Base URL 保留，可在设置页切换认证方式或接入其他模型\n\\n" + "6.18.0\\n· 删除假功能：移除硬编码「联想/默认项目」项目工作区、假模式选择、无调度的自动化任务页、假技能中枢、假数据上下文洞察、记忆里的假 Provider/项目档案/记忆空间/技能管理\\n· 记忆：修正为真实本机存储，新增“注入长期记忆”开关，去掉每条记忆伪造的当前时间\\n· 上下文：重做为下一次请求真实会发送的系统提示词/长期记忆/最近消息构成与 token 估算，可清理早期消息\\n· 插件：新增 Android 本机可执行插件运行时——联网搜索、网页读取、长期记忆写入三个工具真实注册到 API tools 并执行，回复下方显示真实调用记录；官方桌面端插件清单改为只读参考，不再出现“安装”误导\\n· 交互修复：顶部记忆胶囊悬浮可拖动并记住位置；生成中可点 ■ 停止；未配 Key 不再清空输入；私密聊天打开照片不再被清空；退出账号清除全部服务 Key；拍照改为全尺寸原图\\n· 移除对话页重复的快速/深度切换与技能注入；帮助/隐私文案同步真实功能\\n\\n" + "6.17.1\\n· 实机状态栏/导航栏安全区、下拉箭头、单色鲸鱼、圆角浮层、深色模式修复") }
+        settingRow(ab, "版本更新记录", "6.21.21 修复账号登录弹窗空白") { infoDialog("版本更新记录", "6.21.21（当前）\n· 修复 DeepSeek 账号登录弹窗空白：登录页容器改为在弹窗显示前创建，再加载 WebView 并显示加载状态/网络错误\n\n6.21.20\n· 错误卡片不再显示 ACCOUNT_QUOTA 等英文错误码，只保留中文提示\n\n6.21.19\n· 输入框上方新增会话状态栏：轮数/步数、token 用量/缓存命中、上下文占用圆环\n\n6.21.18\n· 消息下方操作栏默认隐藏，点击消息后才显示复制 / 重新生成 / 分享 / 朗读，再次点击收起\n· 底部输入框加高，扩大输入区域\n\n6.21.17\n· 消息下方操作只保留官方需要的：复制 / 重新生成 / 分享 / 朗读；移除赞、踩、收藏\n· 同时移除抽屉与更多页中的收藏入口\n\n6.21.16\n· 输入后发送胶囊改为官方亮蓝 #0266FF，不再跟随动态取色变灰\n\n6.21.15\n· 输入栏按官方移动端三态重做：空白时语音+加号、输入后加号+蓝色发送胶囊、运行中语音+停止；左侧改为直接拍照\n· 权限与模型胶囊移至输入框上方，保留官方三档权限与模型菜单\n\n6.21.14\n· 额度耗尽报错对齐桌面端：“本轮运行失败 当前请求的额度已用尽”（ACCOUNT_QUOTA）\n· 模型菜单新增“智能体团队协作”，默认关闭；二级面板可开启/关闭并同步官方运行时\n· 输入栏权限胶囊改为官方三档预设：仅可查看 / 工作区内修改 / 完全权限\n\n6.21.10\n· 移除桌面端没有且未生效的“形象设置（本机昵称）”\n\n6.21.9\n· 移除抽屉、更多页、菜单中桌面端没有的“图片与拍照”，图片统一从输入框 ＋ 添加\n\n6.21.8\n· 设置页模型面板按官方桌面端重做：DeepSeek 账号状态行、DeepSeek API（未配置/已配置 + 编辑）、添加模型提供商\n· 模型标识对齐桌面端：1214 · DeepSeek-V4.1-Flash · High，并单独显示推理等级\n\n6.21.7\n· 抽屉与设置显示已登录 DeepSeek 账号（邮箱/手机号脱敏）与真实账户余额\n· API Key / 其他模型设置默认折叠，仅需要时展开\n· 官方接口错误改为中文可读提示（余额不足不再显示原始 JSON）\n· 官方账号模型 ID deepseek-flash 明确显示为 DeepSeek-V4.1-Flash-1214（按官方 2026-12-14 文档）\n\n6.21.1\n· 登录页改为应用内官方 DeepSeek 授权页（手机号 / 邮箱 / 验证码 / 密码 / 微信等方式由官方页面提供），无需跳出 App 到系统浏览器\n· 模型显示明确版本：DeepSeek-V4.1-Flash-1214（接口模型 ID：deepseek-flash），避免误选旧快照\n\n6.21.0\n· 内置真实官方 DeepSeek Harness SDK 运行时：Node 24.24.0 + 裁剪后的官方 @deepseek-ai/dsh 0.3.0-rc.4（279 个官方包）\n· 账号对话改由官方 SDK stdio JSON-RPC 引擎执行，实时记录官方返回的 token 用量\n\n6.19.0\\n· DeepSeek 账号登录：对照官方 deepseek-account 实现 auth_init/auth_exchange + PKCE，系统浏览器授权后本机回环接收回调，令牌只存本机\n· 账号对话：携带 x-dsh-auth-token / x-client-platform / x-client-version 调用官方 api.deepseek.com/anthropic/v1/messages，无需填写 API Key\n· 账号模型目录：登录后 GET /models 拉取你账号可用的模型并写入模型选择器\n· 工具调用与思考：Anthropic Messages 流式解析 thinking/text/tool_use，本机插件工具按 tool_result 回传，最多 5 轮\n· API Key / 自定义 Base URL 保留，可在设置页切换认证方式或接入其他模型\n\\n" + "6.18.0\\n· 删除假功能：移除硬编码「联想/默认项目」项目工作区、假模式选择、无调度的自动化任务页、假技能中枢、假数据上下文洞察、记忆里的假 Provider/项目档案/记忆空间/技能管理\\n· 记忆：修正为真实本机存储，新增“注入长期记忆”开关，去掉每条记忆伪造的当前时间\\n· 上下文：重做为下一次请求真实会发送的系统提示词/长期记忆/最近消息构成与 token 估算，可清理早期消息\\n· 插件：新增 Android 本机可执行插件运行时——联网搜索、网页读取、长期记忆写入三个工具真实注册到 API tools 并执行，回复下方显示真实调用记录；官方桌面端插件清单改为只读参考，不再出现“安装”误导\\n· 交互修复：顶部记忆胶囊悬浮可拖动并记住位置；生成中可点 ■ 停止；未配 Key 不再清空输入；私密聊天打开照片不再被清空；退出账号清除全部服务 Key；拍照改为全尺寸原图\\n· 移除对话页重复的快速/深度切换与技能注入；帮助/隐私文案同步真实功能\\n\\n" + "6.17.1\\n· 实机状态栏/导航栏安全区、下拉箭头、单色鲸鱼、圆角浮层、深色模式修复") }
         settingRow(ab, "关于 DeepSeek Harness", "Android 原生版 $VERSION") { infoDialog("关于", "DeepSeek Harness Android 原生版\n版本 $VERSION（versionCode ${runCatching { packageManager.getPackageInfo(packageName, 0).versionCode }.getOrDefault(760)}）\n\n纯 Android View + Kotlin 实现，无网页壳。\n界面遵循大圆角分组卡片、低对比描边、Tonal 胶囊筛选与胶囊底部导航，支持浅色/深色主题与 Android 12+ 动态取色。") }
         body.addView(ab, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         val foot = LinearLayout(this); foot.orientation = LinearLayout.HORIZONTAL; foot.setPadding(dp(4), dp(8), dp(4), 0); foot.addView(tv("版本 $VERSION · 思源黑体随包内置", 10.5f, false, muted)); body.addView(foot)
@@ -1496,7 +1689,7 @@ class MainActivity : Activity() {
         head.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f)); head.addView(icon("search", 17, muted, 0) { searchDialog() }, LinearLayout.LayoutParams(dp(32), dp(32))); head.addView(icon("close", 15, muted, 0) { drawerOpen = false; render() }, LinearLayout.LayoutParams(dp(32), dp(32))); panel.addView(head)
         panel.addView(tv("＋ 新会话", 12.5f, true, Color.WHITE).apply { gravity = Gravity.CENTER; isSingleLine = true; setPadding(dp(10), dp(9), dp(10), dp(9)); background = round(accent, 14); setOnClickListener { haptic(it); newSession(); page = 0; chatTab = 0; drawerOpen = false; render() } }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
         val sv = ScrollView(this); sv.isVerticalScrollBarEnabled = false; val sc = LinearLayout(this); sc.orientation = LinearLayout.VERTICAL; sv.addView(sc)
-        val navItems = listOf(Triple("插件", "grid", 1), Triple("上下文", "chart", 3), Triple("记忆", "memory", 5), Triple("智能体", "wand", 9), Triple("收藏", "star", 10), Triple("更多", "more", 6))
+        val navItems = listOf(Triple("插件", "grid", 1), Triple("上下文", "chart", 3), Triple("记忆", "memory", 5), Triple("智能体", "wand", 9), Triple("更多", "more", 6))
         navItems.forEach { (name, sym, p) -> val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL; row.gravity = Gravity.CENTER_VERTICAL; row.setPadding(dp(8), dp(4), dp(8), dp(4))
             row.addView(icon(sym, 16, if (page == p) accent else muted), LinearLayout.LayoutParams(dp(22), dp(22)).apply { rightMargin = dp(8) }); row.addView(tv(name, 13f, page == p, if (page == p) accent else text), LinearLayout.LayoutParams(0, -2, 1f)); row.setOnClickListener { page = p; chatTab = 0; pluginMarketOpen = false; drawerOpen = false; render() }; sc.addView(row, LinearLayout.LayoutParams(-1, -2)) }
         sc.addView(tv("会话", 11.5f, true, muted).apply { setPadding(dp(8), dp(12), dp(8), dp(4)) })
@@ -1511,15 +1704,15 @@ class MainActivity : Activity() {
             row.addView(tv("${if (s.agentName.isNotBlank()) "${s.agentName} · " else ""}${s.msgs.size} 条消息 · ${dfmt("MM-dd HH:mm", s.updated)}", 10.5f, false, muted).apply { setPadding(0, dp(3), 0, 0) })
             row.setOnClickListener { currentId = s.id; page = 0; chatTab = 0; drawerOpen = false; saveAll(); render() }; row.setOnLongClickListener { sessionMenu(s); true }; sc.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) }) }
         sc.addView(View(this), LinearLayout.LayoutParams(-1, dp(10)))
-        val phRow = LinearLayout(this); phRow.orientation = LinearLayout.HORIZONTAL; phRow.gravity = Gravity.CENTER_VERTICAL; phRow.setPadding(dp(7), dp(8), dp(7), dp(8)); phRow.addView(icon("image", 17, muted), LinearLayout.LayoutParams(dp(26), dp(26))); phRow.addView(tv(" 图片与拍照", 13f, true, muted), LinearLayout.LayoutParams(0, -2, 1f)); phRow.setOnClickListener { haptic(it); page = 8; drawerOpen = false; render() }; sc.addView(phRow)
         panel.addView(sv, LinearLayout.LayoutParams(-1, 0, 1f))
         val ex = LinearLayout(this); ex.orientation = LinearLayout.HORIZONTAL; ex.gravity = Gravity.CENTER_VERTICAL; ex.setPadding(dp(7), dp(8), dp(7), dp(8)); ex.addView(tv("⤓ 导出会话日志", 12.5f, true, muted), LinearLayout.LayoutParams(0, -2, 1f)); ex.setOnClickListener { exportCurrent() }; panel.addView(ex)
         val line = View(this); line.setBackgroundColor(stroke); panel.addView(line, LinearLayout.LayoutParams(-1, dp(1)))
         val acc = LinearLayout(this); acc.orientation = LinearLayout.HORIZONTAL; acc.gravity = Gravity.CENTER_VERTICAL; acc.setPadding(dp(7), dp(8), dp(7), dp(6))
         acc.addView(tv("DS", 10.5f, true, accent).apply { gravity = Gravity.CENTER; background = round(soft, 100) }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { rightMargin = dp(9) })
         val accCol = LinearLayout(this); accCol.orientation = LinearLayout.VERTICAL
-        accCol.addView(tv(profileName, 13f, true, text).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-        accCol.addView(tv("API Key 私有保存 · 账号与数据设置", 10.5f, false, muted).apply { setPadding(0, dp(3), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        val signedNow = accountToken().isNotEmpty()
+        accCol.addView(tv(if (signedNow) displayAccountName(accountContact()) else "未登录", 13f, true, text).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+        accCol.addView(tv(if (signedNow) ("DeepSeek 账号" + (if (accountBalance().isNotBlank()) " · 余额 ${accountBalance()}" else "") + " · 账号与数据设置") else "API Key 私有保存 · 账号与数据设置", 10.5f, false, muted).apply { setPadding(0, dp(3), 0, 0); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
         acc.addView(accCol, LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
         acc.addView(icon("chevron", 13, muted), LinearLayout.LayoutParams(dp(18), dp(18)))
         acc.setOnClickListener { page = 7; drawerOpen = false; render() }; panel.addView(acc)
@@ -1529,9 +1722,9 @@ class MainActivity : Activity() {
     // ---------- dialogs/menus ----------
     private fun showOverflow(anchor: View) {
         val pm = PopupMenu(this, anchor)
-        pm.menu.add("进入私密聊天"); pm.menu.add("图片与拍照"); pm.menu.add("复制会话为 Markdown"); pm.menu.add("下载 Session 日志"); pm.menu.add("复制 Session ID"); pm.menu.add("在应用中打开 / 分享"); pm.menu.add("设置"); pm.menu.add("反馈")
+        pm.menu.add("进入私密聊天"); pm.menu.add("复制会话为 Markdown"); pm.menu.add("下载 Session 日志"); pm.menu.add("复制 Session ID"); pm.menu.add("在应用中打开 / 分享"); pm.menu.add("设置"); pm.menu.add("反馈")
         pm.setOnMenuItemClickListener { item -> when (item.title.toString()) {
-            "进入私密聊天" -> enterPrivate(); "图片与拍照" -> { page = 8; render() }
+            "进入私密聊天" -> enterPrivate()
             "复制会话为 Markdown" -> { copyText(sessionMarkdown(cur())); toast("已复制会话 Markdown") }
             "下载 Session 日志" -> downloadLog(); "复制 Session ID" -> { copyText(cur().id); toast("已复制 Session ID") }
             "在应用中打开 / 分享" -> { markShared(cur()); shareText(sessionMarkdown(cur())) }
@@ -1660,16 +1853,14 @@ class MainActivity : Activity() {
         }
         chip(serviceName(), "grid") { pickService() }
         val sk = cur().skillName; chip(if (sk.isBlank()) "技能" else sk.take(6), "wand") { pickSkill() }
-        chip("照片", "image") { page = 8; render() }
         sc.addView(row); return sc
     }
     private fun showPlusMenu(anchor: View, inp: EditText) {
         val pm = PopupMenu(this, anchor)
-        pm.menu.add("添加图片"); pm.menu.add("拍照"); pm.menu.add("照片库"); pm.menu.add("语音输入"); pm.menu.add("插入代码块"); pm.menu.add("斜杠命令说明"); pm.menu.add("新建会话"); pm.menu.add("清空当前输入")
+        pm.menu.add("添加图片"); pm.menu.add("拍照"); pm.menu.add("语音输入"); pm.menu.add("插入代码块"); pm.menu.add("斜杠命令说明"); pm.menu.add("新建会话"); pm.menu.add("清空当前输入")
         pm.setOnMenuItemClickListener { item -> when (item.title.toString()) {
             "添加图片" -> { attachToComposer = true; pickImage(601) }
-            "拍照" -> launchCamera(true)
-            "照片库" -> { if (privateMode) { attachToComposer = true; pickImage(601) } else { page = 8; render() } }
+            "拍照" -> { attachToComposer = true; launchCamera(true) }
             "语音输入" -> askVoice(inp)
             "插入代码块" -> inp.append("\n```\n\n```\n")
             "斜杠命令说明" -> slashHelp()
@@ -1829,14 +2020,14 @@ class MainActivity : Activity() {
                 val path = importImage(uri)
                 runCatching { contentResolver.delete(uri, null, null) }
                 if (path == null) { attachToComposer = false; toast("照片保存失败"); return }
-                if (attachToComposer) { attachedImage = path; attachToComposer = false; page = 0; render(); toast("照片已附加到下一条消息") } else { page = 8; render(); toast("照片已保存到图片库") }
+                if (attachToComposer) { attachedImage = path; attachToComposer = false; page = 0; render(); toast("照片已附加到下一条消息") } else { page = 0; render(); toast("照片已附加到下一条消息") }
                 return
             }
             val bmp = data?.extras?.get("data") as? Bitmap
             if (bmp == null) { attachToComposer = false; toast("没有获取到拍摄的照片"); return }
             val path = runCatching { val dir = File(filesDir, "photos").apply { mkdirs() }; val f = File(dir, "camera_${System.currentTimeMillis()}.jpg"); FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }; f.absolutePath }.getOrNull()
             if (path == null) { attachToComposer = false; toast("照片保存失败"); return }
-            if (attachToComposer) { attachedImage = path; attachToComposer = false; page = 0; render(); toast("照片已附加到下一条消息") } else { page = 8; render(); toast("照片已保存到图片库") }
+            if (attachToComposer) { attachedImage = path; attachToComposer = false; page = 0; render(); toast("照片已附加到下一条消息") } else { page = 0; render(); toast("照片已附加到下一条消息") }
             return
         }
         if (requestCode == 601) {
@@ -1910,7 +2101,7 @@ class MainActivity : Activity() {
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
     private fun copyText(s: String) { val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("dsh", s)); toast("已复制") }
     private fun shareText(s: String) { markShared(cur()); val i = Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_SUBJECT, cur().title); putExtra(Intent.EXTRA_TEXT, s) }; runCatching { startActivity(Intent.createChooser(i, "分享会话")) } }
-    private fun sessionMarkdown(s: Session): String { val sb = StringBuilder("# ${s.title}\n\n- Session ID: `${s.id}`${if (s.agentName.isNotBlank()) "\n- 智能体：${s.agentName}" else ""}\n- 模型：${effectiveModel("")}\n- 导出时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}\n\n---\n\n"); s.msgs.forEach { m -> if (m.role == "user") sb.append("## 用户\n\n${m.content}\n\n") else { sb.append("## DeepSeek Harness\n\n"); if (m.reasoning.isNotBlank()) sb.append("<details><summary>分析过程</summary>\n\n${m.reasoning}\n\n</details>\n\n"); if (m.content.isNotBlank()) sb.append(m.content).append("\n\n"); if (m.errorCode.isNotEmpty()) sb.append("> 本轮运行失败：${m.errorMsg} (${m.errorCode})\n\n") } }; return sb.toString() }
+    private fun sessionMarkdown(s: Session): String { val sb = StringBuilder("# ${s.title}\n\n- Session ID: `${s.id}`${if (s.agentName.isNotBlank()) "\n- 智能体：${s.agentName}" else ""}\n- 模型：${effectiveModel("")}\n- 导出时间：${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())}\n\n---\n\n"); s.msgs.forEach { m -> if (m.role == "user") sb.append("## 用户\n\n${m.content}\n\n") else { sb.append("## DeepSeek Harness\n\n"); if (m.reasoning.isNotBlank()) sb.append("<details><summary>分析过程</summary>\n\n${m.reasoning}\n\n</details>\n\n"); if (m.content.isNotBlank()) sb.append(m.content).append("\n\n"); if (m.errorCode.isNotEmpty()) sb.append("> 本轮运行失败：${m.errorMsg}\n\n") } }; return sb.toString() }
     private fun exportAll(): String { val sb = StringBuilder("# DeepSeek Harness 全部会话\n\n共 ${sessions.size} 个会话\n\n"); sessions.sortedByDescending { it.updated }.forEach { sb.append(sessionMarkdown(it)).append("\n\n---\n\n") }; copyText(sb.toString()); toast("已生成并复制全部会话 Markdown"); return sb.toString() }
     private fun exportCurrent() { exportCurrentLog(false) }
     private fun downloadLog() {
@@ -1966,7 +2157,7 @@ class MainActivity : Activity() {
     private fun extractAccountName(o: JSONObject?): String {
         if (o == null) return ""
         val ip = o.optJSONObject("id_profile")
-        return listOf(ip?.optString("name"), ip?.optString("nickname"), o.optString("name"), o.optString("nickname"), o.optString("display_name"), o.optString("username"))
+        return listOf(o.optString("mobile_number"), o.optString("mobile"), o.optString("email"), ip?.optString("name"), ip?.optString("nickname"), o.optString("name"), o.optString("nickname"), o.optString("display_name"), o.optString("username"))
             .firstOrNull { !it.isNullOrBlank() && it != "null" }?.trim().orEmpty()
     }
     private fun refreshAccountModels() {
@@ -1999,12 +2190,31 @@ class MainActivity : Activity() {
     private fun startAccountLogin() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
         accountLoginCancelled = false
-        val dlg = AlertDialog.Builder(this).setTitle("登录 DeepSeek 账号")
-            .setMessage("正在向 DeepSeek 平台申请授权…")
-            .setNegativeButton("取消", null).create()
-        dlg.setOnShowListener { dlg.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener { cancelAccountLogin(); dlg.dismiss() } }
+        val root = LinearLayout(this); root.orientation = LinearLayout.VERTICAL; root.setBackgroundColor(Color.WHITE)
+        root.setPadding(dp(22), dp(20), dp(22), dp(10))
+        val titleTv = tv("登录 DeepSeek 账号", 20f, true, Color.parseColor("#1B1B1F")); titleTv.setPadding(dp(4), 0, 0, dp(8))
+        root.addView(titleTv, LinearLayout.LayoutParams(-1, -2))
+        val container = FrameLayout(this)
+        val loading = LinearLayout(this); loading.orientation = LinearLayout.VERTICAL; loading.gravity = Gravity.CENTER
+        val loadingPb = ProgressBar(this); loading.addView(loadingPb, LinearLayout.LayoutParams(dp(34), dp(34)))
+        val loadingTv = tv("正在加载 DeepSeek 官方授权页…", 12.5f, false, muted); loadingTv.gravity = Gravity.CENTER; loadingTv.setPadding(0, dp(12), 0, 0)
+        loading.addView(loadingTv); container.addView(loading, FrameLayout.LayoutParams(-1, -1))
+        root.addView(container, LinearLayout.LayoutParams(-1, 0, 1f))
+        val cancelRow = LinearLayout(this); cancelRow.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        val cancelTv = tv("取消", 16f, true, Color.parseColor("#00897B")); cancelTv.setPadding(dp(18), dp(12), dp(10), dp(12))
+        cancelTv.setOnClickListener { cancelAccountLogin(); accountLoginDialog?.dismiss() }
+        cancelRow.addView(cancelTv); root.addView(cancelRow, LinearLayout.LayoutParams(-1, -2))
+        val dlg = android.app.Dialog(this)
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dlg.setContentView(root, android.view.ViewGroup.LayoutParams(-1, -1))
+        dlg.setCanceledOnTouchOutside(false)
         dlg.setOnCancelListener { cancelAccountLogin() }
         dlg.show(); accountLoginDialog = dlg
+        dlg.window?.let { w ->
+            val dm = resources.displayMetrics
+            w.setLayout((dm.widthPixels * 0.96f).toInt(), (dm.heightPixels * 0.84f).toInt())
+            w.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = dp(26).toFloat() })
+        }
         thread {
             var ss: ServerSocket? = null
             try {
@@ -2023,19 +2233,40 @@ class MainActivity : Activity() {
                 handler.post {
                     if (accountLoginCancelled) return@post
                     runCatching {
+                        loadingTv.text = "正在加载 DeepSeek 官方授权页…"
                         val wv = WebView(this@MainActivity)
                         wv.settings.javaScriptEnabled = true
                         wv.settings.domStorageEnabled = true
+                        wv.settings.useWideViewPort = true
+                        wv.settings.loadWithOverviewMode = true
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true)
-                        wv.webViewClient = WebViewClient()
-                        accountLoginWebView = wv
-                        accountLoginDialog?.setMessage(null)
-                        accountLoginDialog?.setView(wv)
-                        accountLoginDialog?.window?.let { w ->
-                            val dm = resources.displayMetrics
-                            w.setLayout((dm.widthPixels * 0.96f).toInt(), (dm.heightPixels * 0.84f).toInt())
+                        wv.webChromeClient = WebChromeClient()
+                        fun checkLoginContent(view: WebView, url: String?, attempt: Int) {
+                            view.evaluateJavascript("(function(){var r=document.getElementById('root');return JSON.stringify({title:document.title,href:location.href,root:r?r.innerHTML.length:-1,txt:(document.body?document.body.innerText:'').slice(0,120)});})()") { v ->
+                                val o = runCatching { JSONObject(if (v == "null") "{}" else v.trim('"').replace("\\\"", "\"")) }.getOrNull()
+                                val rootLen = o?.optInt("root", -1) ?: -1
+                                if (rootLen > 20) { loadingPb.visibility = View.GONE; loadingTv.visibility = View.GONE }
+                                else if (rootLen == 0 && attempt >= 2) {
+                                    loadingPb.visibility = View.GONE; loadingTv.visibility = View.VISIBLE
+                                    loadingTv.text = "授权页没有返回可显示内容\n请检查网络后取消重试"
+                                } else if (attempt < 4) handler.postDelayed({ if (!accountLoginCancelled && accountLoginDialog?.isShowing == true) checkLoginContent(view, url, attempt + 1) }, 2500)
+                            }
                         }
+                        wv.webViewClient = object : WebViewClient() {
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                super.onPageFinished(view, url)
+                                loadingTv.text = "正在加载 DeepSeek 官方授权页…"
+                                handler.postDelayed({ if (!accountLoginCancelled && accountLoginDialog?.isShowing == true) checkLoginContent(view!!, url, 0) }, 600)
+                            }
+                            override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: WebResourceError?) {
+                                super.onReceivedError(view, request, error)
+                                if (request?.isForMainFrame == true) { loadingPb.visibility = View.GONE; loadingTv.visibility = View.VISIBLE; loadingTv.text = "授权页加载失败：${error?.description ?: "网络不可用"}\n请检查网络后取消重试" }
+                            }
+                        }
+                        accountLoginWebView = wv
+                        container.addView(wv, FrameLayout.LayoutParams(-1, -1))
+                        loading.bringToFront()
                         wv.loadUrl(authorizeUrl)
                     }.onFailure {
                         cancelAccountLogin(); toast("无法打开内置登录页：${it.message}"); accountLoginDialog?.dismiss()
@@ -2081,8 +2312,8 @@ class MainActivity : Activity() {
                     if (pc in 200..299) name = extractAccountName(JSONObject(ptxt).optJSONObject("data")?.optJSONObject("biz_data"))
                 }
                 if (name.isEmpty()) name = "DeepSeek 用户"
-                p.edit().putString("account_token", token).putString("account_name", name).putBoolean("use_account", true).apply(); DshRuntime.writeAccountCredential(this, token)
-                refreshAccountModels()
+                p.edit().putString("account_token", token).putString("account_name", name).putString("account_contact", name).putBoolean("use_account", true).apply(); DshRuntime.writeAccountCredential(this, token)
+                refreshAccountModels(); refreshAccountDetails()
                 handler.post {
                     runCatching { accountLoginWebView?.destroy() }; accountLoginWebView = null
                     runCatching { accountLoginDialog?.dismiss() }; accountLoginDialog = null
@@ -2098,9 +2329,23 @@ class MainActivity : Activity() {
             } finally { runCatching { ss?.close() }; accountLoginSocket = null }
         }
     }
+    private fun accountManageDialog() {
+        val signed = accountToken().isNotEmpty()
+        if (!signed) { startAccountLogin(); return }
+        val bal = if (accountBalance().isNotBlank()) "\n账户余额：${accountBalance()}" else ""
+        AlertDialog.Builder(this).setTitle("DeepSeek 账号")
+            .setMessage("已登录：${displayAccountName(accountContact())}$bal\n\n账号令牌只保存在本机私有存储，并写入官方 DSH 凭证存储。")
+            .setPositiveButton("重新登录") { _, _ -> startAccountLogin() }
+            .setNeutralButton("退出账号") { _, _ -> AlertDialog.Builder(this@MainActivity).setTitle("退出 DeepSeek 账号").setMessage("将删除本机保存的 DeepSeek 账号令牌并通知官方退出登录；会话、记忆、图片和 API Key 不会被删除。").setPositiveButton("退出账号") { _, _ -> signOutAccount(); toast("已退出 DeepSeek 账号"); render() }.setNegativeButton("取消", null).show() }
+            .setNegativeButton("关闭", null).show()
+    }
+    private fun pickEffort() {
+        val names = listOf("Low", "High", "Max")
+        AlertDialog.Builder(this).setTitle("推理等级").setSingleChoiceItems(names.toTypedArray(), effortKeys.indexOf(reasoningEffort).coerceAtLeast(0)) { d, i -> reasoningEffort = effortKeys[i]; getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("reasoning_effort", reasoningEffort).apply(); d.dismiss(); render(); toast("推理等级：${effortLabel()}") }.setNegativeButton("取消", null).show()
+    }
     private fun signOutAccount() {
         val tok = accountToken(); val p = getSharedPreferences(PREFS, MODE_PRIVATE)
-        p.edit().remove("account_token").remove("account_name").remove("account_models").apply()
+        p.edit().remove("account_token").remove("account_name").remove("account_contact").remove("account_balance").remove("account_models").apply()
         DshRuntime.clearAccountCredential(this)
         accountModels.clear()
         if (tok.isNotEmpty()) thread { runCatching { accountHttp("$ACCOUNT_PLATFORM/auth-api/v0/users/logout", "POST", null, accountHeaders(tok)) } }
@@ -2278,7 +2523,7 @@ class MainActivity : Activity() {
         val p = getSharedPreferences(PREFS, MODE_PRIVATE)
         thread {
             fun ui(f: () -> Unit) { runOnUiThread { f(); if (!isFinishing && !isDestroyed) render() } }
-            val ok = DshRuntime.query(applicationContext, s.id, "deepseek-account", model, "", prompt, image) { msg ->
+            val ok = DshRuntime.query(applicationContext, s.id, "deepseek-account", model, "", prompt, image, permIds[permPreset.coerceIn(0, 2)], s.teamEnabled) { msg ->
                 val params = msg.optJSONObject("params") ?: return@query
                 val sid = params.optString("sessionId", s.id)
                 if (sid != s.id) return@query
@@ -2295,9 +2540,10 @@ class MainActivity : Activity() {
                                 if (rz.isNotEmpty()) asst.reasoning = rz.toString()
                                 val u = data.optJSONObject("usage")
                                 if (u != null && u.optInt("inputTokens", 0) + u.optInt("outputTokens", 0) > 0) {
-                                    val inp = u.optInt("inputTokens", 0); val outp = u.optInt("outputTokens", 0)
+                                    val inp = u.optInt("inputTokens", 0); val outp = u.optInt("outputTokens", 0); val cached = u.optInt("cacheReadTokens", 0)
+                                    s.statIn += inp; s.statOut += outp; s.statCache += cached
                                     p.edit().putLong("real_tokens_in", p.getLong("real_tokens_in", 0) + inp).putLong("real_tokens_out", p.getLong("real_tokens_out", 0) + outp).apply()
-                                    asst.toolTrace = "官方运行时用量：输入 $inp · 输出 $outp tokens"
+                                    asst.toolTrace = "官方运行时用量：输入 $inp · 输出 $outp tokens" + (if (cached > 0) " · 缓存读取 $cached" else "")
                                 }
                                 ui { if (asst.content == "正在启动官方 DSH 运行时…") asst.content = "正在思考…" }
                             }
@@ -2313,8 +2559,23 @@ class MainActivity : Activity() {
                                 ui {}
                             }
                             "turn/end" -> {
-                                val reason = data.optString("reason")
-                                if (reason.isNotBlank() && reason != "completed" && reason != "stop" && asst.errorCode.isEmpty()) { asst.errorCode = "TURN_" + reason.uppercase(); asst.errorMsg = "本轮结束：$reason" }
+                                val reason = data.opt("reason")?.toString().orEmpty()
+                                if (reason.isNotBlank() && reason != "completed" && reason != "stop" && reason != "\"completed\"" && asst.errorCode.isEmpty()) {
+                                    val ej = runCatching { if (reason.trim().startsWith("{")) JSONObject(reason).optJSONObject("error") else null }.getOrNull()
+                                    val code = ej?.optString("code").orEmpty()
+                                    val message = ej?.optString("message").orEmpty()
+                                    val status = ej?.optInt("status", 0) ?: 0
+                                    when {
+                                        code == "ACCOUNT_QUOTA" || status == 402 || message.contains("Insufficient Balance", true) -> {
+                                            asst.errorCode = "ACCOUNT_QUOTA"; asst.errorMsg = "当前请求的额度已用尽"
+                                            refreshAccountDetails()
+                                        }
+                                        code == "ACCOUNT_UNAUTHORIZED" || status == 401 -> { asst.errorCode = "登录已失效"; asst.errorMsg = "DeepSeek 账号登录已失效，请到设置页重新登录。" }
+                                        message.isNotBlank() -> { asst.errorCode = if (code.isNotBlank()) code else "请求失败"; asst.errorMsg = message.take(240) }
+                                        else -> { asst.errorCode = "请求失败"; asst.errorMsg = reason.replace("\n", " ").take(240) }
+                                    }
+                                    if (asst.content == "正在启动官方 DSH 运行时…" || asst.content == "正在思考…" || asst.content.startsWith("正在调用工具")) asst.content = ""
+                                }
                             }
                         }
                     }
@@ -2323,6 +2584,7 @@ class MainActivity : Activity() {
                     }
                     "session.query.completed" -> ui {
                         val fr = params.optString("finalResponse"); if (fr.isNotBlank() && asst.content.isBlank()) asst.content = fr
+                        if (asst.content == "正在启动官方 DSH 运行时…" || asst.content == "正在思考…" || asst.content.startsWith("正在调用工具")) asst.content = ""
                         asst.errorCode = if (params.optString("finishReason") == "error") "DSH_ERROR" else asst.errorCode
                         sending = false; saveAll()
                     }
@@ -2382,7 +2644,7 @@ class MainActivity : Activity() {
                             p.edit().remove("account_token").apply()
                             asst.errorCode = "ACCOUNT_TOKEN_INVALID"; asst.errorMsg = "DeepSeek 账号登录已失效，请到设置页重新登录。"
                         } else {
-                            asst.errorCode = if (code == 402) "ACCOUNT_QUOTA" else "HTTP_$code"; asst.errorMsg = em
+                            asst.errorCode = if (code == 402) "ACCOUNT_QUOTA" else "HTTP_$code"; asst.errorMsg = if (code == 402) "当前请求的额度已用尽" else em
                         }
                         clearPlaceholder(); failed = true; break
                     }
@@ -2548,7 +2810,7 @@ class MainActivity : Activity() {
                         val em = er?.optString("message") ?: errText.take(300).ifBlank { "HTTP $code" }
                         var ec = er?.optString("code", "") ?: ""
                         if (ec.isEmpty()) ec = if (code == 402 || em.contains("quota", true) || em.contains("余额", true) || em.contains("额度", true)) "ACCOUNT_QUOTA" else "HTTP_$code"
-                        asst.errorCode = ec; asst.errorMsg = em; if (asst.content == "正在思考…" || asst.content == "正在调用工具…") asst.content = ""; sawError = true; break
+                        asst.errorCode = ec; asst.errorMsg = if (ec == "ACCOUNT_QUOTA" || code == 402) "当前请求的额度已用尽" else em; if (asst.content == "正在思考…" || asst.content == "正在调用工具…") asst.content = ""; sawError = true; break
                     }
                     if (sawError) break
                     if (tcArgs.isNotEmpty() || tcIds.isNotEmpty()) {
