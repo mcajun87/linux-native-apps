@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"; VER=2.0.0; BIN=target/release/foobar2000-plus-native
+cd "$(dirname "$0")"; VER=2.1.0; BIN=target/release/foobar2000-plus-native
 [ -x "$BIN" ] || { echo "请先 cargo build --release --offline"; exit 1; }
 APPDIR=$(mktemp -d /tmp/fb-appdir.XXXXXX); trap 'rm -rf "$APPDIR"' EXIT
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/foobar2000-plus-native" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/icons/hicolor/512x512/apps"

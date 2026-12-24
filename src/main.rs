@@ -3,7 +3,7 @@
 //! 过滤框、右侧按专辑分组的播放列表（绿色专辑标题、封面/状态/#/标题/艺术家列）。
 //! 播放/探测/标签/转换/响度分析仍由本机 ffplay / ffmpeg / ffprobe 完成，无 Electron / WebView / Python。
 use gtk::prelude::*;
-use gtk::{Align, Box as GBox, Button, ComboBoxText, Dialog, DialogFlags, Entry, FileChooserAction, FileChooserDialog, FileFilter, HeaderBar, Image, Label, Orientation, PolicyType, Popover, ProgressBar, ResponseType, ScrolledWindow, TextView, Window, WrapMode};
+use gtk::{Align, Box as GBox, Button, CheckButton, ComboBoxText, Dialog, DialogFlags, DrawingArea, Entry, FileChooserAction, FileChooserDialog, FileFilter, HeaderBar, Image, Label, Orientation, PolicyType, Popover, ProgressBar, ResponseType, Scale, ScrolledWindow, TextView, Window, WrapMode};
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::fs;
@@ -14,7 +14,8 @@ use std::rc::Rc;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
-const VERSION: &str = "2.0.0";
+const VERSION: &str = "2.1.0";
+const EQ_FREQS: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 const EXTS: &[&str] = &["mp3","flac","wav","ape","ogg","opus","aac","m4a","wma","dsf","aiff","alac","wv","mpc","tak","tta","dff"];
 
 fn is_audio(p: &Path) -> bool { p.extension().and_then(|e| e.to_str()).map(|e| EXTS.contains(&e.to_ascii_lowercase().as_str())).unwrap_or(false) }
@@ -100,12 +101,67 @@ fn apply_css() {
 }
 
 #[derive(Clone)]
-struct Track { path: String, title: String, artist: String, album: String, track_no: u32, duration: f64, fmt: String }
+struct Track { path: String, title: String, artist: String, album: String, track_no: u32, duration: f64, fmt: String, sample_rate: u32, bits: u32, channels: u32, bit_rate: u64 }
+
+#[derive(Clone)]
+struct AudioCfg { enabled: bool, preamp: f32, bands: [f32; 10], balance: f32, replaygain: bool }
+impl Default for AudioCfg { fn default() -> Self { Self { enabled: false, preamp: 0.0, bands: [0.0; 10], balance: 0.0, replaygain: false } } }
+
+thread_local! {
+    static AUDIO_CFG: RefCell<AudioCfg> = RefCell::new(AudioCfg::default());
+    static WAVE_SAMPLES: RefCell<Vec<f32>> = const { RefCell::new(Vec::new()) };
+    static WAVE_POS: Cell<f64> = Cell::new(0.0);
+    static WAVE_GEN: Cell<u64> = Cell::new(0);
+    static WAVE_DRAG: Cell<bool> = Cell::new(false);
+    static WAVE_RX: RefCell<Option<mpsc::Receiver<(u64, Vec<f32>)>>> = RefCell::new(None);
+    static SEEK_CB: RefCell<Option<Rc<dyn Fn(f64)>>> = RefCell::new(None);
+}
+
+fn audio_cfg_path() -> PathBuf {
+    let base = std::env::var("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".config"));
+    base.join("foobar2000-plus-native").join("audio.json")
+}
+fn load_audio_cfg() -> AudioCfg {
+    let mut cfg = AudioCfg::default();
+    if let Ok(s) = fs::read_to_string(audio_cfg_path()) {
+        if let Ok(v) = serde_json::from_str::<Value>(&s) {
+            cfg.enabled = v.get("enabled").and_then(|x| x.as_bool()).unwrap_or(false);
+            cfg.preamp = v.get("preamp").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+            cfg.balance = v.get("balance").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+            cfg.replaygain = v.get("replaygain").and_then(|x| x.as_bool()).unwrap_or(false);
+            if let Some(arr) = v.get("bands").and_then(|x| x.as_array()) {
+                for (i, x) in arr.iter().take(10).enumerate() { cfg.bands[i] = x.as_f64().unwrap_or(0.0) as f32; }
+            }
+        }
+    }
+    cfg
+}
+fn save_audio_cfg(cfg: &AudioCfg) {
+    let p = audio_cfg_path();
+    if let Some(d) = p.parent() { let _ = fs::create_dir_all(d); }
+    let v = serde_json::json!({
+        "enabled": cfg.enabled, "preamp": cfg.preamp, "balance": cfg.balance,
+        "replaygain": cfg.replaygain, "bands": cfg.bands.to_vec()
+    });
+    let _ = fs::write(p, serde_json::to_string_pretty(&v).unwrap_or_default());
+}
+fn json_u64(v: Option<&Value>) -> u64 {
+    match v { Some(x) => x.as_u64().or_else(|| x.as_str().and_then(|s| s.trim().parse().ok())).unwrap_or(0), None => 0 }
+}
+fn fmt_khz(sr: u32) -> String { if sr == 0 { String::new() } else if sr % 1000 == 0 { format!("{} kHz", sr / 1000) } else { format!("{:.1} kHz", sr as f64 / 1000.0) } }
+fn track_meta(t: &Track) -> String {
+    let mut parts = vec![t.fmt.clone()];
+    let khz = fmt_khz(t.sample_rate); if !khz.is_empty() { parts.push(khz); }
+    if t.bits > 0 { parts.push(format!("{}-bit", t.bits)); }
+    if t.channels > 2 { parts.push(format!("{}ch", t.channels)); }
+    if t.bit_rate > 0 { parts.push(format!("{} kbps", t.bit_rate / 1000)); }
+    parts.join(" · ")
+}
 
 fn probe(path: &str) -> Track {
     let name = Path::new(path).file_stem().and_then(|x| x.to_str()).unwrap_or("未知").to_string();
     let fmt = Path::new(path).extension().and_then(|x| x.to_str()).unwrap_or("?").to_ascii_uppercase();
-    let mut t = Track { path: path.into(), title: name.clone(), artist: "未知艺术家".into(), album: "未知专辑".into(), track_no: 0, duration: 0.0, fmt };
+    let mut t = Track { path: path.into(), title: name.clone(), artist: "未知艺术家".into(), album: "未知专辑".into(), track_no: 0, duration: 0.0, fmt, sample_rate: 0, bits: 0, channels: 0, bit_rate: 0 };
     if let Ok(o) = Command::new("ffprobe").args(["-v", "quiet", "-print_format", "json", "-show_format", "-show_streams", path]).output() {
         if let Ok(v) = serde_json::from_slice::<Value>(&o.stdout) {
             if let Some(f) = v.get("format") {
@@ -116,10 +172,155 @@ fn probe(path: &str) -> Track {
                 if let Some(x) = get("album") { t.album = x; }
                 if let Some(x) = get("track") { t.track_no = x.split('/').next().and_then(|s| s.trim().parse().ok()).unwrap_or(0); }
                 if let Some(s) = f.get("duration").and_then(|x| x.as_str()).and_then(|x| x.parse::<f64>().ok()) { t.duration = s; }
+                t.bit_rate = json_u64(f.get("bit_rate"));
+            }
+            if let Some(streams) = v.get("streams").and_then(|x| x.as_array()) {
+                if let Some(st) = streams.iter().find(|x| x.get("codec_type").and_then(|c| c.as_str()) == Some("audio")) {
+                    t.sample_rate = json_u64(st.get("sample_rate")) as u32;
+                    t.channels = json_u64(st.get("channels")) as u32;
+                    t.bits = json_u64(st.get("bits_per_raw_sample")).max(json_u64(st.get("bits_per_sample"))) as u32;
+                    if t.bit_rate == 0 { t.bit_rate = json_u64(st.get("bit_rate")); }
+                }
             }
         }
     }
     t
+}
+
+fn parse_gain_tag(v: &Value) -> Option<f32> {
+    if let Some(x) = v.as_str() { return x.trim().trim_end_matches("dB").trim().trim_end_matches("db").trim().parse::<f32>().ok(); }
+    v.as_f64().map(|x| x as f32)
+}
+fn replaygain_db(path: &str) -> Option<f32> {
+    let o = Command::new("ffprobe").args(["-v", "quiet", "-print_format", "json", "-show_format", path]).output().ok()?;
+    let v: Value = serde_json::from_slice(&o.stdout).ok()?;
+    let tags = v.pointer("/format/tags")?.as_object()?;
+    let mut album = None;
+    for (k, val) in tags {
+        let lk = k.to_ascii_lowercase();
+        if lk == "replaygain_track_gain" { if let Some(g) = parse_gain_tag(val) { return Some(g); } }
+        else if lk == "replaygain_album_gain" { album = parse_gain_tag(val); }
+    }
+    album
+}
+fn build_audio_filter(path: &str) -> Option<String> {
+    let cfg = AUDIO_CFG.with(|c| c.borrow().clone());
+    let mut parts: Vec<String> = Vec::new();
+    if cfg.enabled {
+        if cfg.preamp.abs() > 0.01 { parts.push(format!("volume={:.2}dB", cfg.preamp)); }
+        for (i, &f) in EQ_FREQS.iter().enumerate() {
+            let g = cfg.bands[i];
+            if g.abs() > 0.01 { parts.push(format!("equalizer=f={}:t=q:w=1.0:g={:.2}", f, g)); }
+        }
+        if cfg.balance.abs() > 0.01 {
+            let b = cfg.balance.clamp(-1.0, 1.0);
+            let l = if b > 0.0 { 1.0 - b } else { 1.0 };
+            let r = if b < 0.0 { 1.0 + b } else { 1.0 };
+            parts.push(format!("pan=stereo|c0={:.3}*c0|c1={:.3}*c1", l, r));
+        }
+    }
+    if cfg.replaygain {
+        if let Some(db) = replaygain_db(path) { if db.abs() > 0.01 { parts.push(format!("volume={:.2}dB", db)); } }
+    }
+    if parts.is_empty() { None } else { Some(parts.join(",")) }
+}
+
+fn load_waveform(path: &str) {
+    let gen = WAVE_GEN.with(|g| { let v = g.get() + 1; g.set(v); v });
+    WAVE_SAMPLES.with(|w| w.borrow_mut().clear());
+    WAVE_POS.set(0.0);
+    let (tx, rx) = mpsc::channel::<(u64, Vec<f32>)>();
+    WAVE_RX.with(|r| *r.borrow_mut() = Some(rx));
+    let path = path.to_string();
+    std::thread::spawn(move || {
+        let mut bars: Vec<f32> = Vec::new();
+        if let Ok(o) = Command::new("ffmpeg").args(["-v", "error", "-i", &path, "-vn", "-ac", "1", "-ar", "2000", "-f", "s16le", "-"]).stdout(Stdio::piped()).stderr(Stdio::null()).output() {
+            let data = &o.stdout;
+            let samples: Vec<i16> = data.chunks_exact(2).map(|c| i16::from_le_bytes([c[0], c[1]])).collect();
+            if !samples.is_empty() {
+                let buckets = 180usize;
+                let step = (samples.len() as f64 / buckets as f64).max(1.0);
+                let mut mx = 0.0f32;
+                for b in 0..buckets {
+                    let start = (b as f64 * step) as usize;
+                    let end = (((b + 1) as f64 * step) as usize).min(samples.len());
+                    if start >= end { bars.push(0.0); continue; }
+                    let mut peak = 0.0f32;
+                    for &s in &samples[start..end] { let a = (s as f32 / 32768.0).abs(); if a > peak { peak = a; } }
+                    mx = mx.max(peak);
+                    bars.push(peak);
+                }
+                let norm = if mx > 0.0001 { 1.0 / mx } else { 1.0 };
+                for x in bars.iter_mut() { *x = (*x * norm).clamp(0.0, 1.0); }
+            }
+        }
+        let _ = tx.send((gen, bars));
+    });
+}
+
+fn wave_value_at(samples: &[f32], frac: f64) -> f32 {
+    if samples.is_empty() { return 0.18; }
+    let idx = ((frac.clamp(0.0, 0.9999)) * samples.len() as f64) as usize;
+    samples.get(idx).copied().unwrap_or(0.0)
+}
+
+fn draw_wave(area: &DrawingArea, cr: &gtk::cairo::Context) -> gtk::glib::Propagation {
+    let w = area.allocated_width().max(1) as f64;
+    let h = area.allocated_height().max(1) as f64;
+    cr.set_source_rgb(0.94, 0.94, 0.94); let _ = cr.paint();
+    let pos = WAVE_POS.get().clamp(0.0, 1.0);
+    let samples = WAVE_SAMPLES.with(|s| s.borrow().clone());
+    let bw = 2.0; let gap = 1.0;
+    let n = ((w - 4.0) / (bw + gap)).floor().max(8.0) as usize;
+    let total = n as f64 * (bw + gap) - gap;
+    let x0 = (w - total) / 2.0;
+    let cy = h / 2.0;
+    let maxh = (h * 0.36).max(4.0);
+    // 基线，无波形数据时也保留可辨识的波形槽
+    cr.set_source_rgb(0.86, 0.86, 0.86); cr.set_line_width(1.0);
+    cr.move_to(x0, cy); cr.line_to(x0 + total, cy); let _ = cr.stroke();
+    for i in 0..n {
+        let frac = (i as f64 + 0.5) / n as f64;
+        let v = wave_value_at(&samples, frac) as f64;
+        let hh = (v * maxh).max(1.6);
+        let x = x0 + i as f64 * (bw + gap);
+        if frac <= pos { cr.set_source_rgb(0.235, 0.561, 0.235); } else { cr.set_source_rgb(0.70, 0.70, 0.70); }
+        cr.rectangle(x, cy - hh, bw, hh * 2.0); let _ = cr.fill();
+    }
+    if pos > 0.0 {
+        let px = x0 + pos * total;
+        cr.set_source_rgb(0.16, 0.42, 0.16); cr.set_line_width(1.5);
+        cr.move_to(px, 3.0); cr.line_to(px, h - 3.0); let _ = cr.stroke();
+    }
+    gtk::glib::Propagation::Proceed
+}
+
+fn attach_wave(area: &DrawingArea) {
+    area.add_events(gtk::gdk::EventMask::BUTTON_PRESS_MASK | gtk::gdk::EventMask::BUTTON_RELEASE_MASK | gtk::gdk::EventMask::BUTTON1_MOTION_MASK);
+    area.connect_draw(|a, cr| draw_wave(a, cr));
+    area.connect_button_press_event(|a, ev| {
+        let w = a.allocated_width().max(1) as f64;
+        let f = (ev.position().0 / w).clamp(0.0, 1.0);
+        WAVE_DRAG.set(true); WAVE_POS.set(f); a.queue_draw();
+        gtk::glib::Propagation::Proceed
+    });
+    area.connect_motion_notify_event(|a, ev| {
+        if ev.state().contains(gtk::gdk::ModifierType::BUTTON1_MASK) {
+            let w = a.allocated_width().max(1) as f64;
+            let f = (ev.position().0 / w).clamp(0.0, 1.0);
+            WAVE_DRAG.set(true); WAVE_POS.set(f); a.queue_draw();
+        }
+        gtk::glib::Propagation::Proceed
+    });
+    area.connect_button_release_event(|a, ev| {
+        if WAVE_DRAG.get() {
+            let w = a.allocated_width().max(1) as f64;
+            let f = (ev.position().0 / w).clamp(0.0, 1.0);
+            WAVE_DRAG.set(false); WAVE_POS.set(f); a.queue_draw();
+            SEEK_CB.with(|c| { if let Some(cb) = c.borrow().as_ref() { cb(f); } });
+        }
+        gtk::glib::Propagation::Proceed
+    });
 }
 
 fn find_cover(path: &str) -> Option<String> {
@@ -135,7 +336,7 @@ struct App {
     nav_buttons: Vec<Button>, nav_counts: Vec<Label>,
     idx: Cell<isize>, selected: Cell<isize>, last_click: RefCell<(isize, Option<Instant>)>,
     child: RefCell<Option<Child>>, paused: Cell<bool>, play_start: RefCell<Option<(Instant, f64)>>, paused_pos: Cell<f64>,
-    playbar: GBox, now_label: Label, time_label: Label, pbar: ProgressBar, btn_play_pause: Button,
+    playbar: GBox, now_label: Label, meta_label: Label, time_label: Label, wave: DrawingArea, btn_play_pause: Button,
     rows: RefCell<Vec<(usize, Button)>>,
 }
 
@@ -262,20 +463,63 @@ impl App {
         }
     }
     fn stop_child(&self) { if let Some(mut c) = self.child.borrow_mut().take() { let _ = c.kill(); let _ = c.wait(); } self.paused.set(false); self.play_start.replace(None); self.paused_pos.set(0.0); }
+    fn start_playback(&self, t: &Track, pos: f64, keep_paused: bool) {
+        self.stop_child();
+        let dur = if t.duration > 0.0 { t.duration } else { 0.0 };
+        let pos = if dur > 0.0 { pos.clamp(0.0, dur) } else { pos.max(0.0) };
+        self.now_label.set_text(&format!("{} — {}", t.artist, t.title));
+        self.meta_label.set_text(&track_meta(t));
+        self.time_label.set_text(&format!("{} / {}", human_time(pos), human_time(dur)));
+        WAVE_POS.set(if dur > 0.0 { (pos / dur).clamp(0.0, 1.0) } else { 0.0 });
+        self.wave.queue_draw();
+        self.playbar.set_no_show_all(false); self.playbar.show_all();
+        let mut cmd = Command::new("ffplay");
+        cmd.args(["-nodisp", "-autoexit", "-loglevel", "error", "-window_title", "foobar2000-plus-native"]);
+        if pos > 0.05 { cmd.args(["-ss", &format!("{:.3}", pos)]); }
+        if let Some(af) = build_audio_filter(&t.path) { cmd.args(["-af", &af]); }
+        cmd.arg(&t.path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
+        match cmd.spawn() {
+            Ok(c) => {
+                *self.child.borrow_mut() = Some(c);
+                let now = Instant::now();
+                let st = now.checked_sub(Duration::from_secs_f64(pos)).unwrap_or(now);
+                self.play_start.replace(Some((st, dur)));
+                self.paused.set(false); self.paused_pos.set(pos);
+                if keep_paused {
+                    if let Some(pid) = self.child.borrow().as_ref().map(|x| x.id() as i32) { unsafe { libc::kill(pid, libc::SIGSTOP); } }
+                    self.paused.set(true); self.btn_play_pause.set_label("▶");
+                } else { self.btn_play_pause.set_label("⏸"); }
+            }
+            Err(e) => {
+                self.now_label.set_text(&format!("无法启动 ffplay（需要 ffmpeg）：{}", e));
+                self.btn_play_pause.set_label("▶");
+            }
+        }
+    }
     fn play_index(&self, i: isize) {
         let tracks = self.tracks.borrow().clone(); if tracks.is_empty() { return; }
         let i = if i < 0 { 0 } else if i as usize >= tracks.len() { 0 } else { i };
         self.idx.set(i); self.selected.set(i);
         for (idx, b) in self.rows.borrow().iter() { if *idx == i as usize { b.style_context().add_class("sel"); } else { b.style_context().remove_class("sel"); } }
-        let t = tracks[i as usize].clone(); self.stop_child();
-        self.now_label.set_text(&format!("{} — {}", t.artist, t.title));
-        self.time_label.set_text(&format!("0:00 / {}", human_time(t.duration)));
-        self.pbar.set_fraction(0.0);
-        let mut cmd = Command::new("ffplay"); cmd.args(["-nodisp", "-autoexit", "-loglevel", "error", "-window_title", "foobar2000-plus-native"]).arg(&t.path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0);
-        match cmd.spawn() {
-            Ok(c) => { *self.child.borrow_mut() = Some(c); self.play_start.replace(Some((Instant::now(), t.duration))); self.paused.set(false); self.paused_pos.set(0.0); self.playbar.set_no_show_all(false); self.playbar.show_all(); self.btn_play_pause.set_label("⏸"); }
-            Err(e) => { self.now_label.set_text(&format!("无法启动 ffplay（需要 ffmpeg）：{}", e)); self.playbar.set_no_show_all(false); self.playbar.show_all(); }
-        }
+        let t = tracks[i as usize].clone();
+        load_waveform(&t.path);
+        self.start_playback(&t, 0.0, false);
+    }
+    fn seek_fraction(&self, f: f64) {
+        let i = self.idx.get(); if i < 0 { return; }
+        let t = { let tr = self.tracks.borrow(); match tr.get(i as usize) { Some(t) => t.clone(), None => return } };
+        if t.duration <= 0.0 { return; }
+        let pos = f.clamp(0.0, 1.0) * t.duration;
+        let keep_paused = self.paused.get();
+        self.start_playback(&t, pos, keep_paused);
+    }
+    fn restart_current(&self) {
+        let i = self.idx.get(); if i < 0 { return; }
+        if self.child.borrow().is_none() { return; }
+        let t = { let tr = self.tracks.borrow(); match tr.get(i as usize) { Some(t) => t.clone(), None => return } };
+        let paused = self.paused.get();
+        let pos = if paused { self.paused_pos.get() } else { self.play_start.borrow().as_ref().map(|(st, _)| st.elapsed().as_secs_f64()).unwrap_or(0.0) };
+        self.start_playback(&t, pos, paused);
     }
     fn selected_track(&self) -> Option<(usize, Track)> {
         let i = self.selected.get(); if i < 0 { return None; }
@@ -463,25 +707,76 @@ fn open_analysis_dialog(a: &Rc<App>) {
     dlg.show_all(); dlg.run(); dlg.close();
 }
 
+fn open_effects_dialog(a: &Rc<App>) {
+    let cfg = AUDIO_CFG.with(|c| c.borrow().clone());
+    let dlg = Dialog::with_buttons(Some("音频效果 — foobar2000"), Some(&a.win), DialogFlags::MODAL, &[("关闭", ResponseType::Close)]);
+    dlg.set_default_size(660, 560);
+    let area = dlg.content_area(); area.set_border_width(14);
+    let title = Label::new(Some("图形均衡器 / ReplayGain（ffplay -af 实时处理）")); title.style_context().add_class("dlg-title"); title.set_halign(Align::Start); area.pack_start(&title, false, false, 6);
+    let en = CheckButton::with_label("启用图形均衡器（10 段）"); en.set_active(cfg.enabled); en.set_halign(Align::Start); area.pack_start(&en, false, false, 4);
+    let grid = gtk::Grid::new(); grid.set_column_spacing(10); grid.set_row_spacing(4); grid.set_hexpand(true);
+    // 前级
+    let pre_cap = Label::new(Some("前级 Preamp")); pre_cap.set_halign(Align::Start); pre_cap.set_size_request(110, -1);
+    let pre = Scale::with_range(Orientation::Horizontal, -24.0, 12.0, 0.5); pre.set_value(cfg.preamp as f64); pre.set_digits(1); pre.set_draw_value(false); pre.set_hexpand(true);
+    let pre_val = Label::new(Some(&format!("{:+.1} dB", cfg.preamp))); pre_val.set_size_request(72, -1);
+    let pv2 = pre_val.clone(); pre.connect_value_changed(move |s| pv2.set_text(&format!("{:+.1} dB", s.value())));
+    grid.attach(&pre_cap, 0, 0, 1, 1); grid.attach(&pre, 1, 0, 1, 1); grid.attach(&pre_val, 2, 0, 1, 1);
+    // 10 段
+    let mut scales: Vec<Scale> = Vec::new();
+    for i in 0..10 {
+        let cap = Label::new(Some(&format!("{} Hz", EQ_FREQS[i]))); cap.set_halign(Align::Start); cap.set_size_request(110, -1);
+        let sc = Scale::with_range(Orientation::Horizontal, -12.0, 12.0, 0.5); sc.set_value(cfg.bands[i] as f64); sc.set_digits(1); sc.set_draw_value(false); sc.set_hexpand(true);
+        let vl = Label::new(Some(&format!("{:+.1} dB", cfg.bands[i]))); vl.set_size_request(72, -1);
+        let vl2 = vl.clone(); sc.connect_value_changed(move |s| vl2.set_text(&format!("{:+.1} dB", s.value())));
+        grid.attach(&cap, 0, (i + 1) as i32, 1, 1); grid.attach(&sc, 1, (i + 1) as i32, 1, 1); grid.attach(&vl, 2, (i + 1) as i32, 1, 1);
+        scales.push(sc);
+    }
+    // 左右平衡
+    let bal_cap = Label::new(Some("左右平衡 Balance")); bal_cap.set_halign(Align::Start); bal_cap.set_size_request(110, -1);
+    let bal = Scale::with_range(Orientation::Horizontal, -1.0, 1.0, 0.05); bal.set_value(cfg.balance as f64); bal.set_digits(2); bal.set_draw_value(false); bal.set_hexpand(true);
+    let bal_val = Label::new(Some(&format!("{:+.2}", cfg.balance))); bal_val.set_size_request(72, -1);
+    let bv2 = bal_val.clone(); bal.connect_value_changed(move |s| bv2.set_text(&format!("{:+.2}", s.value())));
+    grid.attach(&bal_cap, 0, 11, 1, 1); grid.attach(&bal, 1, 11, 1, 1); grid.attach(&bal_val, 2, 11, 1, 1);
+    area.pack_start(&grid, false, false, 4);
+    let rg = CheckButton::with_label("启用 ReplayGain（读取曲目标签，缺失时回退专辑增益）"); rg.set_active(cfg.replaygain); rg.set_halign(Align::Start); area.pack_start(&rg, false, false, 6);
+    let note = Label::new(Some("应用后会立即用新的 ffplay 滤镜链重建当前播放，并从当前进度继续。均衡器/平衡/增益均真实生效；DSD/DoP、Bit-perfect、ASIO、USB DAC 独占由系统与硬件决定，本版不伪造。"));
+    note.set_halign(Align::Start); note.set_xalign(0.0); note.set_line_wrap(true); note.set_max_width_chars(78); note.style_context().add_class("now-time"); area.pack_start(&note, false, false, 4);
+    let btns = GBox::new(Orientation::Horizontal, 8);
+    let b_reset = dlg_button("重置滑块", "dlg-btn"); let b_apply = dlg_button("应用并立即生效", "accent-btn");
+    let status = Label::new(Some("")); status.style_context().add_class("now-time"); status.set_halign(Align::Start); status.set_hexpand(true);
+    btns.pack_start(&b_reset, false, false, 0); btns.pack_start(&b_apply, false, false, 0); btns.pack_start(&status, true, true, 6);
+    area.pack_start(&btns, false, false, 6);
+    { let scales = scales.clone(); let pre = pre.clone(); let bal = bal.clone(); let status = status.clone(); let en_r = en.clone();
+      b_reset.connect_clicked(move |_| { for s in &scales { s.set_value(0.0); } pre.set_value(0.0); bal.set_value(0.0); en_r.set_active(true); status.set_text("已重置滑块，点击“应用并立即生效”保存。"); }); }
+    { let en = en.clone(); let pre = pre.clone(); let rg = rg.clone(); let bal = bal.clone(); let scales = scales.clone(); let a2 = a.clone(); let status = status.clone();
+      b_apply.connect_clicked(move |_| {
+          let mut bands = [0.0f32; 10];
+          for (i, s) in scales.iter().enumerate() { bands[i] = s.value() as f32; }
+          let nc = AudioCfg { enabled: en.is_active(), preamp: pre.value() as f32, bands, balance: bal.value() as f32, replaygain: rg.is_active() };
+          AUDIO_CFG.with(|c| *c.borrow_mut() = nc.clone());
+          save_audio_cfg(&nc);
+          a2.restart_current();
+          status.set_text("已保存并应用到当前播放。");
+      }); }
+    dlg.show_all(); dlg.run(); dlg.close();
+}
+
 fn open_prefs_dialog(a: &Rc<App>) {
     let dlg = Dialog::with_buttons(Some("首选项 — foobar2000"), Some(&a.win), DialogFlags::MODAL, &[("确定", ResponseType::Ok)]);
     dlg.set_default_size(560, 420);
     let area = dlg.content_area(); area.set_border_width(16);
     let title = Label::new(Some("显示 / 媒体库 / 播放")); title.style_context().add_class("dlg-title"); title.set_halign(Align::Start); area.pack_start(&title, false, false, 8);
-    let note = Label::new(Some("界面风格：官方 foobar2000 v2.25.10 汉化版 · foobox8 浅色布局（本地原生 GTK3 重做）\n\n播放引擎：ffplay（SIGSTOP/SIGCONT 暂停）\n元数据/探测：ffprobe\n格式转换与响度分析：ffmpeg（FLAC/MP3/WAV/OGG/Opus/AAC；EBU R128）\n\n本版本不加载 Windows 专用组件（ASIO/DSD processor/在线歌词等），也不伪造上述能力。\n支持格式：MP3/FLAC/WAV/APE/OGG/OPUS/AAC/M4A/WMA/DSF/AIFF/TAK/TTA 等（取决于本机 ffmpeg）。"));
+    let note = Label::new(Some("界面风格：官方 foobar2000 v2.25.10 汉化版 · foobox8 浅色布局（本地原生 GTK3 重做）\n\n播放引擎：ffplay（SIGSTOP/SIGCONT 暂停，-ss 定位，-af 实时音频滤镜）\n音频效果：10 段图形均衡器、前级、左右平衡、ReplayGain 标签增益（编辑 → 音频效果）\n播放进度：真实解码波形 + 点击/拖动定位\n元数据/探测：ffprobe；格式转换与响度分析：ffmpeg（FLAC/MP3/WAV/OGG/Opus/AAC；EBU R128）\n\n本版本不加载 Windows 专用组件（ASIO/DSD processor/在线歌词等），也不伪造 ASIO、Bit-perfect、原生 DSD/DoP、USB DAC 独占、流媒体账号等能力。\n支持格式：MP3/FLAC/WAV/APE/OGG/OPUS/AAC/M4A/WMA/DSF/AIFF/TAK/TTA 等（取决于本机 ffmpeg）。"));
     note.set_halign(Align::Start); note.set_xalign(0.0); note.set_line_wrap(true); note.set_max_width_chars(70); area.pack_start(&note, true, true, 0);
     dlg.show_all(); dlg.run(); dlg.close();
 }
 
-fn top_menu_button(hb: &HeaderBar, label: &str, items: Vec<(&'static str, Box<dyn Fn() + 'static>)>) {
-    let b = Button::with_label(label); b.set_relief(gtk::ReliefStyle::None); b.style_context().add_class("topmenu"); b.set_focus_on_click(false);
-    popover_menu(&b, items); hb.pack_start(&b);
-}
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--version") { println!("foobar2000-plus-native {} (Rust GTK3 UI styled after foobar2000 2.25.10 / foobox8 light)", VERSION); return; }
     if gtk::init().is_err() { eprintln!("failed to init GTK3"); std::process::exit(1); }
+    AUDIO_CFG.with(|c| *c.borrow_mut() = load_audio_cfg());
     apply_css();
     let win = Window::new(gtk::WindowType::Toplevel); win.set_title("foobar2000 v2.25.10"); win.set_default_size(1220, 760); win.set_position(gtk::WindowPosition::Center);
 
@@ -537,9 +832,12 @@ fn main() {
     let playbar = GBox::new(Orientation::Horizontal, 6); playbar.style_context().add_class("playbar"); playbar.set_no_show_all(true);
     let btn_prev = Button::with_label("⏮"); let btn_play_pause = Button::with_label("▶"); let btn_stop = Button::with_label("⏹"); let btn_next = Button::with_label("⏭");
     for b in [&btn_prev, &btn_play_pause, &btn_stop, &btn_next] { b.set_relief(gtk::ReliefStyle::None); b.style_context().add_class("pb"); b.set_focus_on_click(false); playbar.pack_start(b, false, false, 0); }
-    let now_label = Label::new(Some("")); now_label.style_context().add_class("now"); now_label.set_halign(Align::Start); now_label.set_xalign(0.0); now_label.set_ellipsize(gtk::pango::EllipsizeMode::End); now_label.set_hexpand(true); playbar.pack_start(&now_label, true, true, 6);
-    let time_label = Label::new(Some("")); time_label.style_context().add_class("now-time"); playbar.pack_start(&time_label, false, false, 4);
-    let pbar = ProgressBar::new(); pbar.set_size_request(160, 8); pbar.set_valign(Align::Center); playbar.pack_start(&pbar, false, false, 4);
+    let info = GBox::new(Orientation::Vertical, 1); info.set_hexpand(true); info.set_valign(Align::Center);
+    let now_label = Label::new(Some("")); now_label.style_context().add_class("now"); now_label.set_halign(Align::Start); now_label.set_xalign(0.0); now_label.set_ellipsize(gtk::pango::EllipsizeMode::End); now_label.set_hexpand(true);
+    let meta_label = Label::new(Some("")); meta_label.style_context().add_class("now-time"); meta_label.set_halign(Align::Start); meta_label.set_xalign(0.0); meta_label.set_ellipsize(gtk::pango::EllipsizeMode::End); meta_label.set_hexpand(true);
+    info.pack_start(&now_label, false, false, 0); info.pack_start(&meta_label, false, false, 0); playbar.pack_start(&info, true, true, 6);
+    let time_label = Label::new(Some("")); time_label.style_context().add_class("now-time"); time_label.set_valign(Align::Center); playbar.pack_start(&time_label, false, false, 4);
+    let wave = DrawingArea::new(); wave.set_size_request(260, 34); wave.set_valign(Align::Center); wave.set_hexpand(false); attach_wave(&wave); playbar.pack_start(&wave, false, false, 4);
     root.pack_start(&playbar, false, false, 0);
     win.add(&root);
 
@@ -548,9 +846,10 @@ fn main() {
         filter: filter.clone(), filter_count: fcount.clone(), nav_buttons: nav_buttons.clone(), nav_counts: nav_counts.clone(),
         idx: Cell::new(-1), selected: Cell::new(-1), last_click: RefCell::new((-1, None)),
         child: RefCell::new(None), paused: Cell::new(false), play_start: RefCell::new(None), paused_pos: Cell::new(0.0),
-        playbar: playbar.clone(), now_label: now_label.clone(), time_label: time_label.clone(), pbar: pbar.clone(), btn_play_pause: btn_play_pause.clone(), rows: RefCell::new(Vec::new()),
+        playbar: playbar.clone(), now_label: now_label.clone(), meta_label: meta_label.clone(), time_label: time_label.clone(), wave: wave.clone(), btn_play_pause: btn_play_pause.clone(), rows: RefCell::new(Vec::new()),
     });
     ROW_CLICK.with(|f| { let a = app.clone(); *f.borrow_mut() = Some(Rc::new(move |i: usize| a.handle_click(i))); });
+    SEEK_CB.with(|f| { let a = app.clone(); *f.borrow_mut() = Some(Rc::new(move |frac: f64| a.seek_fraction(frac))); });
 
     // 过滤器
     { let a = app.clone(); filter.connect_changed(move |_| a.rebuild_playlist()); }
@@ -585,29 +884,29 @@ fn main() {
                     ("格式转换…", Box::new(move || open_convert_dialog(&a2))),
                     ("退出", Box::new(move || a3.win.close())),
                 ]); }
-            "编辑" => { let a1 = app.clone(); let a2 = app.clone();
-                popover_menu(&b, vec![("标签编辑…", Box::new(move || open_tag_dialog(&a1))), ("首选项…", Box::new(move || open_prefs_dialog(&a2)))]); }
+            "编辑" => { let a1 = app.clone(); let a2 = app.clone(); let a3 = app.clone();
+                popover_menu(&b, vec![("标签编辑…", Box::new(move || open_tag_dialog(&a1))), ("音频效果（均衡器/ReplayGain）…", Box::new(move || open_effects_dialog(&a3))), ("首选项…", Box::new(move || open_prefs_dialog(&a2)))]); }
             "视图" => { let a1 = app.clone(); let a2 = app.clone();
                 popover_menu(&b, vec![("音频分析（EBU R128）…", Box::new(move || open_analysis_dialog(&a1))), ("显示播放控制栏", Box::new(move || { a2.playbar.set_no_show_all(false); a2.playbar.show_all(); }))]); }
             "播放" => { let a1 = app.clone(); let a2 = app.clone(); let a3 = app.clone(); let a4 = app.clone(); let a5 = app.clone();
                 popover_menu(&b, vec![
                     ("播放选中项", Box::new(move || { let i = a1.selected.get(); a1.play_index(if i >= 0 { i } else { 0 }); })),
                     ("暂停 / 继续", Box::new(move || { if let Some(pid) = a2.child.borrow().as_ref().map(|c| c.id() as i32) { let sig = if a2.paused.get() { libc::SIGCONT } else { libc::SIGSTOP }; unsafe { libc::kill(pid, sig); } a2.paused.set(!a2.paused.get()); if a2.paused.get() { let pos = a2.play_start.borrow().as_ref().map(|(st, _)| st.elapsed().as_secs_f64()); if let Some(pos) = pos { a2.paused_pos.set(pos); } } else { let dur = a2.play_start.borrow().as_ref().map(|(_, d)| *d); if let Some(dur) = dur { let p = a2.paused_pos.get(); a2.play_start.replace(Some((Instant::now() - Duration::from_secs_f64(p), dur))); } } a2.btn_play_pause.set_label(if a2.paused.get() { "▶" } else { "⏸" }); } })),
-                    ("停止", Box::new(move || { a3.stop_child(); a3.pbar.set_fraction(0.0); a3.time_label.set_text(""); a3.btn_play_pause.set_label("▶"); })),
+                    ("停止", Box::new(move || { a3.stop_child(); WAVE_POS.set(0.0); a3.wave.queue_draw(); a3.time_label.set_text(""); a3.btn_play_pause.set_label("▶"); })),
                     ("上一首", Box::new(move || a4.play_index(a4.idx.get() - 1))),
                     ("下一首", Box::new(move || a5.play_index(a5.idx.get() + 1))),
                 ]); }
             "媒体库" => { let a1 = app.clone(); let a2 = app.clone();
                 popover_menu(&b, vec![("重新加载播放列表标签", Box::new(move || { let ps: Vec<String> = a1.tracks.borrow().iter().map(|t| t.path.clone()).collect(); a1.tracks.borrow_mut().clear(); a1.add_paths(&ps); })), ("音频分析（EBU R128）…", Box::new(move || open_analysis_dialog(&a2)))]); }
             _ => { let a1 = app.clone(); let a2 = app.clone();
-                popover_menu(&b, vec![("首选项…", Box::new(move || open_prefs_dialog(&a1))), ("关于 foobar2000 Plus", Box::new(move || { let d = gtk::MessageDialog::new(Some(&a2.win), DialogFlags::MODAL, gtk::MessageType::Info, gtk::ButtonsType::Ok, &format!("foobar2000 Plus Linux 原生版 {}\n\n界面按官方 foobar2000 v2.25.10 汉化版（foobox8 浅色布局）重做。\n纯 Rust + GTK3；播放调用 ffplay，标签/转换/分析调用 ffmpeg/ffprobe。\n无 Electron、WebView、Python。\n\nASIO、DSD Processor、在线歌词等 Windows 专用组件未接入。", VERSION)); d.set_title("关于 foobar2000 Plus"); d.run(); d.close(); }))]); }
+                popover_menu(&b, vec![("首选项…", Box::new(move || open_prefs_dialog(&a1))), ("关于 foobar2000 Plus", Box::new(move || { let d = gtk::MessageDialog::new(Some(&a2.win), DialogFlags::MODAL, gtk::MessageType::Info, gtk::ButtonsType::Ok, &format!("foobar2000 Plus Linux 原生版 {}\n\n界面按官方 foobar2000 v2.25.10 汉化版（foobox8 浅色布局）重做。\n纯 Rust + GTK3；播放调用 ffplay，支持真实波形定位、10 段均衡器、前级、左右平衡与 ReplayGain。\n标签/转换/分析调用 ffmpeg/ffprobe；无 Electron、WebView、Python。\n\nASIO、Bit-perfect、原生 DSD/DoP、USB DAC 独占、在线歌词、流媒体账号等未接入，不伪造。", VERSION)); d.set_title("关于 foobar2000 Plus"); d.run(); d.close(); }))]); }
         }
     }
 
     // 播放控制栏事件
     { let a = app.clone(); btn_prev.connect_clicked(move |_| a.play_index(a.idx.get() - 1)); }
     { let a = app.clone(); btn_next.connect_clicked(move |_| a.play_index(a.idx.get() + 1)); }
-    { let a = app.clone(); btn_stop.connect_clicked(move |_| { a.stop_child(); a.pbar.set_fraction(0.0); a.time_label.set_text(""); a.btn_play_pause.set_label("▶"); a.playbar.set_visible(false); }); }
+    { let a = app.clone(); btn_stop.connect_clicked(move |_| { a.stop_child(); WAVE_POS.set(0.0); a.wave.queue_draw(); a.time_label.set_text(""); a.btn_play_pause.set_label("▶"); a.playbar.set_visible(false); }); }
     { let a = app.clone(); btn_play_pause.connect_clicked(move |_| {
         if a.child.borrow().is_none() { let i = a.selected.get(); a.play_index(if i >= 0 { i } else { 0 }); return; }
         if let Some(pid) = a.child.borrow().as_ref().map(|c| c.id() as i32) {
@@ -619,21 +918,33 @@ fn main() {
         }
     }); }
 
-    // 播放进度 / 自动下一首
-    { let a = app.clone(); gtk::glib::timeout_add_local(Duration::from_millis(200), move || {
+    // 播放进度 / 波形生成结果 / 自动下一首
+    { let a = app.clone(); gtk::glib::timeout_add_local(Duration::from_millis(120), move || {
+        WAVE_RX.with(|r| {
+            let br = r.borrow();
+            if let Some(rx) = br.as_ref() {
+                while let Ok((gen, bars)) = rx.try_recv() {
+                    if gen == WAVE_GEN.get() { WAVE_SAMPLES.with(|w| *w.borrow_mut() = bars); a.wave.queue_draw(); }
+                }
+            }
+        });
         let finished = { let mut ch = a.child.borrow_mut(); if let Some(c) = ch.as_mut() { matches!(c.try_wait(), Ok(Some(_))) } else { false } };
-        if finished { a.child.borrow_mut().take(); a.play_start.replace(None); a.paused.set(false); a.pbar.set_fraction(0.0);
+        if finished { a.child.borrow_mut().take(); a.play_start.replace(None); a.paused.set(false); WAVE_POS.set(0.0); a.wave.queue_draw();
             let next = a.idx.get() + 1; if next >= 0 && (next as usize) < a.tracks.borrow().len() { a.play_index(next); } else { a.btn_play_pause.set_label("▶"); a.time_label.set_text("播放结束"); }
         } else if let Some((st, dur)) = *a.play_start.borrow() {
             let pos = if a.paused.get() { a.paused_pos.get() } else { st.elapsed().as_secs_f64() };
-            if dur > 0.0 { a.pbar.set_fraction((pos / dur).clamp(0.0, 1.0)); a.time_label.set_text(&format!("{} / {}", human_time(pos), human_time(dur))); }
+            if dur > 0.0 {
+                if !WAVE_DRAG.get() { WAVE_POS.set((pos / dur).clamp(0.0, 1.0)); }
+                a.wave.queue_draw();
+                a.time_label.set_text(&format!("{} / {}", human_time(pos), human_time(dur)));
+            }
         }
         gtk::glib::ControlFlow::Continue
     }); }
 
     for f in args.iter().skip(1) { if !f.starts_with('-') && Path::new(f).exists() { app.add_paths(&[f.clone()]); } }
     app.rebuild_playlist();
-    win.connect_destroy(|_| gtk::main_quit());
+    { let a = app.clone(); win.connect_destroy(move |_| { a.stop_child(); gtk::main_quit(); }); }
     win.show_all();
     playbar.hide();
     gtk::main();

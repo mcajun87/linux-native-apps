@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$ROOT/dist}"; VER="2.0.0"; PKG="foobar2000-plus-native"
+ROOT="$(cd "$(dirname "$0")" && pwd)"; OUT="${1:-$ROOT/dist}"; VER="2.1.0"; PKG="foobar2000-plus-native"
 BIN="$ROOT/target/release/$PKG"; [ -x "$BIN" ] || { echo "请先 cargo build --release --offline"; exit 1; }
 STAGE="$(mktemp -d /tmp/fb-deb.XXXXXX)"; trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$OUT" "$STAGE/DEBIAN" "$STAGE/usr/bin" "$STAGE/usr/share/foobar2000-plus-native" "$STAGE/usr/share/applications" "$STAGE/usr/share/icons/hicolor/512x512/apps" "$STAGE/usr/share/doc/$PKG"
@@ -33,7 +33,7 @@ Architecture: amd64
 Installed-Size: $SIZE_KB
 Depends: libgtk-3-0 | libgtk-3-0t64, ffmpeg, fonts-noto-cjk
 Maintainer: Local Build <build@localhost>
-Description: foobar2000 Plus 2.0.0（Linux 纯 Rust + GTK3 原生版）
+Description: foobar2000 Plus 2.1.0（Linux 纯 Rust + GTK3 原生版）
  对照官方 foobar2000 v2.25.10 汉化版 foobox8 浅色布局重做界面：
  左侧播放列表标签与过滤、右侧按专辑分组播放列表、封面/状态/标题/艺术家列；
  真实播放、标签编辑、FLAC/MP3/WAV/OGG/Opus/AAC 转换、EBU R128 响度分析。
