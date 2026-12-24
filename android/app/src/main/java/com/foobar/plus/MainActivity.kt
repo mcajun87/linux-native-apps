@@ -59,6 +59,9 @@ class MainActivity : Activity() {
     private val eqPresetNames = listOf("Flat 原声", "Rock 摇滚", "Pop 流行", "Jazz 爵士", "Classical 古典", "Dance 舞曲", "Bass 低音")
     private val bandLevels = FloatArray(8) { 0f }
     private var uiStatus = "就绪 · 点击下方「添加音频」一次可选择多个文件"
+    @Volatile private var importToken = 0
+    private var trackLimit = 100
+    private val supportedExts = setOf("mp3","flac","wav","ape","ogg","opus","aac","m4a","wma","dsf","aiff","alac","wv","mpc","tak","tta","dff")
     private fun setStatus(s: String) { uiStatus = s; if (::status.isInitialized) status.text = s }
     private fun updateNowPlayingUi() {
         if (tab != 0) return
@@ -294,7 +297,9 @@ class MainActivity : Activity() {
         val lc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(14), dp(14), dp(10)); background = round(card(), 28, outlineVarC) }
         lc.addView(txt("播放列表 · ${tracks.size} 首", 15f, fg(), true).apply { setPadding(dp(4), 0, 0, dp(8)) })
         if (tracks.isEmpty()) lc.addView(txt("尚未添加音频。支持 APE 官方 SDK 无损解码，以及 FLAC / WAV / MP3 / OGG / Opus / AAC。", 12f, sub()).apply { setLineSpacing(0f, 1.25f); setPadding(dp(4), dp(8), dp(4), dp(16)) })
-        for ((i, t) in tracks.withIndex()) {
+        val shown = minOf(tracks.size, trackLimit)
+        for (i in 0 until shown) {
+            val t = tracks[i]
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(11), dp(12), dp(11))
                 background = if (i == idx) round(containerC, 22) else round(Color.TRANSPARENT, 22)
@@ -305,6 +310,13 @@ class MainActivity : Activity() {
             val info = "${t.artist} · ${t.fmt}" + (if (t.rate > 0) " · ${t.rate / 1000}kHz/${t.bits}bit/${t.ch}ch" else "") + " · " + mmss(t.durMs)
             row.addView(txt(info, 10.5f, if (i == idx) onContainerC else sub()).apply { setPadding(0, dp(4), 0, 0) })
             lc.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) })
+        }
+        if (tracks.size > trackLimit) {
+            val more = txt("显示更多（已显示 $shown / 共 ${tracks.size} 首）", 12.5f, onContainerC, true).apply {
+                gravity = Gravity.CENTER; setPadding(dp(10), dp(12), dp(10), dp(12)); background = round(containerC, 24)
+                setOnClickListener { trackLimit += 100; renderAll() }
+            }
+            lc.addView(more, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
         }
         body.addView(lc, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
     }
@@ -540,35 +552,107 @@ class MainActivity : Activity() {
     }
     private fun pickFiles() { val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "audio/*"; putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true) }; @Suppress("DEPRECATION") startActivityForResult(i, 4001) }
     private fun pickFolder() { val i = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply { addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }; @Suppress("DEPRECATION") startActivityForResult(i, 4003) }
-    private fun collectTree(treeUri: Uri, out: MutableList<Uri>, depth: Int = 0) {
-        val rootId = try { DocumentsContract.getTreeDocumentId(treeUri) } catch (_: Throwable) { return }
-        collectChildren(treeUri, rootId, out, depth)
-    }
-    private fun collectChildren(treeUri: Uri, docId: String, out: MutableList<Uri>, depth: Int) {
-        if (depth > 12) return
-        var c: android.database.Cursor? = null
-        try {
-            val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
-            c = contentResolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
-            while (c != null && c.moveToNext()) {
-                val id = c.getString(0) ?: continue
-                val mime = c.getString(1) ?: ""
-                val name = c.getString(2) ?: ""
-                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) collectChildren(treeUri, id, out, depth + 1)
-                else if (name.substringAfterLast('.', "").lowercase() in setOf("mp3","flac","wav","ape","ogg","opus","aac","m4a","wma","dsf","aiff","alac","wv","mpc","tak","tta","dff")) out.add(DocumentsContract.buildDocumentUriUsingTree(treeUri, id))
-            }
-        } catch (_: Throwable) {} finally { c?.close() }
-    }
-    private fun addUris(uris: List<Uri>) {
-        for (u in uris) {
+    private data class ImportEntry(val uri: Uri, val name: String)
+    private fun scanFolderEntries(treeUri: Uri, token: Int): ArrayList<ImportEntry> {
+        val out = ArrayList<ImportEntry>()
+        val rootId = try { DocumentsContract.getTreeDocumentId(treeUri) } catch (_: Throwable) { return out }
+        val stack = java.util.ArrayDeque<String>(); stack.add(rootId)
+        val visited = HashSet<String>()
+        while (stack.isNotEmpty() && out.size < 1200 && token == importToken) {
+            val docId = stack.removeLast()
+            if (!visited.add(docId)) continue
+            var c: android.database.Cursor? = null
             try {
-                val name = nameOf(u); val fmt = name.substringAfterLast('.', "?").uppercase(); val size = contentResolver.openAssetFileDescriptor(u, "r")?.use { it.length } ?: 0L
-                var rate = 0; var bits = 0; var ch = 0; var dur = 0L
-                try { val head = readHead(u); if (fmt == "WAV") { val h = wavInfo(head); Regex("(\\d+) Hz · (\\d+) bit").find(h)?.let { rate = it.groupValues[1].toInt(); bits = it.groupValues[2].toInt() }; Regex("(\\d+) 声道").find(h)?.let { ch = it.groupValues[1].toInt() } }; if (fmt == "APE") { Regex("(\\d+) 声道 · (\\d+) Hz · (\\d+) bit").find(apeInfo(head))?.let { ch = it.groupValues[1].toInt(); rate = it.groupValues[2].toInt(); bits = it.groupValues[3].toInt() } } } catch (_: Throwable) {}
-                val mmr = MediaMetadataRetriever(); try { mmr.setDataSource(this, u); dur = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L } catch (_: Throwable) {}; mmr.release()
-                if (tracks.none { it.uri == u }) tracks.add(Track(u, name, fmt, size, name.substringBeforeLast('.'), "未知艺术家", dur, rate, bits, ch))
-            } catch (e: Throwable) { setStatus("读取失败：${e.message}") }
+                val children = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+                c = contentResolver.query(children, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+                while (c != null && c.moveToNext() && out.size < 1200) {
+                    val id = c.getString(0) ?: continue
+                    val mime = c.getString(1) ?: ""
+                    val name = c.getString(2) ?: ""
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) { if (!visited.contains(id)) stack.add(id) }
+                    else if (name.substringAfterLast('.', "").lowercase() in supportedExts) out.add(ImportEntry(DocumentsContract.buildDocumentUriUsingTree(treeUri, id), name))
+                }
+            } catch (_: Throwable) {} finally { runCatching { c?.close() } }
         }
+        return out
+    }
+    private fun buildTrack(u: Uri, name: String): Track {
+        val fmt = name.substringAfterLast('.', "?").uppercase()
+        val size = try { contentResolver.openAssetFileDescriptor(u, "r")?.use { it.length } ?: 0L } catch (_: Throwable) { 0L }
+        var rate = 0; var bits = 0; var ch = 0; var dur = 0L
+        if (fmt == "WAV") {
+            try {
+                val h = wavInfo(readHead(u, 65536))
+                Regex("(\\d+) Hz · (\\d+) bit").find(h)?.let { rate = it.groupValues[1].toInt(); bits = it.groupValues[2].toInt() }
+                Regex("(\\d+) 声道").find(h)?.let { ch = it.groupValues[1].toInt() }
+                Regex("时长 ([0-9.]+) 秒").find(h)?.let { dur = (it.groupValues[1].toDouble() * 1000).toLong() }
+            } catch (_: Throwable) {}
+        } else if (fmt == "APE") {
+            try {
+                val h = apeInfo(readHead(u, 64))
+                Regex("(\\d+) 声道 · (\\d+) Hz · (\\d+) bit").find(h)?.let { ch = it.groupValues[1].toInt(); rate = it.groupValues[2].toInt(); bits = it.groupValues[3].toInt() }
+                Regex("估算时长 ([0-9.]+) 秒").find(h)?.let { dur = (it.groupValues[1].toDouble() * 1000).toLong() }
+            } catch (_: Throwable) {}
+        } else {
+            var mmr: MediaMetadataRetriever? = null
+            try { mmr = MediaMetadataRetriever(); mmr.setDataSource(this, u); dur = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L } catch (_: Throwable) {} finally { runCatching { mmr?.release() } }
+        }
+        return Track(u, name, fmt, size, name.substringBeforeLast('.'), "未知艺术家", dur, rate, bits, ch)
+    }
+    private fun mergeImported(built: List<Track>, entriesCount: Int, fromFolder: Boolean) {
+        val existing = HashSet<Uri>(); for (t in tracks) existing.add(t.uri)
+        val before = tracks.size
+        for (t in built) if (existing.add(t.uri)) tracks.add(t)
+        val added = tracks.size - before
+        if (fromFolder && entriesCount == 0) { setStatus("所选文件夹中没有支持的音频文件"); return }
+        if (added == 0) { setStatus(if (fromFolder) "文件夹中共 $entriesCount 首音频，均已在播放列表中" else "所选音频均已在播放列表中"); renderAll(); return }
+        val capNote = if (fromFolder && entriesCount >= 1200) "（文件夹音频较多，仅导入前 1200 首）" else ""
+        setStatus("✔ 已导入 $added 首音频$capNote")
+        if (idx < 0 && !prepared && !apeMode) play(0) else renderAll()
+    }
+    private fun importFolderAsync(treeUri: Uri) {
+        val token = ++importToken
+        setStatus("正在扫描文件夹…")
+        Thread {
+            try {
+                val entries = scanFolderEntries(treeUri, token)
+                if (token != importToken) return@Thread
+                entries.sortBy { it.name.lowercase() }
+                val built = ArrayList<Track>()
+                for ((i, e) in entries.withIndex()) {
+                    if (token != importToken) return@Thread
+                    built.add(buildTrack(e.uri, e.name))
+                    if ((i + 1) % 20 == 0 || i == entries.lastIndex) {
+                        val p = i + 1
+                        runOnUiThread { if (token == importToken && !isFinishing) setStatus("正在读取音频信息… $p / ${entries.size}") }
+                    }
+                }
+                runOnUiThread { if (token == importToken && !isFinishing) mergeImported(built, entries.size, true) }
+            } catch (e: Throwable) {
+                runOnUiThread { if (token == importToken && !isFinishing) { setStatus("文件夹扫描失败：${e.message}"); renderAll() } }
+            }
+        }.start()
+    }
+    private fun importUrisAsync(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        val token = ++importToken
+        setStatus("正在读取所选音频…")
+        Thread {
+            try {
+                val built = ArrayList<Track>()
+                for ((i, u) in uris.withIndex()) {
+                    if (token != importToken) return@Thread
+                    built.add(buildTrack(u, nameOf(u)))
+                    if ((i + 1) % 20 == 0 || i == uris.lastIndex) {
+                        val p = i + 1
+                        runOnUiThread { if (token == importToken && !isFinishing) setStatus("正在读取音频信息… $p / ${uris.size}") }
+                    }
+                }
+                runOnUiThread { if (token == importToken && !isFinishing) mergeImported(built, uris.size, false) }
+            } catch (e: Throwable) {
+                runOnUiThread { if (token == importToken && !isFinishing) { setStatus("读取音频失败：${e.message}"); renderAll() } }
+            }
+        }.start()
     }
     @Deprecated("Deprecated in Java") override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data); if (resultCode != Activity.RESULT_OK) return
@@ -579,16 +663,13 @@ class MainActivity : Activity() {
             setMonkeyInfo(if (mName.lowercase().endsWith(".wav")) wavInfo(head) + "\n（完整文件将在压缩/增益时读取）" else if (mName.lowercase().endsWith(".ape")) apeInfo(head) else "仅支持 .wav / .ape 文件")
         } catch (e: Throwable) { mStatus.text = "读取失败：${e.message}" } }; return }
         if (requestCode == 4003) {
-            val before = tracks.size
-            data?.data?.let { tree -> val uris = ArrayList<Uri>(); collectTree(tree, uris); uris.sortBy { nameOf(it).lowercase() }; if (uris.isEmpty()) setStatus("所选文件夹中没有支持的音频文件") else addUris(uris) }
-            if (tracks.size > before && idx < 0 && !prepared && !apeMode) play(0) else renderAll(); return
+            data?.data?.let { importFolderAsync(it) } ?: setStatus("未获取到所选文件夹，请重试")
+            return
         }
         if (requestCode != 4001) return
-        val before = tracks.size
         val uris = ArrayList<Uri>(); val c = data?.clipData
         if (c != null) for (i in 0 until c.itemCount) uris.add(c.getItemAt(i).uri) else data?.data?.let { uris.add(it) }
-        addUris(uris)
-        if (tracks.size > before && idx < 0 && !prepared && !apeMode) play(0) else renderAll()
+        importUrisAsync(uris)
     }
     private fun play(i: Int) {
         if (tracks.isEmpty()) return
@@ -679,5 +760,5 @@ class MainActivity : Activity() {
         } catch (_: Throwable) {}
     }
     private fun applyBass() { try { bass?.enabled = bassStrength > 0 && eqEnabled; bass?.setStrength(bassStrength.toShort()) } catch (_: Throwable) {} }
-    override fun onDestroy() { handler.removeCallbacks(tick); stopApe(); try { player.release(); eq?.release(); bass?.release() } catch (_: Throwable) {}; super.onDestroy() }
+    override fun onDestroy() { importToken++; handler.removeCallbacks(tick); stopApe(); try { player.release(); eq?.release(); bass?.release() } catch (_: Throwable) {}; super.onDestroy() }
 }

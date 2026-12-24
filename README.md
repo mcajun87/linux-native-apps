@@ -1,4 +1,4 @@
-# foobar2000 Plus 2.2.0（Linux 桌面 + Android 1.4.0 原生版）
+# foobar2000 Plus 2.2.0（Linux 桌面 + Android 1.4.1 原生版）
 
 纯 **Rust + GTK3** 桌面音频播放器/工具，不含 Electron / WebView / Python。播放调用本机 `ffplay`，探测/标签/转码/响度分析调用 `ffmpeg`/`ffprobe`（依赖 `ffmpeg`）。
 
@@ -10,6 +10,7 @@
 - **Android 端 Material 3 Expressive**：34dp 大圆角渐变播放 Hero 卡、悬浮胶囊底部导航、Tonal 胶囊筛选（预设、播放模式）、28dp 圆角分组卡片、放大胶囊播放键、Source Han Sans 思源黑体随包分发。
 - **Android 1.4.0 真正加入 Monkey's Audio 压缩功能**：Monkey 页不再只有解码，已扩为 **WAV → APE 五档压缩（Fast / Normal / High / Extra High / Insane）**、**APE → WAV 解压**、**快速校验**、**完整校验**，并保留官方 13.72 SDK `.ape` 流式解码播放与 16-bit PCM WAV 音量增益；新增 JNI 直接调用官方 `CompressFileW` / `DecompressFileW` / `VerifyFileW`，压缩时按机器核心数自动多线程（1–8 线程）。版本 1.4.0（versionCode 140，SDK 36，含 arm64-v8a / armeabi-v7a 两套 `libapejni.so`）。
 - **Android 5 段均衡器**：5 段系统均衡器手动频段滑条（播放后实时生效并自动切换为自定义预设）。
+- **Android 1.4.1 文件夹选择卡死修复**：选择音乐文件夹并确认后主线程曾同步递归扫描 SAF 目录、对每个文件重复调用 `nameOf` 排序、逐首读取头部/`MediaMetadataRetriever`，并把全部曲目一次性构造成视图，遇到大型音乐文件夹会触发 ANR/黑屏；1.4.1 将扫描与元数据读取全部移到后台线程并显示进度，用内存缓存名称排序，限制单次最多导入 1200 首，播放列表每批只渲染 100 行并提供「显示更多」分批加载；重新打开仍卡住的任务也会因不再阻塞主线程而正常恢复。
 - **Android 验证边界**：当前环境没有 Android 模拟器或在线真机，1.4.0 已通过 Gradle `assembleRelease`、`aapt2 dump badging` 及双架构 `.so` 导出符号检查；压缩/解压/校验沿用 Linux 端已实测的官方 MAC 引擎与 API，但未附 Android 实机运行截图，需在真机安装后补验。
 - **Android 1.3.1 错误修复**：修复切页返回后正在播放曲目标题/播放键/状态丢失、播放准备与 APE 解码状态被界面刷新覆盖、非 APE 首次播放不显示曲名、APE 顺序播放与随机/单曲模式不生效、顺序播放末曲不停止；移除未实际实现的“无缝”假开关；补全真实 SAF 文件夹递归导入；大文件仅读取 1 MB 头部避免 OOM；修复预设选择在未播放时不更新频段、低音强度标题不实时刷新、Monkey 文件信息切换页面后丢失。
 
@@ -71,4 +72,4 @@ chmod +x foobar2000-plus-native_2.2.0_x86_64.AppImage
 
 ## 四端说明
 
-本分支保留此前已交付的 Android / iOS / Windows 源码与包。2.2.0 将 Monkey's Audio 完整工具（WAV → APE 压缩、APE → WAV 解压、快速/完整校验）并入 foobar2000 Plus：Linux 通过内嵌官方 13.73 窗口使用 `mac`/`libMAC.so.17`，Android 1.4.0 通过 JNI 直接调用官方 MAC 13.72 静态库并接入 Material You 3 动态色与 Material 3 Expressive；Linux 桌面端继续保持官方 v2.25.10 foobox8 浅色外观，纯 GTK3 原生界面，无 WebView。
+本分支保留此前已交付的 Android / iOS / Windows 源码与包。2.2.0 将 Monkey's Audio 完整工具（WAV → APE 压缩、APE → WAV 解压、快速/完整校验）并入 foobar2000 Plus：Linux 通过内嵌官方 13.73 窗口使用 `mac`/`libMAC.so.17`，Android 1.4.1 通过 JNI 直接调用官方 MAC 13.72 静态库并接入 Material You 3 动态色与 Material 3 Expressive；Linux 桌面端继续保持官方 v2.25.10 foobox8 浅色外观，纯 GTK3 原生界面，无 WebView。

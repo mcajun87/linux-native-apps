@@ -1,7 +1,7 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.foobar.plus"; compileSdk = 36
-    defaultConfig { applicationId = "com.foobar.plus"; minSdk = 24; targetSdk = 36; versionCode = 140; versionName = "1.4.0" }
+    defaultConfig { applicationId = "com.foobar.plus"; minSdk = 24; targetSdk = 36; versionCode = 141; versionName = "1.4.1" }
     signingConfigs { create("release") { storeFile = file("../keystore/macang.jks"); storePassword = "macang2026"; keyAlias = "macang"; keyPassword = "macang2026" } }
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("release") }; debug { isMinifyEnabled = false } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
