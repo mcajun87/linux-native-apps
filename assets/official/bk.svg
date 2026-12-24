@@ -1,0 +1,815 @@
+<svg id="bk" width="720px" height="520px" viewBox="0 0 720 520" version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+        <title>e不动区域</title>
+        <defs>
+            <rect id="path-1" x="0" y="0" width="720" height="520"></rect>
+            <linearGradient x1="-2.4262371%" y1="39.5130418%" x2="97.9766126%" y2="59.8424454%" id="linearGradient-3">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FBEFDD" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="36.415429%" x2="85.7053316%" y2="53.0000131%" id="linearGradient-4">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="36.403299%" x2="111.494623%" y2="66.7853947%" id="linearGradient-5">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FDE8C7" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="42.4399613%" x2="100%" y2="56.2610073%" id="linearGradient-6">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FCE8C9" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="22.1095331%" x2="85.7053316%" y2="56.1593235%" id="linearGradient-7">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="23.1177031%" x2="85.7053316%" y2="55.9366795%" id="linearGradient-8">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="24.3703834%" x2="85.7053316%" y2="55.6600379%" id="linearGradient-9">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="35.008727%" x2="101.517951%" y2="64.991273%" id="linearGradient-10">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FCE9CC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="35.9340949%" x2="85.7053316%" y2="53.1063109%" id="linearGradient-11">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="36.10681%" x2="85.7053316%" y2="53.0681685%" id="linearGradient-12">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="37.9269062%" x2="85.7053316%" y2="52.6662189%" id="linearGradient-13">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="35.396831%" x2="111.494623%" y2="68.0278992%" id="linearGradient-14">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FDE8C7" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="35.8647016%" x2="85.7053316%" y2="53.1216356%" id="linearGradient-15">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="35.6065395%" x2="85.7053316%" y2="53.1786481%" id="linearGradient-16">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="35.3935882%" x2="85.7053316%" y2="53.2256762%" id="linearGradient-17">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="35.7701011%" x2="85.7053316%" y2="53.1425272%" id="linearGradient-18">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="35.9459787%" x2="85.7053316%" y2="53.1036864%" id="linearGradient-19">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="37.8664862%" x2="85.7053316%" y2="52.6795621%" id="linearGradient-20">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="17.8362297%" x2="107.157434%" y2="98.5416862%" id="linearGradient-21">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="34.8803445%" x2="100%" y2="65.1196555%" id="linearGradient-22">
+                <stop stop-color="#FECD87" offset="0%"></stop>
+                <stop stop-color="#FDE6C4" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="-2.4262371%" y1="41.1065637%" x2="85.7053316%" y2="51.9640242%" id="linearGradient-23">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="33.056987%" x2="-2.25011133%" y2="65.5901944%" id="linearGradient-24">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="104.275248%" y1="52.6545692%" x2="-8.39982416%" y2="48.800457%" id="linearGradient-25">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="34.5038017%" x2="-2.25011133%" y2="64.2589009%" id="linearGradient-26">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="32.1595722%" x2="-2.25011133%" y2="66.4159549%" id="linearGradient-27">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="43.1527853%" x2="-2.09076434%" y2="48.2814801%" id="linearGradient-28">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="45.0010203%" x2="-2.25011133%" y2="54.5998351%" id="linearGradient-29">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="99.8932952%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="31.5053692%" x2="-2.25011133%" y2="67.0179229%" id="linearGradient-30">
+                <stop stop-color="#FAF2E6" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="39.3646418%" x2="-2.25011133%" y2="59.7861757%" id="linearGradient-31">
+                <stop stop-color="#FFD392" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="32.7424745%" x2="-2.25011133%" y2="65.8795946%" id="linearGradient-32">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="33.9644014%" x2="-2.25011133%" y2="64.7552327%" id="linearGradient-33">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="32.1927083%" x2="-2.25011133%" y2="66.3854645%" id="linearGradient-34">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="104.70839%" y1="33.8129366%" x2="-2.25011133%" y2="66.1622924%" id="linearGradient-35">
+                <stop stop-color="#FDE8CC" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="32.746061%" x2="-2.25011133%" y2="65.8762944%" id="linearGradient-36">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="30.4398645%" x2="-2.25011133%" y2="67.9983521%" id="linearGradient-37">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="29.394132%" x2="-2.25011133%" y2="68.9605879%" id="linearGradient-38">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.013786%" y1="29.0127305%" x2="-2.25011133%" y2="69.3115363%" id="linearGradient-39">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.363928%" y1="21.9546821%" x2="-2.89761802%" y2="71.6089376%" id="linearGradient-40">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="42.6291023%" y1="-36.3832009%" x2="1.92458508%" y2="102.97638%" id="linearGradient-41">
+                <stop stop-color="#FFFFFF" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="113.157348%" y1="0.1837502%" x2="-2.25011133%" y2="98.2641857%" id="linearGradient-42">
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFD392" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="64.5082798%" x2="12.0079743%" y2="38.8470533%" id="linearGradient-43">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="64.5082798%" x2="35.9757367%" y2="45.8502107%" id="linearGradient-44">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="64.4884756%" x2="-3.89302045%" y2="34.2140691%" id="linearGradient-45">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="64.5082798%" x2="33.542502%" y2="44.2625149%" id="linearGradient-46">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="65.8503314%" x2="-3.89302045%" y2="32.730258%" id="linearGradient-47">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FDEACD" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="65.8503314%" x2="-3.89302045%" y2="32.730258%" id="linearGradient-48">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="65.8503314%" x2="-3.89302045%" y2="32.730258%" id="linearGradient-49">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="89.3337979%" x2="-3.89302045%" y2="7.14382727%" id="linearGradient-50">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="64.3702107%" x2="-3.89302045%" y2="34.3429248%" id="linearGradient-51">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="60.3503715%" x2="-3.89302045%" y2="38.722744%" id="linearGradient-52">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FAEFDF" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="56.7613386%" x2="-3.89302045%" y2="42.6331779%" id="linearGradient-53">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="64.7931359%" x2="-3.89302045%" y2="33.8821262%" id="linearGradient-54">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="64.6044244%" x2="-3.89302045%" y2="34.0877371%" id="linearGradient-55">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="55.3873592%" x2="-3.89302045%" y2="44.1301982%" id="linearGradient-56">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="54.3620525%" x2="-3.89302045%" y2="45.247322%" id="linearGradient-57">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="111.638443%" y1="38.9311677%" x2="21.2467589%" y2="50%" id="linearGradient-58">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="79.1833747%" x2="-3.89302045%" y2="18.2032295%" id="linearGradient-59">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="95.0176437%" y1="33.0414937%" x2="10.7358189%" y2="62.9285772%" id="linearGradient-60">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="105.351379%" y1="36.5916599%" x2="-3.78414462%" y2="62.002415%" id="linearGradient-61">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="64.8856789%" x2="-3.89302045%" y2="33.7812959%" id="linearGradient-62">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="106.656696%" y1="64.5774567%" x2="-3.89302045%" y2="34.1171197%" id="linearGradient-63">
+                <stop stop-color="#FFD392" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="42.8875522%" x2="-6.45607584%" y2="58.2596307%" id="linearGradient-64">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="42.8829054%" x2="-6.45607584%" y2="58.265027%" id="linearGradient-65">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FDE6C3" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="36.0109976%" x2="22.3458887%" y2="53.4411652%" id="linearGradient-66">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="41.3587797%" x2="27.3174332%" y2="53.3866707%" id="linearGradient-67">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="35.1579449%" x2="-6.45607584%" y2="68.7227115%" id="linearGradient-68">
+                <stop stop-color="#FBEFDE" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="34.7849963%" x2="-6.45607584%" y2="67.9616904%" id="linearGradient-69">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="34.4656976%" x2="-6.45607584%" y2="68.0398654%" id="linearGradient-70">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="34.3971859%" x2="-6.45607584%" y2="68.1194275%" id="linearGradient-71">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="34.4854316%" x2="-6.45607584%" y2="68.0169485%" id="linearGradient-72">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="39.3050628%" y1="14.1064213%" x2="94.6483881%" y2="87.6093794%" id="linearGradient-73">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="6.55497664%" y1="29.1665424%" x2="106.961322%" y2="68.5645594%" id="linearGradient-74">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="16.4513437%" y1="35.8626422%" x2="98.4725536%" y2="68.1618934%" id="linearGradient-75">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="28.1899043%" x2="-9.40243869%" y2="70.9367631%" id="linearGradient-76">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FEDDAC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="29.3361756%" x2="-9.40243869%" y2="69.8363915%" id="linearGradient-77">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FEDDAC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="25.6388569%" x2="-9.40243869%" y2="73.38566%" id="linearGradient-78">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FEDDAC" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="25.4849915%" y1="20.2485831%" x2="100%" y2="87.2311771%" id="linearGradient-79">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="36.7082594%" x2="31.4024171%" y2="55.1417638%" id="linearGradient-80">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="36.7594127%" x2="38.5688131%" y2="53.7157017%" id="linearGradient-81">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="34.4320513%" x2="36.3813885%" y2="54.3339197%" id="linearGradient-82">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="34.2062767%" x2="34.0976923%" y2="55.103397%" id="linearGradient-83">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="34.2986448%" x2="37.9727502%" y2="52.3863214%" id="linearGradient-84">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="35.2639606%" x2="-6.45607584%" y2="67.1128487%" id="linearGradient-85">
+                <stop stop-color="#FFDDAC" offset="0%"></stop>
+                <stop stop-color="#FFDDAC" stop-opacity="0" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="46.5961487%" y1="21.7677087%" x2="96.3429649%" y2="74.8010286%" id="linearGradient-86">
+                <stop stop-color="#FFCE87" offset="0%"></stop>
+                <stop stop-color="#FDF8F1" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="100%" y1="33.221107%" x2="-6.45607584%" y2="69.4851989%" id="linearGradient-87">
+                <stop stop-color="#FEDDAD" offset="0%"></stop>
+                <stop stop-color="#FEE3BD" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="3.91166048%" y1="35.1329491%" x2="100%" y2="65.1196555%" id="linearGradient-88">
+                <stop stop-color="#FCE8CB" offset="0%"></stop>
+                <stop stop-color="#FCE8CB" stop-opacity="0.419384936" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="0.87853838%" y1="35.6179864%" x2="99.5574693%" y2="64.5086557%" id="linearGradient-89">
+                <stop stop-color="#FDDBA9" offset="0%"></stop>
+                <stop stop-color="#FDDBA9" stop-opacity="0.14002916" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="64.6034319%" y1="38.3893062%" x2="42.1755237%" y2="62.4796873%" id="linearGradient-90">
+                <stop stop-color="#FFFFFF" offset="0%"></stop>
+                <stop stop-color="#F9F9F9" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="50%" y1="91.305699%" x2="50%" y2="-4.35362504%" id="linearGradient-91">
+                <stop stop-color="#FFFFFF" offset="0%"></stop>
+                <stop stop-color="#F5F5F5" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="50%" y1="73.6758334%" x2="50%" y2="100%" id="linearGradient-92">
+                <stop stop-color="#FEFEFE" offset="0%"></stop>
+                <stop stop-color="#FFF9ED" offset="100%"></stop>
+            </linearGradient>
+            <linearGradient x1="49.6500155%" y1="35.3345906%" x2="49.803673%" y2="64.5274615%" id="linearGradient-93">
+                <stop stop-color="#FFFFFF" stop-opacity="0" offset="0%"></stop>
+                <stop stop-color="#FFFFFF" stop-opacity="0.9" offset="100%"></stop>
+            </linearGradient>
+        </defs>
+        <g id="界面大配图" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
+            <g id="默认状态" transform="translate(-100.000000, -80.000000)">
+                <g id="e不动区域" transform="translate(100.000000, 80.000000)">
+                    <mask id="mask-2" fill="white">
+                        <use xlink:href="#path-1"></use>
+                    </mask>
+                    <use id="蒙版" fill-opacity="0" fill="#F9F9F9" xlink:href="#path-1"></use>
+                    <g id="右" opacity="0.699999988" mask="url(#mask-2)" fill-rule="nonzero">
+                        <g transform="translate(453.426443, 233.833827)">
+                            <polygon id="路径" fill="url(#linearGradient-3)" points="68.5554092 61.0089576 69.0218393 60.1243996 155.051255 105.896715 169.351391 104.590323 170.798609 105.339876 154.87033 106.949013 154.401987 106.684695"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-4)" points="154.906083 66.6600076 155.374036 65.7762544 301.122874 141.253398 300.538518 141.990334"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-5)" points="106.408715 41.2364551 106.876668 40.3527018 135.619762 55.3466843 137.625748 56.327172 136.064 56.6315397 135.035406 56.08362"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-6)" points="150.389837 14.9127312 150.857791 14.028978 184.550691 31.8695917 198.105896 29.3264427 199.339519 30.3793095 184.550691 33.0628382 183.76061 32.5827766"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-7)" points="48.8355721 72.7769773 49.3024812 71.892672 143.148942 121.443165 143.054027 133.616643 226.864105 177.886747 226.864105 204.856192 225.864105 204.856192 225.864027 178.488643 142.049895 134.217389 142.144027 122.042643"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-8)" points="58.3000005 67.5436492 58.7681646 66.6600076 244.727829 165.18371 244.66693 203.356989 243.666931 203.355394 243.727027 165.784643"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-9)" points="79.2307646 57.2115035 79.6976242 56.327172 280.587572 162.381751 280.587572 200.489694 279.587572 200.489694 279.587027 162.983643"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-10)" points="87.5603344 49.7941472 126.539349 70.5077778 126.073557 71.392672 87.0945422 50.6790414"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-11)" points="148.535713 81.8481726 318.043936 171.116526 317.578144 172.00142 148.069921 82.7330667"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-12)" points="97.462307 45.6966658 264.130799 132.920928 263.657437 133.801796 96.9889453 46.577534"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-13)" points="173.368284 75.8601109 186.03101 72.9487568 341.640611 154.751768 341.173013 155.635709 185.949392 74.0356055 174.878287 76.6052275"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-14)" points="115.822669 35.2958877 146.15718 51.0582957 145.689582 51.942237 115.355071 36.179829"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-15)" points="124.787624 30.5628382 165.227828 51.9436018 184.088934 61.9154812 336.608586 142.552726 336.141189 143.436774 183.454931 62.7114444 164.593701 52.7394988 124.320228 31.446886"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-16)" points="134.651137 25.2304896 279.462983 102.294332 278.99505 103.178096 134.183203 26.1142533"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-17)" points="145.55179 20.5655584 287.564241 96.6961519 287.091377 97.5772874 145.078926 21.4466939"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-18)" points="202.605481 40.0740713 304.989395 94.2602779 304.526446 95.1466632 201.756142 40.6149924"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-19)" points="164.911744 11.1645673 372.067046 120.354708 371.600761 121.239342 164.445459 12.0492019"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-20)" points="167.839139 3.26390446 223.070027 31.944643 239.081837 34.506068 239.236321 34.5576421 330.207141 82.5916645 329.740218 83.4759624 238.841027 35.479643 222.833393 32.9196205 222.681945 32.8696359 167.378287 4.15138154"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-21)" points="58.2079433 94.1603281 58.7264858 93.3052763 106.652615 120.200059 106.652615 132.160059 105.707968 131.831968 105.442328 120.634506"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-22)" points="0 79.9116973 0.518542531 79.0566455 52.5118412 107.498607 51.3015546 107.933055"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-23)" points="180.497517 0 203.817803 12.3440681 245.817884 9.47998458 410.047371 96.1243286 409.580749 97.0087852 245.602803 10.4970681 203.602163 13.3621595 180.029664 0.8838066"></polygon>
+                            <path d="M111.176991,112.200059 C109.133513,112.200059 107.410705,113.184717 107.410705,114.566557 C107.410705,115.948771 109.133195,116.933055 111.176991,116.933055 C113.220239,116.933055 114.942629,115.948694 114.942629,114.566557 C114.942629,113.184794 113.219921,112.200059 111.176991,112.200059 Z M111.176991,113.200059 C112.74083,113.200059 113.942629,113.887032 113.942629,114.566557 C113.942629,115.2464 112.741151,115.933055 111.176991,115.933055 C109.612281,115.933055 108.410705,115.246437 108.410705,114.566557 C108.410705,113.886994 109.612602,113.200059 111.176991,113.200059 Z" id="形状" fill="#FBEEDB"></path>
+                            <path d="M127.176991,120.200059 C125.133513,120.200059 123.410705,121.184717 123.410705,122.566557 C123.410705,123.948771 125.133195,124.933055 127.176991,124.933055 C129.220239,124.933055 130.942629,123.948694 130.942629,122.566557 C130.942629,121.184794 129.219921,120.200059 127.176991,120.200059 Z M127.176991,121.200059 C128.74083,121.200059 129.942629,121.887032 129.942629,122.566557 C129.942629,123.2464 128.741151,123.933055 127.176991,123.933055 C125.612281,123.933055 124.410705,123.246437 124.410705,122.566557 C124.410705,121.886994 125.612602,121.200059 127.176991,121.200059 Z" id="形状备份-2" fill="#FBEEDB"></path>
+                            <path d="M119.176991,116.200059 C117.133513,116.200059 115.410705,117.184717 115.410705,118.566557 C115.410705,119.948771 117.133195,120.933055 119.176991,120.933055 C121.220239,120.933055 122.942629,119.948694 122.942629,118.566557 C122.942629,117.184794 121.219921,116.200059 119.176991,116.200059 Z" id="形状备份" fill="#FBEEDB"></path>
+                            <path d="M57.0678412,89.933055 C55.0240454,89.933055 53.3015546,90.9173389 53.3015546,92.2995531 C53.3015546,93.681393 55.0243634,94.6660512 57.0678412,94.6660512 C59.1107712,94.6660512 60.8334785,93.6813158 60.8334785,92.2995531 C60.8334785,90.9174161 59.1110892,89.933055 57.0678412,89.933055 Z M57.0678412,90.933055 C58.6320011,90.933055 59.8334785,91.6197102 59.8334785,92.2995531 C59.8334785,92.9790781 58.63168,93.6660512 57.0678412,93.6660512 C55.5034525,93.6660512 54.3015546,92.9791156 54.3015546,92.2995531 C54.3015546,91.6196727 55.5031314,90.933055 57.0678412,90.933055 Z" id="形状" fill="#FEE2B6"></path>
+                            <path d="M54.0678412,106.933055 C52.0240454,106.933055 50.3015546,107.917339 50.3015546,109.299553 C50.3015546,110.681393 52.0243634,111.666051 54.0678412,111.666051 C56.1107712,111.666051 57.8334785,110.681316 57.8334785,109.299553 C57.8334785,107.917416 56.1110892,106.933055 54.0678412,106.933055 Z M54.0678412,107.933055 C55.6320011,107.933055 56.8334785,108.61971 56.8334785,109.299553 C56.8334785,109.979078 55.63168,110.666051 54.0678412,110.666051 C52.5034525,110.666051 51.3015546,109.979116 51.3015546,109.299553 C51.3015546,108.619673 52.5031314,107.933055 54.0678412,107.933055 Z" id="形状" fill="#FDEACD"></path>
+                            <path d="M145.839843,78.666173 C143.796366,78.666173 142.073557,79.6508312 142.073557,81.0326711 C142.073557,82.4148853 143.796048,83.3991692 145.839843,83.3991692 C147.883091,83.3991692 149.605481,82.4148081 149.605481,81.0326711 C149.605481,79.6509084 147.882773,78.666173 145.839843,78.666173 Z M145.839843,79.666173 C147.403682,79.666173 148.605481,80.3531461 148.605481,81.0326711 C148.605481,81.712514 147.404003,82.3991692 145.839843,82.3991692 C144.275134,82.3991692 143.073557,81.7125515 143.073557,81.0326711 C143.073557,80.3531086 144.275455,79.666173 145.839843,79.666173 Z" id="形状" fill="#FDE4BE"></path>
+                            <path d="M199.839843,37.166173 C197.796366,37.166173 196.073557,38.1508312 196.073557,39.5326711 C196.073557,40.9148853 197.796048,41.8991692 199.839843,41.8991692 C201.883091,41.8991692 203.605481,40.9148081 203.605481,39.5326711 C203.605481,38.1509084 201.882773,37.166173 199.839843,37.166173 Z M199.839843,38.166173 C201.403682,38.166173 202.605481,38.8531461 202.605481,39.5326711 C202.605481,40.212514 201.404003,40.8991692 199.839843,40.8991692 C198.275134,40.8991692 197.073557,40.2125515 197.073557,39.5326711 C197.073557,38.8531086 198.275455,38.166173 199.839843,38.166173 Z" id="形状" fill="#FDE4C0"></path>
+                            <path d="M128.839843,69.666173 C126.796366,69.666173 125.073557,70.6508312 125.073557,72.0326711 C125.073557,73.4148853 126.796048,74.3991692 128.839843,74.3991692 C130.883091,74.3991692 132.605481,73.4148081 132.605481,72.0326711 C132.605481,70.6509084 130.882773,69.666173 128.839843,69.666173 Z M128.839843,70.666173 C130.403682,70.666173 131.605481,71.3531461 131.605481,72.0326711 C131.605481,72.712514 130.404003,73.3991692 128.839843,73.3991692 C127.275134,73.3991692 126.073557,72.7125515 126.073557,72.0326711 C126.073557,71.3531086 127.275455,70.666173 128.839843,70.666173 Z" id="形状" fill="#FDE4BE"></path>
+                        </g>
+                    </g>
+                    <g id="上" opacity="0.699999988" mask="url(#mask-2)" fill-rule="nonzero">
+                        <g transform="translate(474.000830, 48.217880)">
+                            <polygon id="路径" fill="#FFB44B" points="167.922049 169.795844 168.408037 168.921879 181.323564 176.103833 169.203605 182.861061 168.716645 181.987636 179.267589 176.103781"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-24)" points="201.58759 24.8985354 202.061736 25.7789817 44.3624291 110.704647 43.8882832 109.8242"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-25)" points="170.960895 159.321772 181.968 159.321772 252.863557 196.417684 252.389012 197.297916 181.714962 160.320926 171.214962 160.320926 156.575662 168.257179 156.099099 167.378039"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-26)" points="221.576758 131.993627 302.863557 173.45742 302.384552 174.297916 221.321342 132.947677"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-27)" points="251.904832 23.3345235 252.389012 24.2094918 68.56201 125.93364 68.0778298 125.058671"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-28)" points="186.385937 140.871849 211.924529 140.871849 350.360135 211.846642 349.891427 212.729995 211.673914 141.870984 186.641914 141.870984 142.470479 165.890929 141.992754 165.01242"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-29)" points="270.302185 134.000448 247.080297 134.000448 220.893589 120.328781 205.097589 121.175781 132.477025 160.0679 132.004917 159.186359 204.723011 120.242294 204.932303 120.183781 221.114974 119.316401 247.324589 132.999781 270.048589 132.999781"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-30)" points="216.510201 101.829587 216.999348 102.701788 117.154225 158.696732 116.665078 157.82453"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-31)" points="290.984821 66.3853061 264.92357 80.4777387 230.565589 77.6777811 107.750702 144.600187 107.272225 143.722087 230.349199 76.6575393 264.707589 79.4567811 290.258243 65.6407036"></polygon>
+                            <polygon id="路径备份" fill="url(#linearGradient-32)" points="245.129263 78.9045549 123.750702 144.600187 123.272225 143.722087 244.912873 77.8843131"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-33)" points="257.744888 114.85834 235.618597 104.18019 235.661055 103.181092 257.508836 113.847253"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-34)" points="258.437028 40.1328559 258.920664 41.0081257 90.0237732 134.333032 89.5401381 133.457762"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-35)" points="143.665042 93.3262733 144.14218 94.2051016 78.8229408 129.668566 78.3458028 128.789738"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-36)" points="266.838999 27.0653 267.315069 27.9447078 165.603682 83.0064025 165.127612 82.1269948"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-37)" points="240.711382 13.0665217 241.187295 13.9460142 215.191589 28.0117811 213.166118 36.5369731 59.2255959 119.403677 58.7516041 118.523148 212.296589 35.8687811 214.322856 27.3459324"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-38)" points="239.777443 1.86797024 240.254969 2.74658812 201.244589 23.9477811 195.833856 36.5867047 53.6284002 113.803319 53.1512159 112.924516 195.050589 35.8737811 200.463138 23.2351477"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-39)" points="209.99917 0 143.263589 32.9067811 141.375964 48.0014993 35.8993078 105.403852 35.4212926 104.5255 140.446589 47.3677811 142.335273 32.2753034 207.888561 0.0136050351"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-40)" points="130.936091 16.8816115 131.40322 15.9974225 142.730203 21.9816243 130.950589 28.3747811 129.033578 45.4737963 27.1346635 100.871213 26.6570332 99.9926523 128.097589 44.8427811 130.015554 27.7447412 140.611589 21.9927811"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-41)" points="3.2327226 1.38156211 3.70479066 0.5 93.5949088 48.6352959 92.4410762 56.5352667 22.9815884 94.7038862 22.5 93.8274887 91.5225889 55.8977811 92.5035889 49.1857811"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-42)" points="29.3514386 42.1523776 29.8235067 41.2708155 58.0761188 56.3671084 56.9222863 64.2670792 0.481588399 96.7038862 0 95.8274887 56.0037989 63.6295935 56.9847989 56.9175935"></polygon>
+                            <path d="M146.236766,90.0326912 C144.192969,90.0326912 142.470479,91.0171139 142.470479,92.3994537 C142.470479,93.7813747 144.193113,94.7656874 146.236766,94.7656874 C148.27987,94.7656874 150.002403,93.7812975 150.002403,92.3994537 C150.002403,91.0171911 148.280015,90.0326912 146.236766,90.0326912 Z M146.236766,91.0326912 C147.800924,91.0326912 149.002403,91.7194443 149.002403,92.3994537 C149.002403,93.0789878 147.800783,93.7656874 146.236766,93.7656874 C144.672199,93.7656874 143.470479,93.0790253 143.470479,92.3994537 C143.470479,91.7194068 144.672057,91.0326912 146.236766,91.0326912 Z" id="形状" fill="#FDE3C0"></path>
+                            <path d="M163.09936,81.6334496 C161.05643,81.6334496 159.333723,82.6181851 159.333723,83.9999477 C159.333723,85.3817104 161.05643,86.3664458 163.09936,86.3664458 C165.142412,86.3664458 166.865647,85.3816792 166.865647,83.9999477 C166.865647,82.6182162 165.142412,81.6334496 163.09936,81.6334496 Z M163.09936,82.6334496 C164.663325,82.6334496 165.865647,83.3205331 165.865647,83.9999477 C165.865647,84.6793623 164.663325,85.3664458 163.09936,85.3664458 C161.535522,85.3664458 160.333723,84.6794727 160.333723,83.9999477 C160.333723,83.3204227 161.535522,82.6334496 163.09936,82.6334496 Z" id="形状" fill="#FDE3C0"></path>
+                            <path d="M218.654472,98.5326912 C216.61128,98.5326912 214.88851,99.5172365 214.88851,100.899454 C214.88851,102.281252 216.611425,103.265687 218.654472,103.265687 C220.69752,103.265687 222.420434,102.281252 222.420434,100.899454 C222.420434,99.5172365 220.697665,98.5326912 218.654472,98.5326912 Z M218.654472,99.5326912 C220.218577,99.5326912 221.420434,100.21954 221.420434,100.899454 C221.420434,101.578892 220.218436,102.265687 218.654472,102.265687 C217.090509,102.265687 215.88851,101.578892 215.88851,100.899454 C215.88851,100.21954 217.090368,99.5326912 218.654472,99.5326912 Z" id="形状" fill="#FAF2E5"></path>
+                            <path d="M233.280657,100.24757 C231.23718,100.24757 229.514371,101.232228 229.514371,102.614068 C229.514371,103.996282 231.236862,104.980566 233.280657,104.980566 C235.323905,104.980566 237.046295,103.996205 237.046295,102.614068 C237.046295,101.232305 235.323588,100.24757 233.280657,100.24757 Z M233.280657,101.24757 C234.844496,101.24757 236.046295,101.934543 236.046295,102.614068 C236.046295,103.293911 234.844817,103.980566 233.280657,103.980566 C231.715948,103.980566 230.514371,103.293948 230.514371,102.614068 C230.514371,101.934505 231.716269,101.24757 233.280657,101.24757 Z" id="形状" fill="#FCE9CD"></path>
+                            <path d="M218.765457,128.78212 C216.721979,128.78212 214.99917,129.766778 214.99917,131.148618 C214.99917,132.530832 216.721661,133.515116 218.765457,133.515116 C220.808705,133.515116 222.531094,132.530755 222.531094,131.148618 C222.531094,129.766855 220.808387,128.78212 218.765457,128.78212 Z M218.765457,129.78212 C220.329296,129.78212 221.531094,130.469093 221.531094,131.148618 C221.531094,131.828461 220.329617,132.515116 218.765457,132.515116 C217.200747,132.515116 215.99917,131.828499 215.99917,131.148618 C215.99917,130.469056 217.201068,129.78212 218.765457,129.78212 Z" id="形状" fill="#FCE7CA"></path>
+                        </g>
+                    </g>
+                    <g id="左" opacity="0.699999988" mask="url(#mask-2)" fill-rule="nonzero">
+                        <g transform="translate(163.760644, 49.614326)">
+                            <polygon id="路径" fill="url(#linearGradient-43)" points="81.3582453 18.8848226 81.8241734 18 156.252218 57.3286737 271.483448 118.191599 271.016406 119.075834 155.256733 57.9330694"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-44)" points="81.3582453 1.88482258 81.8241734 1 156.252218 40.3286737 271.483448 101.191599 271.016406 102.075834 155.256733 40.9330694"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-45)" points="156.252218 48.3286737 271.483448 109.191599 271.016406 110.075834 155.256733 48.9330694"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-46)" points="108.358245 0.884822583 108.824173 0 183.252218 39.3286737 298.483448 100.191599 298.016406 101.075834 182.256733 39.9330694"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-47)" points="236.587503 75.5667864 237.053431 74.6819638 298.483448 108.191599 298.016406 109.075834"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-48)" points="236.587503 60.5667864 237.053431 59.6819638 298.483448 93.1915991 298.016406 94.0758344"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-49)" points="222.587503 34.5667864 223.053431 33.6819638 284.483448 67.1915991 284.016406 68.0758344"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-50)" points="241.426402 32.3325281 240.516359 33.1690302 299.266309 66.2110464 296.186062 84.3253612 297.108281 84.7101696 300.352464 65.6690302"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-45)" points="212.252218 39.3286737 327.483448 100.191599 327.016406 101.075834 211.256733 39.9330694"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-51)" points="87.6689198 39.9991538 215.712199 107.989852 215.244105 108.873531 85.2853485 39.8657183"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-52)" points="121.873076 86.7294771 141.268322 86.2539513 234.158651 135.790085 233.690644 136.673809 141.033515 87.2614663 121.903929 87.729001"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-53)" points="28.1511808 88.291505 95.7888342 83.5282009 234.562353 157.555546 234.095398 158.439827 95.5721939 84.5448973 28.2214307 89.2890344"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-54)" points="85.9049541 89.229001 206.165068 153.155519 205.696307 154.038844 85.4361924 90.1123257"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-55)" points="90.3956354 70.2496005 167.682765 110.989736 167.215331 111.873764 89.64496 70.9842559"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-56)" points="37.8297124 122.604005 71.9827124 123.629005 98.8487652 108.158791 191.434987 157.121208 190.967372 158.00514 98.8687124 109.300005 72.2351427 124.637456 37.5679101 123.597973"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-57)" points="32.0763548 168.584875 109.986457 125.619719 181.900918 163.816134 181.437594 164.702323 109.991523 126.750614 32.868664 169.29424"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-58)" points="100.983502 120.060937 101.46114 120.939493 42.6726029 152.075521 42.4462977 151.059953"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-59)" points="99.848883 146.392644 100.328287 147.270239 45.4997493 179.008036 36.405413 195.253201 35.5259041 194.594291 44.6220459 178.348862"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-60)" points="123.512119 154.139554 123.991523 155.017148 39.0517268 204.720584 14.4808832 218.196763 14 217.319978 38.1722179 204.061674"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-61)" points="109.512119 151.139554 109.991523 152.017148 25.0517268 201.720584 0.48088324 215.196763 0 214.319978 24.1722179 201.061674"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-62)" points="74.0285254 22.823357 74.4935842 21.9380772 139.54843 57.3902624 261.842534 122.191909 261.374322 123.075525 138.549159 57.9928077"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-63)" points="89.5662098 49.9728802 242.557131 131.123994 242.08854 132.007409 88.6154849 50.6005568"></polygon>
+                            <path d="M103.555475,117.267219 C101.511998,117.267219 99.7891888,118.251877 99.7891888,119.633717 C99.7891888,121.015931 101.51168,122.000215 103.555475,122.000215 C105.598723,122.000215 107.321113,121.015854 107.321113,119.633717 C107.321113,118.251954 105.598405,117.267219 103.555475,117.267219 Z M103.555475,118.267219 C105.119314,118.267219 106.321113,118.954192 106.321113,119.633717 C106.321113,120.31356 105.119635,121.000215 103.555475,121.000215 C101.990766,121.000215 100.789189,120.313597 100.789189,119.633717 C100.789189,118.954154 101.991087,118.267219 103.555475,118.267219 Z" id="形状" fill="#FCE8CD"></path>
+                            <path d="M217.555475,107.267219 C215.511998,107.267219 213.789189,108.251877 213.789189,109.633717 C213.789189,111.015931 215.51168,112.000215 217.555475,112.000215 C219.598723,112.000215 221.321113,111.015854 221.321113,109.633717 C221.321113,108.251954 219.598405,107.267219 217.555475,107.267219 Z M217.555475,108.267219 C219.119314,108.267219 220.321113,108.954192 220.321113,109.633717 C220.321113,110.31356 219.119635,111.000215 217.555475,111.000215 C215.990766,111.000215 214.789189,110.313597 214.789189,109.633717 C214.789189,108.954154 215.991087,108.267219 217.555475,108.267219 Z" id="形状" fill="#FEE4BF"></path>
+                            <path d="M286.555475,66.2672187 C284.511998,66.2672187 282.789189,67.2518769 282.789189,68.6337168 C282.789189,70.015931 284.51168,71.0002149 286.555475,71.0002149 C288.598723,71.0002149 290.321113,70.0158538 290.321113,68.6337168 C290.321113,67.2519541 288.598405,66.2672187 286.555475,66.2672187 Z M286.555475,67.2672187 C288.119314,67.2672187 289.321113,67.9541918 289.321113,68.6337168 C289.321113,69.3135597 288.119635,70.0002149 286.555475,70.0002149 C284.990766,70.0002149 283.789189,69.3135972 283.789189,68.6337168 C283.789189,67.9541543 284.991087,67.2672187 286.555475,67.2672187 Z" id="形状" fill="#FEE4BF"></path>
+                            <path d="M234.555475,71.2672187 C232.511998,71.2672187 230.789189,72.2518769 230.789189,73.6337168 C230.789189,75.015931 232.51168,76.0002149 234.555475,76.0002149 C236.598723,76.0002149 238.321113,75.0158538 238.321113,73.6337168 C238.321113,72.2519541 236.598405,71.2672187 234.555475,71.2672187 Z M234.555475,72.2672187 C236.119314,72.2672187 237.321113,72.9541918 237.321113,73.6337168 C237.321113,74.3135597 236.119635,75.0002149 234.555475,75.0002149 C232.990766,75.0002149 231.789189,74.3135972 231.789189,73.6337168 C231.789189,72.9541543 232.991087,72.2672187 234.555475,72.2672187 Z" id="形状" fill="#FDEACD"></path>
+                        </g>
+                    </g>
+                    <g id="下" opacity="0.699999988" mask="url(#mask-2)" fill-rule="nonzero">
+                        <g transform="translate(23.083676, 221.313243)">
+                            <polygon id="路径" fill="url(#linearGradient-64)" points="172.71309 47.5125558 252.545597 2.65609319 296.105324 27.0864915 315.576068 16.5354414 316.05253 17.4146364 296.096856 28.2292151 252.544324 3.80249151 173.181054 48.3959564 166.226002 51.8621016 129.426051 71.7963146 128.949751 70.9170317 165.764815 50.9749624"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-65)" points="376.135356 48.0834396 376.602817 48.9674535 351.699596 62.6283283 337.255235 61.3443599 337.589092 60.518635 351.323697 61.6823892"></polygon>
+                            <path d="M333.400157,25.4802717 L333.874031,26.3608641 L276.605669,57.1787838 L48.5410297,173.597951 L48.0672387,172.717314 L270.968239,58.9272717 L270.846477,58.8358635 L257.833724,51.88641 L129.060059,120.319825 L128.913324,119.260055 L258.067876,50.7289501 L271.810105,58.3189471 L271.931239,58.4352717 L276.372324,56.1684915 L333.400157,25.4802717 Z" id="形状结合" fill="url(#linearGradient-66)"></path>
+                            <polygon id="路径" fill="url(#linearGradient-67)" points="272.03263 26.957656 292.839132 38.8660416 291.831981 39.6867574 272.03263 28.3002192 233.879324 48.9744915 185.931985 74.7530142 152.640324 72.1264915 47.5088749 127.072578 47.0456878 126.186318 152.432631 71.1078507 185.716324 73.7324915 233.639408 47.9692824"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-68)" points="185.914175 73.6492708 186.38937 74.5291512 139.692971 99.8935797 139.217776 99.0136992"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-69)" points="341.79287 30.2787175 342.678859 30.8966766 132.592736 145.022434 132.114387 144.144264"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-70)" points="358.064729 40.6878499 358.545748 41.5645601 337.385324 53.1734915 0.975920941 236.496303 0 236.278178 336.507997 52.515239"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-71)" points="370.564729 42.1878499 371.045748 43.0645601 349.885324 54.6734915 128.073851 175.705717 127.09793 175.487593 349.007997 54.015239"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-72)" points="336.353077 68.574154 336.829002 69.4536395 315.444324 80.8354915 223.622494 130.732549 166.086389 162.021337 165.608652 161.142834 223.144891 129.853973 315.062806 79.9058039 315.262894 79.8466261"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-73)" points="384.422476 53.6187734 384.899606 54.4976066 329.707448 84.4620966 325.036595 86.991902 316.961324 91.3764915 316.685324 106.914492 484.656024 197.43155 483.632324 198.015492 315.675242 107.505638 315.971874 90.7758035 324.559889 86.1128392 329.230759 83.5830246"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-74)" points="302.961324 109.376492 302.685324 124.914492 470.656024 215.43155 469.632324 216.015492 301.675242 125.505638 301.971874 108.775803"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-75)" points="300.685324 133.914492 439.957552 209.421208 438.933852 210.005149 299.675242 134.505638"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-76)" points="412.581276 67.8223491 413.074929 68.6920084 374.245377 93.2682989 373.751724 92.3986396"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-77)" points="422.511388 72.7883416 423.00504 73.658001 364.863273 109.720643 364.36962 108.850984"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-78)" points="432.540292 79.4205794 433.033944 80.2902388 393.527074 106.776761 393.033422 105.907102"></polygon>
+                            <polygon id="路径" fill="#FFB44B" points="472.258133 90.7253496 472.769078 91.584963 461.533903 98.2630299 450.812689 92.4323654 451.29045 91.5538756 461.511324 97.1124915"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-79)" points="442.043312 84.5213379 442.536964 85.3909972 417.202397 101.562894 415.93398 107.518883 512.636547 159.109353 511.450453 159.87541 414.949293 107.881168 416.583621 100.773105"></polygon>
+                            <polygon id="路径" fill="#FFB44B" points="303.620761 0 304.677217 0.445360939 297.533903 4.26302994 305.521135 8.61127911 304.677217 9.12379231 295.737904 4.14838176"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-80)" points="286.110671 141.740903 286.587816 142.619728 277.709168 147.440264 267.616324 147.559492 161.548127 205.147416 161.070987 204.268589 267.356937 146.562983 277.448324 146.442492"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-81)" points="303.171716 152.407031 303.648426 153.286091 221.558996 197.802841 211.983324 196.572492 148.747871 230.746112 148.27245 229.866354 211.792193 195.54033 221.366324 196.769492"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-82)" points="319.837162 150.073392 320.3143 150.95222 157.016202 239.610881 156.539064 238.732053"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-83)" points="327.167092 153.873896 327.647009 154.75121 158.750119 247.142868 158.270202 246.265554"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-84)" points="292.632658 146.606614 293.111556 147.484485 118.615874 242.675889 118.136975 241.798019"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-85)" points="288.632658 112.606614 289.111556 113.457071 114.615874 205.675889 114.136975 204.825433"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-86)" points="403.373231 63.0183887 403.851734 63.8964745 347.346324 94.6874915 348.083324 100.441492 444.289324 151.298492 525.322755 193.951732 525.139166 194.969335 444.083286 152.320091 347.157545 101.083309 346.26894 94.1367408"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-87)" points="323.59813 21.0938665 324.094316 21.9620828 291.831981 39.6867574 291.335795 38.8185411"></polygon>
+                            <path d="M291.019758,109.720643 C288.97628,109.720643 287.253472,110.705301 287.253472,112.087141 C287.253472,113.469356 288.975962,114.453639 291.019758,114.453639 C293.063006,114.453639 294.785395,113.469278 294.785395,112.087141 C294.785395,110.705379 293.062688,109.720643 291.019758,109.720643 Z M291.019758,110.720643 C292.583597,110.720643 293.785395,111.407616 293.785395,112.087141 C293.785395,112.766984 292.583918,113.453639 291.019758,113.453639 C289.455048,113.453639 288.253472,112.767022 288.253472,112.087141 C288.253472,111.407579 289.455369,110.720643 291.019758,110.720643 Z" id="形状" fill="#FEE4BD"></path>
+                            <path d="M372.019758,91.7206432 C369.97628,91.7206432 368.253472,92.7053015 368.253472,94.0871413 C368.253472,95.4693555 369.975962,96.4536395 372.019758,96.4536395 C374.063006,96.4536395 375.785395,95.4692784 375.785395,94.0871413 C375.785395,92.7053787 374.062688,91.7206432 372.019758,91.7206432 Z M372.019758,92.7206432 C373.583597,92.7206432 374.785395,93.4076163 374.785395,94.0871413 C374.785395,94.7669842 373.583918,95.4536395 372.019758,95.4536395 C370.455048,95.4536395 369.253472,94.7670217 369.253472,94.0871413 C369.253472,93.4075788 370.455369,92.7206432 372.019758,92.7206432 Z" id="形状" fill="#FEE3BC"></path>
+                            <path d="M339.019758,65.7206432 C336.97628,65.7206432 335.253472,66.7053015 335.253472,68.0871413 C335.253472,69.4693555 336.975962,70.4536395 339.019758,70.4536395 C341.063006,70.4536395 342.785395,69.4692784 342.785395,68.0871413 C342.785395,66.7053787 341.062688,65.7206432 339.019758,65.7206432 Z M339.019758,66.7206432 C340.583597,66.7206432 341.785395,67.4076163 341.785395,68.0871413 C341.785395,68.7669842 340.583918,69.4536395 339.019758,69.4536395 C337.455048,69.4536395 336.253472,68.7670217 336.253472,68.0871413 C336.253472,67.4075788 337.455369,66.7206432 339.019758,66.7206432 Z" id="形状" fill="#FEE4BD"></path>
+                            <path d="M303.019758,104.720643 C300.97628,104.720643 299.253472,105.705301 299.253472,107.087141 C299.253472,108.469356 300.975962,109.453639 303.019758,109.453639 C305.063006,109.453639 306.785395,108.469278 306.785395,107.087141 C306.785395,105.705379 305.062688,104.720643 303.019758,104.720643 Z M303.019758,105.720643 C304.583597,105.720643 305.785395,106.407616 305.785395,107.087141 C305.785395,107.766984 304.583918,108.453639 303.019758,108.453639 C301.455048,108.453639 300.253472,107.767022 300.253472,107.087141 C300.253472,106.407579 301.455369,105.720643 303.019758,105.720643 Z" id="形状" fill="#FEE3BC"></path>
+                            <polygon id="路径" fill="url(#linearGradient-88)" points="437.342767 134.432282 437.861309 133.57723 489.854608 162.019192 488.644322 162.453639"></polygon>
+                            <polygon id="路径" fill="url(#linearGradient-89)" points="423.473845 97.5325 515.278011 147.30768 514.067724 147.742128 422.482298 98.1309822"></polygon>
+                        </g>
+                    </g>
+                    <g id="芯片组备份" mask="url(#mask-2)">
+                        <g transform="translate(665.170525, 193.291938)" id="编组-59">
+                            <polygon id="Fill-32" fill="#FDFDFD" points="0 6.3545711 11.9251677 0 52.1619647 20.8173869 40.0954884 27.4115344"></polygon>
+                            <polygon id="Fill-34" fill="#EFEFEF" points="40.0955526 28.8988402 6.42312179e-05 7.84187692 6.42312179e-05 6.35482871 40.0955526 27.411148"></polygon>
+                            <polygon id="Fill-36" fill="#E7E7E7" points="52.1617721 22.3045639 40.0952957 28.8987114 40.0952957 27.4116632 52.1617721 20.8168716"></polygon>
+                        </g>
+                    </g>
+                    <g id="芯片组1" mask="url(#mask-2)">
+                        <g transform="translate(204.385511, 244.783356)">
+                            <g id="编组-44" transform="translate(40.531632, 0.000000)">
+                                <polygon id="Fill-68" fill="#FFFFFF" points="0.000256924867 6.3545711 11.9254246 0 24.0426436 6.36551948 11.9761672 12.959667"></polygon>
+                                <polygon id="Fill-70" fill="#ECECEC" points="11.9761672 14.4463288 0.000256924867 7.84187692 0.000256924867 6.35482871 11.9761672 12.9592806"></polygon>
+                                <polygon id="Fill-72" fill="#E7E7E7" points="24.0423867 7.8526965 11.9759103 14.4462 11.9759103 12.9597958 24.0423867 6.36500427"></polygon>
+                                <polygon id="路径-3" fill="#FFCB63" points="11.9756534 13.9290136 0 7.4265627 0 7.8412973 11.9759103 14.4462"></polygon>
+                                <polygon id="路径-4" fill="#FBB85B" points="11.9756534 13.9290136 24.0421297 7.29434529 24.0421297 7.8526965 11.9759103 14.4462"></polygon>
+                            </g>
+                            <g id="编组-43" transform="translate(20.826330, 10.400579)">
+                                <polygon id="Fill-74" fill="#FFFFFF" points="0.000256924867 6.3545711 11.9260669 0 24.0426436 6.36551948 11.9761672 12.959667"></polygon>
+                                <polygon id="Fill-76" fill="#ECECEC" points="11.9761672 14.4469728 0.000256924867 7.84187692 0.000256924867 6.35482871 11.9761672 12.9592806"></polygon>
+                                <polygon id="Fill-78" fill="#E7E7E7" points="24.0423867 7.8526965 11.9759103 14.446844 11.9759103 12.9597958 24.0423867 6.36500427"></polygon>
+                                <polygon id="路径-3" fill="#FFCB63" points="11.9756534 13.9296577 0 7.42720673 0 7.84194132 11.9759103 14.446844"></polygon>
+                                <polygon id="路径-4" fill="#FBB85B" points="11.9756534 13.9296577 24.0421297 7.29498931 24.0421297 7.85334052 11.9759103 14.446844"></polygon>
+                            </g>
+                            <g id="编组-42" transform="translate(0.000000, 21.710002)">
+                                <polygon id="Fill-80" fill="#FCFBFB" points="0 6.35392708 11.9251677 0 24.0423867 6.36551948 11.9759103 12.959023"></polygon>
+                                <polygon id="Fill-82" fill="#ECECEC" points="11.9759746 14.4463288 6.42312152e-05 7.84123289 6.42312152e-05 6.35418469 11.9759746 12.9586366"></polygon>
+                                <polygon id="Fill-84" fill="#E7E7E7" points="24.042194 7.85263209 11.9757176 14.4461356 11.9757176 12.9590874 24.042194 6.36493986"></polygon>
+                                <polygon id="路径-3" fill="#FFCB63" points="11.9757176 13.9289492 6.42312152e-05 7.4264983 6.42312152e-05 7.84123289 11.9759746 14.4461356"></polygon>
+                                <polygon id="路径-4" fill="#FBB85B" points="11.9757176 13.9289492 24.042194 7.29428089 24.042194 7.85263209 11.9759746 14.4461356"></polygon>
+                            </g>
+                        </g>
+                    </g>
+                    <g id="编组" mask="url(#mask-2)">
+                        <g transform="translate(588.000000, 284.000000)" id="编组-42">
+                            <g>
+                                <polygon id="Fill-80" fill="#FFFFFF" points="0 6.35392708 11.9251677 2.69180086e-13 17.7164206 2.87742881 5.64994423 9.4709323"></polygon>
+                                <polygon id="Fill-82" fill="#ECECEC" points="5.65000846 10.9582381 -1.60582899e-13 7.84097528 -1.60582899e-13 6.35392708 5.65000846 9.47054589"></polygon>
+                                <polygon id="Fill-84" fill="#E7E7E7" points="17.7162279 4.36454142 5.64975154 10.9580449 5.64975154 9.4709967 17.7162279 2.87684919"></polygon>
+                                <polygon id="路径-3" fill="#FFCB63" points="5.64975154 10.4408586 0 7.42624069 0 7.84097528 5.65000846 10.9580449"></polygon>
+                                <polygon id="路径-4" fill="#FBB85B" points="5.64975154 10.4408586 17.7162279 3.80619022 17.7162279 4.36454142 5.65000846 10.9580449"></polygon>
+                            </g>
+                            <g transform="translate(9.000000, 5.000000)">
+                                <polygon id="Fill-80" fill="#FFFFFF" points="0 6.35392708 11.9251677 2.69180086e-13 17.7164206 2.87742881 5.64994423 9.4709323"></polygon>
+                                <polygon id="Fill-82" fill="#ECECEC" points="5.65000846 10.9582381 -1.60582899e-13 7.84097528 -1.60582899e-13 6.35392708 5.65000846 9.47054589"></polygon>
+                                <polygon id="Fill-84" fill="#E7E7E7" points="17.7162279 4.36454142 5.64975154 10.9580449 5.64975154 9.4709967 17.7162279 2.87684919"></polygon>
+                                <polygon id="路径-3" fill="#FFCB63" points="5.64975154 10.4408586 0 7.42624069 0 7.84097528 5.65000846 10.9580449"></polygon>
+                                <polygon id="路径-4" fill="#FBB85B" points="5.64975154 10.4408586 17.7162279 3.80619022 17.7162279 4.36454142 5.65000846 10.9580449"></polygon>
+                            </g>
+                            <g transform="translate(18.609051, 10.381539)">
+                                <polygon id="Fill-80" fill="#F7F7F7" points="-5.99907523e-13 6.35392708 11.9251677 1.57589756e-13 21.1073695 4.49588974 9.04089316 11.0893932"></polygon>
+                                <polygon id="Fill-82" fill="#ECECEC" points="9.04095739 12.576699 3.95575774e-13 7.84097528 3.95575774e-13 6.35392708 9.04095739 11.0890068"></polygon>
+                                <polygon id="Fill-84" fill="#E7E7E7" points="21.1071768 5.98300235 9.04070046 12.5765058 9.04070046 11.0894576 21.1071768 4.49531012"></polygon>
+                                <polygon id="路径-3" fill="#FFCB63" points="9.04070046 12.0593195 -1.02783786e-12 7.42624069 -1.02783786e-12 7.84097528 9.04095739 12.5765058"></polygon>
+                                <polygon id="路径-4" fill="#FBB85B" points="9.04070046 12.0593195 21.1071768 5.42465114 21.1071768 5.98300235 9.04095739 12.5765058"></polygon>
+                            </g>
+                        </g>
+                    </g>
+                    <g id="编组备份" mask="url(#mask-2)">
+                        <g transform="translate(319.325966, 153.488091)" id="编组-42备份-2">
+                            <g>
+                                <polygon id="Fill-80" fill="#F7F7F7" points="0 6.35392708 11.9251677 0 36.7164206 12.8774288 24.6499442 19.4709323"></polygon>
+                                <polygon id="Fill-82" fill="#ECECEC" points="24.6500085 20.9582381 0 7.84097528 0 6.35392708 24.6500085 19.4705459"></polygon>
+                                <polygon id="Fill-84" fill="#E7E7E7" points="36.7162279 14.3645414 24.6497515 20.9580449 24.6497515 19.4709967 36.7162279 12.8768492"></polygon>
+                                <polygon id="路径-3" fill="#FFCB63" points="24.6497515 20.4408586 0 7.42624069 0 7.84097528 24.6500085 20.9580449"></polygon>
+                                <polygon id="路径-4" fill="#FFD672" points="24.6497515 20.4408586 36.7162279 13.8061902 36.7162279 14.3645414 24.6500085 20.9580449"></polygon>
+                            </g>
+                            <g transform="translate(28.000000, 15.000000)">
+                                <polygon id="Fill-80" fill="#FFFFFF" points="0 6.35392708 11.9251677 2.69180086e-13 17.7164206 2.87742881 5.64994423 9.4709323"></polygon>
+                                <polygon id="Fill-82" fill="#ECECEC" points="5.65000846 10.9582381 -1.60582899e-13 7.84097528 -1.60582899e-13 6.35392708 5.65000846 9.47054589"></polygon>
+                                <polygon id="Fill-84" fill="#E7E7E7" points="17.7162279 4.36454142 5.64975154 10.9580449 5.64975154 9.4709967 17.7162279 2.87684919"></polygon>
+                                <polygon id="路径-3" fill="#FFCB63" points="5.64975154 10.4408586 0 7.42624069 0 7.84097528 5.65000846 10.9580449"></polygon>
+                                <polygon id="路径-4" fill="#FFD672" points="5.64975154 10.4408586 17.7162279 3.80619022 17.7162279 4.36454142 5.65000846 10.9580449"></polygon>
+                            </g>
+                            <g transform="translate(38.000000, 20.000000)">
+                                <polygon id="Fill-80" fill="#FFFFFF" points="0 6.35392708 11.9251677 2.69180086e-13 17.7164206 2.87742881 5.64994423 9.4709323"></polygon>
+                                <polygon id="Fill-82" fill="#ECECEC" points="5.65000846 10.9582381 -1.60582899e-13 7.84097528 -1.60582899e-13 6.35392708 5.65000846 9.47054589"></polygon>
+                                <polygon id="Fill-84" fill="#E7E7E7" points="17.7162279 4.36454142 5.64975154 10.9580449 5.64975154 9.4709967 17.7162279 2.87684919"></polygon>
+                                <polygon id="路径-3" fill="#FFCB63" points="5.64975154 10.4408586 0 7.42624069 0 7.84097528 5.65000846 10.9580449"></polygon>
+                                <polygon id="路径-4" fill="#FFD672" points="5.64975154 10.4408586 17.7162279 3.80619022 17.7162279 4.36454142 5.65000846 10.9580449"></polygon>
+                            </g>
+                        </g>
+                    </g>
+                    <g id="编组-42" mask="url(#mask-2)">
+                        <g transform="translate(405.196836, 323.487833)">
+                            <polygon id="Fill-80" fill="#FFFFFF" points="-6.42312156e-05 6.35392708 11.9251034 0 63.8455507 27.8776864 51.7790744 34.4711899"></polygon>
+                            <polygon id="Fill-82" fill="#ECECEC" points="51.7791386 35.9584957 -3.85101415e-13 7.84123289 -3.85101415e-13 6.35418469 51.7791386 34.4708035"></polygon>
+                            <polygon id="Fill-84" fill="#E7E7E7" points="63.845358 29.364799 51.7788817 35.9583025 51.7788817 34.4712543 63.845358 27.8771068"></polygon>
+                            <polygon id="路径-3" fill="#FFCB63" points="51.7788817 35.4411162 -2.01144738e-13 7.4264983 -2.01144738e-13 7.84123289 51.7791386 35.9583025"></polygon>
+                            <polygon id="路径-4" fill="#FFD672" points="51.7788817 35.4411162 63.845358 28.8064478 63.845358 29.364799 51.7791386 35.9583025"></polygon>
+                        </g>
+                    </g>
+                    <g id="编组-42备份" mask="url(#mask-2)">
+                        <g transform="translate(257.196836, 186.487833)">
+                            <polygon id="Fill-80" fill="#FDFDFD" points="-6.42312156e-05 6.35392708 11.9251034 0 56.6500489 23.8370886 44.5835726 30.430592"></polygon>
+                            <polygon id="Fill-82" fill="#ECECEC" points="44.5836368 32.4695201 -2.90340451e-13 8.39285514 -3.85101564e-13 6.35418469 44.5836368 30.4302056"></polygon>
+                            <polygon id="Fill-84" fill="#E7E7E7" points="56.6498562 25.8758234 44.5833799 32.4693269 44.5833799 30.4306565 56.6498562 23.8365089"></polygon>
+                            <polygon id="路径-3" fill="#FFD672" points="44.5833799 31.9521406 2.64448701e-14 7.97812055 2.64448701e-14 8.39285514 44.5836368 32.4693269"></polygon>
+                            <polygon id="路径-4" fill="#FBB85B" points="44.5833799 31.9521406 56.6498562 25.3174722 56.6498562 25.8758234 44.5836368 32.4693269"></polygon>
+                        </g>
+                    </g>
+                    <g id="芯片3" mask="url(#mask-2)">
+                        <g transform="translate(502.809811, 356.775660)">
+                            <polygon id="Fill-176" fill="#F5F5F5" points="0 21.2443739 39.8708854 5.68434189e-14 80.380229 21.2817272 40.0385288 43.3266211"></polygon>
+                            <polygon id="Fill-178" fill="#ECECEC" points="40.03885 48.2989909 0.000321156083 26.2173877 0.000321156083 21.2448891 40.03885 43.3264923"></polygon>
+                            <polygon id="Fill-180" fill="#E7E7E7" points="80.3802932 26.254419 40.0385931 48.2986689 40.0385931 43.3268143 80.3802932 21.2812764"></polygon>
+                            <polygon id="Fill-182" fill="#FDD991" points="40.03885 48.2989909 0.000321156083 26.2173877 0.000321156083 24.6208556 40.03885 46.7024588"></polygon>
+                            <polygon id="Fill-184" fill="#FBCC8B" points="80.3802932 26.254419 40.0385931 48.2986689 40.0385931 46.7027809 80.3802932 24.6578869"></polygon>
+                        </g>
+                    </g>
+                    <g id="芯片3" mask="url(#mask-2)">
+                        <g transform="translate(302.809811, 335.775660)">
+                            <polygon id="Fill-176" fill="url(#linearGradient-90)" points="0 21.2443739 39.8708854 0 80.380229 21.2817272 40.0385288 43.3266211"></polygon>
+                            <polygon id="Fill-178" fill="#EAE2D8" points="40.03885 48.2989909 0.000321156083 26.2173877 0.000321156083 21.2448891 40.03885 43.3264923"></polygon>
+                            <polygon id="Fill-180" fill="#E4DDD7" points="80.3802932 26.254419 40.0385931 48.2986689 40.0385931 43.3268143 80.3802932 21.2812764"></polygon>
+                            <polygon id="Fill-182" fill="#FFCB63" points="40.03885 48.2989909 0.000321156083 26.2173877 0.000321156083 24.6208556 40.03885 46.7024588"></polygon>
+                            <polygon id="Fill-184" fill="#FBB85B" points="80.3802932 26.254419 40.0385931 48.2986689 40.0385931 46.7027809 80.3802932 24.6578869"></polygon>
+                        </g>
+                    </g>
+                    <g id="芯片3" mask="url(#mask-2)">
+                        <g transform="translate(465.000000, 80.000000)">
+                            <polygon id="Fill-176" fill="url(#linearGradient-91)" points="0 17.1542006 31.7457994 0 63.9999489 17.1843623 31.8792796 34.9849592"></polygon>
+                            <polygon id="Fill-178" fill="#F6F4F4" points="31.8795353 39 0.00025570931 21.1697615 0.00025570931 17.1546167 31.8795353 34.9848552"></polygon>
+                            <polygon id="Fill-180" fill="#EDEAEA" points="64 21.1996632 31.8793308 38.99974 31.8793308 34.9851152 64 17.1839983"></polygon>
+                            <polygon id="Fill-182" fill="#F9DFAB" points="31.8795353 39 0.00025570931 21.1697615 0.00025570931 19.8806093 31.8795353 37.7108478"></polygon>
+                            <polygon id="Fill-184" fill="#FCD6A1" points="64 21.1996632 31.8793308 38.99974 31.8793308 37.7111078 64 19.910511"></polygon>
+                        </g>
+                    </g>
+                    <g id="芯片1" mask="url(#mask-2)">
+                        <g transform="translate(328.840524, 124.861959)">
+                            <polygon id="Fill-266" fill="#F2EEE9" fill-rule="evenodd" points="154.51712 13.3646928 0.000578080948 95.6971874 155.169066 181.277488 311.511059 95.8414484"></polygon>
+                            <polygon id="Fill-266" fill="#FFF9F4" fill-rule="evenodd" points="155.200219 180.972621 0.000578080948 95.6971874 155.169066 181.277488 311.511059 95.8414484"></polygon>
+                            <polygon id="Fill-268" fill="#DEDCDC" fill-rule="evenodd" points="155.169131 186.860842 0 101.283117 0 95.6994415 155.169131 181.277166"></polygon>
+                            <polygon id="Fill-270" fill="#D4D4D4" fill-rule="evenodd" points="311.510995 101.425318 155.169002 186.860713 155.169002 181.277037 311.510995 95.8416416"></polygon>
+                            <polygon id="Fill-494" fill="url(#linearGradient-92)" fill-rule="evenodd" points="8.2888458 77.9512087 154.583149 1.13686838e-13 303.222534 78.0883856 155.200411 158.976981"></polygon>
+                            <path d="M154.583149,0 L303.222534,78.0883856 L155.200411,158.976981 L8.2888458,77.9512087 L154.583149,0 Z M154.586,1.131 L10.386,77.966 L155.202,157.836 L301.105,78.105 L154.586,1.131 Z" id="形状" fill="url(#linearGradient-93)" fill-rule="nonzero"></path>
+                            <polygon id="Fill-496" fill="#EDE9E5" fill-rule="evenodd" points="155.200219 177.222528 8.28865311 96.1993318 8.28865311 77.9535272 155.200219 158.976724"></polygon>
+                            <polygon id="Fill-498" fill="#F7F4F0" fill-rule="evenodd" points="303.222406 96.3341257 155.200283 177.222722 155.200283 158.976917 303.222406 78.0883212"></polygon>
+                            <polygon id="路径" fill="#F7D297" fill-rule="evenodd" points="8.28865311 96.1993318 8.28865311 90.3419462 155.200219 171.364499 303.222534 90.4728702 303.222534 96.3308999 155.200283 177.222722"></polygon>
+                        </g>
+                    </g>
+                    <g id="线接口右" mask="url(#mask-2)">
+                        <g transform="translate(496.064658, 228.573300)">
+                            <g id="编组-34" transform="translate(0.000000, 71.946297)">
+                                <polygon id="Fill-272" fill="#F3EDE7" points="6.4231217e-05 2.12527461 6.65184902 6.26183184 10.2449433 4.16038606 3.48653466 0"></polygon>
+                                <polygon id="Fill-274" fill="#DCD5CB" points="6.65178478 8.53214035 0 4.39558312 0 2.12540342 6.65178478 6.26196065"></polygon>
+                                <polygon id="Fill-276" fill="#E6E1DC" points="10.2450717 6.43088778 6.65197748 8.53233356 6.65197748 6.26150983 10.2450717 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-33" transform="translate(10.791182, 66.180226)">
+                                <polygon id="Fill-278" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26247587 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-280" fill="#DCD5CB" points="6.65210594 8.53220475 0.000321156083 4.39564752 0.000321156083 2.12546782 6.65210594 6.26266907"></polygon>
+                                <polygon id="Fill-282" fill="#E6E1DC" points="10.2450075 6.43095218 6.65191325 8.53239796 6.65191325 6.26221826 10.2450075 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-32" transform="translate(20.591164, 60.421176)">
+                                <polygon id="Fill-284" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26247587 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-286" fill="#DCD5CB" points="6.65178478 8.53214035 0 4.39558312 0 2.12540342 6.65178478 6.26260467"></polygon>
+                                <polygon id="Fill-288" fill="#E6E1DC" points="10.2450075 6.43088778 6.65191325 8.53233356 6.65191325 6.26215385 10.2450075 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-31" transform="translate(29.390825, 55.657618)">
+                                <polygon id="Fill-290" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26183184 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-292" fill="#DCD5CB" points="6.65204171 8.53220475 0.000256924868 4.3950035 0.000256924868 2.12546782 6.65204171 6.26202505"></polygon>
+                                <polygon id="Fill-294" fill="#E6E1DC" points="10.2450075 6.43030816 6.65191325 8.53239796 6.65191325 6.26157423 10.2450075 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-29" transform="translate(38.986935, 50.133785)">
+                                <polygon id="Fill-302" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26247587 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-304" fill="#DCD5CB" points="6.65178478 8.53214035 1.8189894e-12 4.39558312 1.8189894e-12 2.12540342 6.65178478 6.26260467"></polygon>
+                                <polygon id="Fill-306" fill="#E6E1DC" points="10.2450075 6.43088778 6.65191325 8.53233356 6.65191325 6.26215385 10.2450075 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-28" transform="translate(48.281265, 45.371515)">
+                                <polygon id="Fill-308" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26183184 10.244879 4.15974204 3.48647043 0"></polygon>
+                                <polygon id="Fill-310" fill="#DCD5CB" points="6.65204171 8.53156073 0.000256924866 4.3950035 0.000256924866 2.12546782 6.65204171 6.26202505"></polygon>
+                                <polygon id="Fill-312" fill="#E6E1DC" points="10.2450075 6.43030816 6.65191325 8.53175394 6.65191325 6.26157423 10.2450075 4.16012846"></polygon>
+                            </g>
+                            <g id="编组-27" transform="translate(57.584972, 40.113688)">
+                                <polygon id="Fill-314" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26183184 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-316" fill="#DCD5CB" points="6.65204171 8.53214035 0.000256924866 4.3949391 0.000256924866 2.12540342 6.65204171 6.26196065"></polygon>
+                                <polygon id="Fill-318" fill="#E6E1DC" points="10.2450075 6.43030816 6.65191325 8.53239796 6.65191325 6.26157423 10.2450075 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-26" transform="translate(66.380844, 35.350838)">
+                                <polygon id="Fill-320" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26183184 10.244879 4.15974204 3.48647043 0"></polygon>
+                                <polygon id="Fill-322" fill="#DCD5CB" points="6.65204171 8.53149633 0.000256924865 4.3949391 0.000256924865 2.12540342 6.65204171 6.26196065"></polygon>
+                                <polygon id="Fill-324" fill="#E6E1DC" points="10.2450075 6.43024376 6.65191325 8.53168953 6.65191325 6.26150983 10.2450075 4.16006405"></polygon>
+                            </g>
+                            <g id="编组-25" transform="translate(75.176715, 30.587280)">
+                                <polygon id="Fill-326" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26247587 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-328" fill="#DCD5CB" points="6.65210594 8.53220475 0.000321156083 4.39564752 0.000321156083 2.12546782 6.65210594 6.26266907"></polygon>
+                                <polygon id="Fill-330" fill="#E6E1DC" points="10.2450075 6.43095218 6.65191325 8.53239796 6.65191325 6.26221826 10.2450075 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-23" transform="translate(85.274752, 25.064091)">
+                                <polygon id="Fill-338" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26183184 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-340" fill="#DCD5CB" points="6.65204171 8.53214035 0.000256924866 4.3949391 0.000256924866 2.12540342 6.65204171 6.26196065"></polygon>
+                                <polygon id="Fill-342" fill="#E6E1DC" points="10.2450075 6.43024376 6.65191325 8.53233356 6.65191325 6.26150983 10.2450075 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-22" transform="translate(95.074027, 19.804976)">
+                                <polygon id="Fill-344" fill="#F3EDE7" points="6.42312152e-05 2.12527461 6.65184902 6.26183184 10.2449433 4.16038606 3.48653466 0"></polygon>
+                                <polygon id="Fill-346" fill="#DCD5CB" points="6.65178478 8.53214035 0 4.3949391 0 2.12540342 6.65178478 6.26196065"></polygon>
+                                <polygon id="Fill-348" fill="#E6E1DC" points="10.2450717 6.43030816 6.65197748 8.53239796 6.65197748 6.26157423 10.2450717 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-21" transform="translate(103.873367, 15.038971)">
+                                <polygon id="Fill-350" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26183184 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-352" fill="#DCD5CB" points="6.65178478 8.53214035 0 4.39558312 0 2.12540342 6.65178478 6.26196065"></polygon>
+                                <polygon id="Fill-354" fill="#E6E1DC" points="10.2447506 6.43024376 6.65165632 8.53233356 6.65165632 6.26150983 10.2447506 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-20" transform="translate(113.673349, 9.781724)">
+                                <polygon id="Fill-356" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26183184 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-358" fill="#DCD5CB" points="6.65178478 8.53220475 0 4.3950035 0 2.12546782 6.65178478 6.26202505"></polygon>
+                                <polygon id="Fill-360" fill="#E6E1DC" points="10.2450075 6.43030816 6.65191325 8.53239796 6.65191325 6.26157423 10.2450075 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-17" transform="translate(122.266954, 5.250936)">
+                                <polygon id="Fill-368" fill="#F3EDE7" points="0 2.12527461 6.65178478 6.26183184 10.244879 4.16038606 3.48647043 0"></polygon>
+                                <polygon id="Fill-370" fill="#DCD5CB" points="6.65210594 8.53220475 0.000321156082 4.3950035 0.000321156082 2.12546782 6.65210594 6.26202505"></polygon>
+                                <polygon id="Fill-372" fill="#E6E1DC" points="10.2450075 6.43030816 6.65191325 8.53239796 6.65191325 6.26157423 10.2450075 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-14" transform="translate(131.073488, 0.000000)">
+                                <polygon id="Fill-374" fill="#F3EDE7" points="6.42312152e-05 2.12527461 6.65184902 6.26183184 10.2449433 4.16038606 3.48653466 0"></polygon>
+                                <polygon id="Fill-376" fill="#DCD5CB" points="6.65178478 8.53220475 0 4.3950035 0 2.12546782 6.65178478 6.26202505"></polygon>
+                                <polygon id="Fill-378" fill="#E6E1DC" points="10.2450075 6.43030816 6.65191325 8.53239796 6.65191325 6.26157423 10.2450075 4.16077248"></polygon>
+                            </g>
+                        </g>
+                    </g>
+                    <g id="线接口左" mask="url(#mask-2)">
+                        <g transform="translate(336.017528, 231.336221)">
+                            <g id="编组-18" transform="translate(125.000000, 68.465760)">
+                                <polygon id="Fill-380" fill="#EDEBE7" points="10.244879 2.12527461 3.59309425 6.26247587 0 4.16038606 6.7584086 0"></polygon>
+                                <polygon id="Fill-382" fill="#E7DFD7" points="3.59309425 8.53214035 10.244879 4.39558312 10.244879 2.12540342 3.59309425 6.26260467"></polygon>
+                                <polygon id="Fill-384" fill="#EAE6E2" points="0.000192693647 6.43088778 3.59328695 8.53233356 3.59328695 6.26215385 0.000192693647 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-16" transform="translate(115.500000, 63.747535)">
+                                <polygon id="Fill-392" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26183184 0.00012846243 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-394" fill="#E7DFD7" points="3.59328695 8.53214035 10.2450717 4.3949391 10.2450717 2.12540342 3.59328695 6.26196065"></polygon>
+                                <polygon id="Fill-396" fill="#EAE6E2" points="0 6.43030816 3.59309425 8.53239796 3.59309425 6.26157423 0 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-15" transform="translate(105.500000, 57.888423)">
+                                <polygon id="Fill-398" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26183184 0.00012846243 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-400" fill="#E7DFD7" points="3.59322272 8.53220475 10.2450075 4.3950035 10.2450075 2.12546782 3.59322272 6.26202505"></polygon>
+                                <polygon id="Fill-402" fill="#EAE6E2" points="0 6.43030816 3.59309425 8.53239796 3.59309425 6.26157423 0 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-13" transform="translate(95.000000, 52.169619)">
+                                <polygon id="Fill-410" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26247587 0.000128462432 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-412" fill="#E7DFD7" points="3.59322272 8.53214035 10.2450075 4.39558312 10.2450075 2.12540342 3.59322272 6.26260467"></polygon>
+                                <polygon id="Fill-414" fill="#EAE6E2" points="0 6.43088778 3.59309425 8.53233356 3.59309425 6.26215385 0 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-12" transform="translate(86.000000, 47.310507)">
+                                <polygon id="Fill-416" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26183184 0.00012846243 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-418" fill="#E7DFD7" points="3.59328695 8.53214035 10.2450717 4.39558312 10.2450717 2.12540342 3.59328695 6.26196065"></polygon>
+                                <polygon id="Fill-420" fill="#EAE6E2" points="0 6.43024376 3.59309425 8.53233356 3.59309425 6.26150983 0 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-11" transform="translate(77.000000, 42.451394)">
+                                <polygon id="Fill-422" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26183184 0.00012846243 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-424" fill="#E7DFD7" points="3.59322272 8.53214035 10.2450075 4.3949391 10.2450075 2.12540342 3.59322272 6.26196065"></polygon>
+                                <polygon id="Fill-426" fill="#EAE6E2" points="0 6.43030816 3.59309425 8.53239796 3.59309425 6.26157423 0 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-10" transform="translate(68.000000, 37.592282)">
+                                <polygon id="Fill-428" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26183184 0.000128462432 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-430" fill="#E7DFD7" points="3.59322272 8.53214035 10.2450075 4.3949391 10.2450075 2.12540342 3.59322272 6.26196065"></polygon>
+                                <polygon id="Fill-432" fill="#EAE6E2" points="0 6.43030816 3.59309425 8.53239796 3.59309425 6.26157423 0 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-9" transform="translate(59.000128, 32.373414)">
+                                <polygon id="Fill-440" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26247587 0.00012846243 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-442" fill="#E7DFD7" points="3.59296579 8.53220475 10.2447506 4.39564752 10.2447506 2.12546782 3.59296579 6.26266907"></polygon>
+                                <polygon id="Fill-444" fill="#EAE6E2" points="0 6.43095218 3.59309425 8.53239796 3.59309425 6.26221826 0 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-8" transform="translate(51.000000, 28.014366)">
+                                <polygon id="Fill-446" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26183184 0.00012846243 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-448" fill="#E7DFD7" points="3.59296579 8.53214035 10.2447506 4.39558312 10.2447506 2.12540342 3.59296579 6.26196065"></polygon>
+                                <polygon id="Fill-450" fill="#EAE6E2" points="0 6.43024376 3.59309425 8.53233356 3.59309425 6.26150983 0 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-7" transform="translate(43.000000, 23.655253)">
+                                <polygon id="Fill-452" fill="#EDEBE7" points="10.244879 2.12527461 3.59309425 6.26183184 0 4.16038606 6.7584086 0"></polygon>
+                                <polygon id="Fill-454" fill="#E7DFD7" points="3.59309425 8.53214035 10.244879 4.3949391 10.244879 2.12540342 3.59309425 6.26196065"></polygon>
+                                <polygon id="Fill-456" fill="#EAE6E2" points="0.000192693649 6.43024376 3.59328695 8.53233356 3.59328695 6.26150983 0.000192693649 4.16070808"></polygon>
+                            </g>
+                            <g id="编组-6" transform="translate(35.000000, 19.296141)">
+                                <polygon id="Fill-458" fill="#EDEBE7" points="10.244879 2.12527461 3.59309425 6.26183184 0 4.16038606 6.7584086 0"></polygon>
+                                <polygon id="Fill-460" fill="#E7DFD7" points="3.59309425 8.53214035 10.244879 4.3949391 10.244879 2.12540342 3.59309425 6.26196065"></polygon>
+                                <polygon id="Fill-462" fill="#EAE6E2" points="0.000192693649 6.43030816 3.59328695 8.53239796 3.59328695 6.26157423 0.000192693649 4.16077248"></polygon>
+                            </g>
+                            <g id="编组-5" transform="translate(26.500000, 14.437029)">
+                                <polygon id="Fill-464" fill="#EDEBE7" points="10.244879 2.12527461 3.59309425 6.26183184 0 4.15974204 6.7584086 0"></polygon>
+                                <polygon id="Fill-466" fill="#E7DFD7" points="3.59315848 8.53156073 10.2449433 4.3950035 10.2449433 2.12546782 3.59315848 6.26202505"></polygon>
+                                <polygon id="Fill-468" fill="#EAE6E2" points="0.000192693649 6.43030816 3.59328695 8.53175394 3.59328695 6.26157423 0.000192693649 4.16012846"></polygon>
+                            </g>
+                            <g id="编组-4" transform="translate(17.000000, 9.218160)">
+                                <polygon id="Fill-476" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26183184 0.000128462432 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-480" fill="#EAE6E2" points="0 6.43030816 3.59309425 8.53239796 3.59309425 6.26157423 0 4.16077248"></polygon>
+                                <polygon id="Fill-478" fill="#E7DFD7" points="3.59322272 8.53220475 10.2450075 4.39564752 10.2450075 2.12546782 3.59322272 6.26202505"></polygon>
+                            </g>
+                            <g id="编组-3" transform="translate(8.500000, 4.859112)">
+                                <polygon id="Fill-482" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26183184 0.000128462432 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-486" fill="#EAE6E2" points="0 6.43024376 3.59309425 8.53233356 3.59309425 6.26150983 0 4.16070808"></polygon>
+                                <polygon id="Fill-484" fill="#E7DFD7" points="3.59322272 8.53214035 10.2450075 4.3949391 10.2450075 2.12540342 3.59322272 6.26196065"></polygon>
+                            </g>
+                            <g id="编组-2" transform="translate(0.000000, 0.000000)">
+                                <polygon id="Fill-488" fill="#EDEBE7" points="10.2450075 2.12527461 3.59322272 6.26183184 0.00012846243 4.16038606 6.75853707 0"></polygon>
+                                <polygon id="Fill-490" fill="#E7DFD7" points="3.59328695 8.53214035 10.2450717 4.3949391 10.2450717 2.12540342 3.59328695 6.26196065"></polygon>
+                                <polygon id="Fill-492" fill="#EAE6E2" points="0 6.43024376 3.59309425 8.53233356 3.59309425 6.26150983 0 4.16070808"></polygon>
+                            </g>
+                        </g>
+                    </g>
+                    <g id="编组-43" mask="url(#mask-2)">
+                        <g transform="translate(281.211841, 255.490000)">
+                            <polygon id="Fill-74" fill="#FFFFFF" points="0.000256924867 6.3545711 11.9260669 0 24.0426436 6.36551948 11.9761672 12.959667"></polygon>
+                            <polygon id="Fill-76" fill="#ECECEC" points="11.9761672 14.4469728 0.000256924867 7.84187692 0.000256924867 6.35482871 11.9761672 12.9592806"></polygon>
+                            <polygon id="Fill-78" fill="#E7E7E7" points="24.0423867 7.8526965 11.9759103 14.446844 11.9759103 12.9597958 24.0423867 6.36500427"></polygon>
+                            <polygon id="路径-3" fill="#FFCB63" points="11.9756534 13.9296577 0 7.42720673 0 7.84194132 11.9759103 14.446844"></polygon>
+                            <polygon id="路径-4" fill="#FBB85B" points="11.9756534 13.9296577 24.0421297 7.29498931 24.0421297 7.85334052 11.9759103 14.446844"></polygon>
+                        </g>
+                    </g>
+                </g>
+            </g>
+        </g>
+    </svg>

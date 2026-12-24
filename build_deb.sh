@@ -3,11 +3,13 @@ set -e
 cd "$(dirname "$0")"
 export PATH="$HOME/.cargo/bin:$PATH"
 cargo build --release --offline
-VER=2.0.0
+VER=3.0.0
 STAGE="dist/stage"
 rm -rf dist && mkdir -p "$STAGE/DEBIAN" "$STAGE/usr/bin" "$STAGE/usr/share/applications" "$STAGE/usr/share/icons/hicolor/256x256/apps" "$STAGE/usr/share/fonts/opentype/source-han-sans-cn" "$STAGE/usr/share/doc/huorong-security-native"
 cp target/release/huorong-security-native "$STAGE/usr/bin/huorong-security-native"
 cp assets/icon-256.png "$STAGE/usr/share/icons/hicolor/256x256/apps/huorong-security-native.png"
+mkdir -p "$STAGE/usr/share/huorong-security-native/icons"
+cp assets/official_png/*.png "$STAGE/usr/share/huorong-security-native/icons/"
 cp assets/fonts/SourceHanSansCN-Bold.otf assets/fonts/SourceHanSansCN-Regular.otf "$STAGE/usr/share/fonts/opentype/source-han-sans-cn/"
 chmod 644 "$STAGE/usr/share/fonts/opentype/source-han-sans-cn/"*.otf
 cat > "$STAGE/usr/share/applications/huorong-security-native.desktop" <<'DESK'
@@ -23,9 +25,9 @@ Categories=System;Security;
 StartupWMClass=huorong-security-native
 DESK
 cat > "$STAGE/usr/share/doc/huorong-security-native/README.md" <<'DOC'
-# 火绒安全软件 Linux 原生版 2.0.0
+# 火绒安全软件 Linux 原生版 3.0.0
 
-Rust + GTK3 原生桌面应用（无 Electron / WebView），常驻内存约 40–55 MB。参考火绒安全软件 6.0.13.5 的模块结构与 QWGuard 的功能语义，在 Linux 上实现真实可用的用户态安全功能：
+Rust + GTK3 原生桌面应用（无 Electron / WebView），常驻内存约 40–55 MB。界面布局、图标与文案对齐火绒安全软件 6.0.13.5 官方资源，在 Linux 上实现真实可用的用户态安全功能：
 
 - 首页安全总览、防御体检与系统基线检查
 - 病毒查杀：EICAR 特征库、PE/脚本启发式、启动项/持久化只读查杀（autostart、systemd、cron、Shell 配置）

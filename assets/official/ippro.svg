@@ -1,0 +1,10 @@
+<svg id="ippro" width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="paint0_linear_6687_231698" x1="10" y1="17" x2="10" y2="30" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#FFBA4B"/>
+        <stop offset="1" stop-color="#FF8520"/>
+      </linearGradient>
+    </defs>
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M37 3H3C1.34314 3 0 4.34315 0 6V29C0 30.6569 1.34315 32 3 32H37C38.6569 32 40 30.6569 40 29V6C40 4.34314 38.6569 3 37 3ZM2 6C2 5.44772 2.44772 5 3 5H37C37.5523 5 38 5.44772 38 6V29C38 29.5523 37.5523 30 37 30H3C2.44772 30 2 29.5523 2 29V6ZM11 35C10.4477 35 10 35.4477 10 36C10 36.5523 10.4477 37 11 37H29C29.5523 37 30 36.5523 30 36C30 35.4477 29.5523 35 29 35H11Z" fill="black" fill-opacity="0.65"/>
+    <path fill-rule="evenodd" clip-rule="evenodd" d="M10 20V30H12V20C12 19.4477 12.4477 19 13 19H27C27.5523 19 28 19.4477 28 20V30H30V20C30 18.3431 28.6569 17 27 17H13C11.3431 17 10 18.3431 10 20Z" fill="url(#paint0_linear_6687_231698)"/>
+  </svg>

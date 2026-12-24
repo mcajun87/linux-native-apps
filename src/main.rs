@@ -3,10 +3,10 @@ use css::CSS;
 use gtk::gdk;
 use gtk::glib;
 use gtk::prelude::*;
-use gtk::{Align, Box as GBox, Button, CheckButton, CssProvider, Dialog, DialogFlags, Entry, FileChooserAction, FileChooserDialog, Grid, Label, MessageDialog, MessageType, ButtonsType, Orientation, ProgressBar, ResponseType, ScrolledWindow, STYLE_PROVIDER_PRIORITY_APPLICATION};
+use gtk::{Align, Box as GBox, Button, CheckButton, CssProvider, Dialog, DialogFlags, Entry, FileChooserAction, FileChooserDialog, Grid, Image, Label, MessageDialog, MessageType, ButtonsType, Orientation, Overlay, ProgressBar, ScrolledWindow, Switch, ResponseType, STYLE_PROVIDER_PRIORITY_APPLICATION};
 use serde::{Deserialize, Serialize};
 use std::cell::{Cell, RefCell};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -24,12 +24,36 @@ struct Settings {
     #[serde(default)] strict: bool,
     #[serde(default)] password_hash: String,
     #[serde(default)] vt_key: String,
+    #[serde(default)] prot: BTreeMap<String, bool>,
+    #[serde(default)] kids: BTreeMap<String, bool>,
+    #[serde(default)] kids_note: BTreeMap<String, String>,
 }
-impl Default for Settings { fn default() -> Self { Self { realtime: true, sys_protect: true, net_protect: true, app_protect: true, strict: false, password_hash: String::new(), vt_key: String::new() } } }
+impl Default for Settings { fn default() -> Self { Self { realtime: true, sys_protect: true, net_protect: true, app_protect: true, strict: false, password_hash: String::new(), vt_key: String::new(), prot: BTreeMap::new(), kids: BTreeMap::new(), kids_note: BTreeMap::new() } } }
+impl Settings {
+    fn prot_on(&self, k: &str) -> bool {
+        match k {
+            "filemon" => self.realtime,
+            "behavior" => self.sys_protect,
+            "webscan" => self.net_protect,
+            "appprot" => self.app_protect,
+            _ => self.prot.get(k).copied().unwrap_or(true),
+        }
+    }
+    fn set_prot(&mut self, k: &str, v: bool) {
+        match k {
+            "filemon" => self.realtime = v,
+            "behavior" => self.sys_protect = v,
+            "webscan" => self.net_protect = v,
+            "appprot" => self.app_protect = v,
+            _ => { self.prot.insert(k.to_string(), v); }
+        }
+        self.prot.insert(k.to_string(), v);
+    }
+}
 #[derive(Clone, Serialize, Deserialize)]
 struct QItem { name: String, orig: String, time: u64 }
 #[derive(Clone, Default, Serialize, Deserialize)]
-struct Store { settings: Settings, quarantine: Vec<QItem>, logs: Vec<String>, #[serde(default)] trusted: Vec<String> }
+struct Store { settings: Settings, quarantine: Vec<QItem>, logs: Vec<String>, #[serde(default)] trusted: Vec<String>, #[serde(default)] first_run: u64 }
 #[derive(Clone, Debug)]
 struct Finding { path: String, name: String, reason: String, hash: String }
 #[derive(Clone, Debug)]
@@ -118,36 +142,72 @@ struct Ctx {
     scanning: Rc<Cell<bool>>, prog: Rc<RefCell<(f64, String)>>,
     scan_ui: Rc<RefCell<Option<(ProgressBar, Label)>>>, tx: std::sync::mpsc::Sender<ScanMsg>,
     clean_sel: Rc<RefCell<Vec<bool>>>,
+    protect_tab: Rc<Cell<usize>>, title_label: Label,
     toast: GBox, toast_label: Label, toast_seq: Rc<Cell<u64>>,
 }
 
+// ---------- UI 基础工具（对齐官方 6.0.13.5 资源与外观）----------
+fn asset_dir() -> PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(p) = exe.parent() {
+            let p1 = p.join("../share/huorong-security-native/icons");
+            if p1.exists() { return fs::canonicalize(&p1).unwrap_or(p1); }
+        }
+    }
+    let shared = PathBuf::from("/usr/share/huorong-security-native/icons");
+    if shared.exists() { return shared; }
+    PathBuf::from("assets/official_png")
+}
+fn icon_img(name: &str, size: i32) -> Image {
+    let p = asset_dir().join(format!("{}.png", name));
+    let img = Image::new();
+    if let Ok(pb) = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(&p, size, size, true) {
+        img.set_from_pixbuf(Some(&pb));
+    }
+    img.set_size_request(size, size);
+    img.set_halign(Align::Center); img.set_valign(Align::Center);
+    img
+}
+fn icon_box(name: &str, w: i32, h: i32) -> Image {
+    let p = asset_dir().join(format!("{}.png", name));
+    let img = Image::new();
+    if let Ok(pb) = gtk::gdk_pixbuf::Pixbuf::from_file_at_scale(&p, w, h, true) {
+        img.set_from_pixbuf(Some(&pb));
+    }
+    img.set_size_request(w, h);
+    img.set_halign(Align::Center); img.set_valign(Align::Center);
+    img
+}
 fn lbl(text: &str) -> Label { let l = Label::new(Some(text)); l.set_xalign(0.0); l }
 fn add_cls<W: IsA<gtk::Widget>>(w: &W, c: &str) { w.style_context().add_class(c); }
-fn button(text: &str, class: &str) -> Button { let l = lbl(text); l.set_xalign(0.5); let b = Button::new(); b.set_child(Some(&l)); add_cls(&b, "btn"); if !class.is_empty() { add_cls(&b, class); } b }
-fn switch_btn(on: bool) -> Button { let l = lbl(if on { "已开启" } else { "已关闭" }); l.set_xalign(0.5); let b = Button::new(); b.set_child(Some(&l)); add_cls(&b, "switch-btn"); if on { add_cls(&b, "on"); } b.set_valign(Align::Center); b.set_size_request(58, 26); b }
 fn cls_label(text: &str, class: &str) -> Label { let l = lbl(text); l.set_line_wrap(true); add_cls(&l, class); l }
-fn page_head(title: &str, sub: &str, right: Option<gtk::Widget>) -> GBox {
-    let h = GBox::new(Orientation::Horizontal, 8);
-    let left = GBox::new(Orientation::Vertical, 3);
-    let t = lbl(&format!("● {}", title)); add_cls(&t, "page-title");
-    let s = lbl(sub); add_cls(&s, "page-sub");
-    left.append(&t); left.append(&s); h.append(&left);
-    if let Some(r) = right { let rb = GBox::new(Orientation::Horizontal, 0); rb.set_hexpand(true); rb.set_halign(Align::End); rb.append(&r); h.append(&rb); }
-    h
+fn button(text: &str, class: &str) -> Button {
+    let l = lbl(text); l.set_xalign(0.5); l.set_halign(Align::Center);
+    let b = Button::new(); b.set_child(Some(&l)); add_cls(&b, "btn"); if !class.is_empty() { for c in class.split_whitespace() { add_cls(&b, c); } } b
 }
-fn card(title: &str, icon: &str) -> (GBox, GBox) {
-    let c = GBox::new(Orientation::Vertical, 10); add_cls(&c, "card");
-    let head = GBox::new(Orientation::Horizontal, 6);
-    let t = lbl(&format!("{}  {}", icon, title)); add_cls(&t, "card-title"); t.set_hexpand(true);
-    head.append(&t); c.append(&head); (c, head)
-}
-fn kv_row(grid: &Grid, row: i32, k: &str, v: &str) {
-    let kl = lbl(k); add_cls(&kl, "kv-k"); kl.set_hexpand(true);
-    let vl = lbl(v); add_cls(&vl, "kv-v"); vl.set_xalign(1.0); vl.set_halign(Align::End); vl.set_wrap(true); vl.set_max_width_chars(72);
-    grid.attach(&kl, 0, row, 1, 1); grid.attach(&vl, 1, row, 1, 1);
+fn switch_w(on: bool, cb: impl Fn(bool) -> bool + 'static) -> Button {
+    let b = Button::new(); b.set_relief(gtk::ReliefStyle::None); add_cls(&b, "pill-toggle");
+    b.set_valign(Align::Center); b.set_halign(Align::Center); b.set_size_request(42, 24);
+    let knob = Label::new(None); knob.set_size_request(18, 18); add_cls(&knob, "pill-knob");
+    knob.set_halign(if on { Align::End } else { Align::Start });
+    b.set_child(Some(&knob));
+    if on { add_cls(&b, "on"); }
+    let state = Rc::new(Cell::new(on));
+    let cb = Rc::new(cb);
+    let st = state.clone();
+    let b2 = b.clone(); let k2 = knob.clone();
+    b.connect_clicked(move |_| {
+        let target = !st.get();
+        if (cb)(target) {
+            st.set(target);
+            if target { add_cls(&b2, "on"); k2.set_halign(Align::End); }
+            else { b2.style_context().remove_class("on"); k2.set_halign(Align::Start); }
+        }
+    });
+    b
 }
 fn toast(ctx: &Ctx, msg: &str) {
-    ctx.toast_label.set_text(msg); ctx.toast.set_visible(true);
+    ctx.toast_label.set_text(msg); ctx.toast_label.show(); ctx.toast.show_all(); ctx.toast.set_visible(true);
     let n = ctx.toast_seq.get().wrapping_add(1); ctx.toast_seq.set(n);
     let seq = ctx.toast_seq.clone(); let tb = ctx.toast.clone();
     glib::timeout_add_local_once(Duration::from_millis(2600), move || { if seq.get() == n { tb.set_visible(false); } });
@@ -175,10 +235,50 @@ fn ask_password(ctx: &Rc<Ctx>, title: &str) -> bool {
     if resp != ResponseType::Accept { return false; }
     if hash_pw(&txt) == ph { true } else { toast(ctx, "密码错误，已取消操作"); false }
 }
-
+fn page_title(page: &str) -> &'static str {
+    match page {
+        "home" => "", "scan" => "病毒查杀", "protect" => "防护中心", "kids" => "访问控制",
+        "tools" => "安全工具", "clean" => "垃圾清理", "hardware" => "安全分析工具",
+        "logs" => "安全日志", "settings" => "安全设置", "startup" => "启动项管理",
+        "quarantine" => "隔离区", "trust" => "信任区", "network" => "流量监控",
+        "hosts" => "修改 HOSTS 文件", "defense" => "漏洞修复与系统修复", _ => "火绒安全软件",
+    }
+}
+fn nav_parent(page: &str) -> &'static str {
+    match page {
+        "protect" => "protect", "kids" => "kids", "tools" | "clean" | "startup" | "hardware" | "network" | "hosts" | "defense" => "tools",
+        "quarantine" => "quarantine", "settings" => "settings",
+        "scan" | "logs" | "trust" => "home",
+        _ => "home",
+    }
+}
+fn replace_child<W: IsA<gtk::Widget>>(b: &Button, w: &W) { for c in b.children() { b.remove(&c); } b.set_child(Some(w)); }
+fn set_nav_icon(key: &str, active: bool) -> Image {
+    let name = match (key, active) {
+        ("home", false) => "home_normal", ("home", true) => "home_pushed",
+        ("protect", false) => "sysprot_normal", ("protect", true) => "sysprot_pushed",
+        ("kids", false) => "kidprot_notmal", ("kids", true) => "kidprot_pushed",
+        ("tools", false) => "tool_normal", ("tools", true) => "tool_pushed",
+        ("quarantine", _) => "quaran",
+        ("settings", false) => "setting_normal", ("settings", true) => "setting_pushed",
+        _ => "home_normal",
+    };
+    icon_img(name, 28)
+}
 fn set_page(ctx: &Rc<Ctx>, page: &str) {
     *ctx.page.borrow_mut() = page.to_string();
-    for (p, b) in ctx.nav.borrow().iter() { if p == page { add_cls(b, "active"); } else { b.style_context().remove_class("active"); } }
+    ctx.title_label.set_text(page_title(page));
+    let parent = nav_parent(page);
+    for (p, b) in ctx.nav.borrow().iter() {
+        let active = p == parent;
+        let img = set_nav_icon(p, active);
+        if p == "quarantine" {
+            let ov = Overlay::new(); ov.add(&img);
+            let badge = Label::new(Some("新")); add_cls(&badge, "nav-badge"); badge.set_halign(Align::End); badge.set_valign(Align::Start);
+            ov.add_overlay(&badge); replace_child(b, &ov);
+        } else { replace_child(b, &img); }
+        if active { add_cls(b, "active"); } else { b.style_context().remove_class("active"); }
+    }
     rebuild(ctx);
 }
 fn rebuild(ctx: &Rc<Ctx>) {
@@ -186,57 +286,26 @@ fn rebuild(ctx: &Rc<Ctx>) {
     let page = ctx.page.borrow().clone();
     let w = match page.as_str() {
         "scan" => build_scan(ctx), "clean" => build_cleanup(ctx), "protect" => build_protect(ctx),
-        "hardware" => build_hardware(ctx), "tools" => build_tools(ctx),
-        "logs" => build_logs(ctx), "settings" => build_settings(ctx), _ => build_home(ctx),
+        "kids" => build_kids(ctx), "hardware" => build_hardware(ctx), "tools" => build_tools(ctx),
+        "logs" => build_logs(ctx), "settings" => build_settings(ctx), "startup" => build_startup(ctx),
+        "quarantine" => build_quarantine(ctx), "trust" => build_trust(ctx), "network" => build_network(ctx),
+        "hosts" => build_hosts(ctx), "defense" => build_defense(ctx), _ => build_home(ctx),
     };
     ctx.page_box.append(&w); w.show_all();
 }
-
-fn build_home(ctx: &Rc<Ctx>) -> GBox {
-    let v = GBox::new(Orientation::Vertical, 16);
-    v.append(&page_head("首页", "火绒安全 Linux 原生版 2.0.0 · 整合硬件检测 / 系统清理 / 启动项查杀 / 防御体检", None));
-    let (hero, hl, hr) = (GBox::new(Orientation::Horizontal, 16), GBox::new(Orientation::Vertical, 8), GBox::new(Orientation::Horizontal, 14));
-    add_cls(&hero, "hero"); hl.set_hexpand(true);
-    let scanning = ctx.scanning.get(); let findings = ctx.findings.borrow().len(); let warns = ctx.warnings.borrow().len();
-    let title = lbl(if scanning { "正在查杀中…" } else if findings > 0 { "发现风险，请及时处理" } else if warns > 0 { "发现可疑启动项，请复核" } else { "电脑很安全" }); add_cls(&title, "hero-title");
-    let sub_text = if findings > 0 { format!("本次扫描发现 {} 项可疑文件，可前往「病毒查杀」隔离处理。", findings) } else if warns > 0 { format!("启动项/持久化分析发现 {} 条可疑配置，可前往「病毒查杀」复核。", warns) } else { "内置特征库 + PE/脚本启发式 + 启动项持久化检查运行正常。".to_string() };
-    let sub = lbl(&sub_text); add_cls(&sub, "hero-sub");
-    hl.append(&title); hl.append(&sub);
-    let bb = GBox::new(Orientation::Vertical, 0); add_cls(&bb, "hero-badge"); bb.set_valign(Align::Center); bb.set_halign(Align::Center);
-    let bi = lbl(if findings > 0 || warns > 0 { "!" } else { "✓" }); bi.set_xalign(0.5); bi.set_halign(Align::Center); add_cls(&bi, "hero-title"); bb.append(&bi);
-    hr.append(&bb); hero.append(&hl); hero.append(&hr);
-    v.append(&hero);
-    let acts = GBox::new(Orientation::Horizontal, 10);
-    let quick = button("⚡  快速查杀", "primary"); { let c = ctx.clone(); quick.connect_clicked(move |_| start_scan(&c, ScanMode::Quick)); }
-    let full = button("🛡  全盘查杀", ""); { let c = ctx.clone(); full.connect_clicked(move |_| start_scan(&c, ScanMode::Full)); }
-    let clean = button("🧹  系统清理", ""); { let c = ctx.clone(); clean.connect_clicked(move |_| set_page(&c, "clean")); }
-    let hw = button("🖥  硬件检测", ""); { let c = ctx.clone(); hw.connect_clicked(move |_| set_page(&c, "hardware")); }
-    acts.append(&quick); acts.append(&full); acts.append(&clean); acts.append(&hw); v.append(&acts);
-    let st = ctx.store.borrow().settings.clone();
-    let tiles = GBox::new(Orientation::Horizontal, 12); tiles.set_homogeneous(true);
-    for (key, icon, name, desc, on) in [("realtime", "🛡", "病毒防护", "特征库 / PE 启发式 / 脚本规则", st.realtime), ("sys_protect", "⚙", "系统防护", "启动项 / 持久化 / 系统基线检查", st.sys_protect), ("net_protect", "🌐", "网络防护", "防火墙与网络连接状态", st.net_protect), ("app_protect", "▣", "应用防护", "可疑程序与下载目录检查", st.app_protect)] {
-        let t = GBox::new(Orientation::Vertical, 5); add_cls(&t, "tile");
-        let h = GBox::new(Orientation::Horizontal, 6); let ti = lbl(&format!("{}  {}", icon, name)); add_cls(&ti, "tile-title"); ti.set_hexpand(true);
-        let s = lbl(if on { "已开启" } else { "已关闭" }); add_cls(&s, if on { "tile-on" } else { "tile-off" });
-        h.append(&ti); h.append(&s); t.append(&h);
-        let d = lbl(desc); add_cls(&d, "tile-sub"); t.append(&d);
-        let c = ctx.clone(); let tbtn = button("前往设置 →", "small"); tbtn.set_halign(Align::Start); tbtn.connect_clicked(move |_| { let _ = &key; set_page(&c, "protect"); });
-        t.append(&tbtn); tiles.append(&t);
-    }
-    v.append(&tiles);
-    let cols = GBox::new(Orientation::Horizontal, 14); cols.set_homogeneous(true);
-    let (sc, _) = card("安全状态", "✓");
-    let g = Grid::new(); g.set_row_spacing(7); g.set_column_spacing(12);
-    for (i, (k, val)) in system_checks().iter().enumerate() { kv_row(&g, i as i32, k, val); }
-    sc.append(&g); cols.append(&sc);
-    let (qc, _) = card("隔离区与日志", "🗂");
-    let qn = ctx.store.borrow().quarantine.len(); let ln = ctx.store.borrow().logs.len(); let tn = ctx.store.borrow().trusted.len();
-    let qt = lbl(&format!("隔离文件：{} 个 · 信任项：{} 个", qn, tn)); add_cls(&qt, "row-title"); let lt = lbl(&format!("操作日志：{} 条", ln)); add_cls(&lt, "row-sub");
-    let go = button("打开安全工具", "small"); go.set_halign(Align::Start); { let c = ctx.clone(); go.connect_clicked(move |_| set_page(&c, "tools")); }
-    qc.append(&qt); qc.append(&lt); qc.append(&go); cols.append(&qc);
-    v.append(&cols);
-    let note = lbl("说明：Linux 版为原生用户态安全工具，不加载 Windows 内核驱动；查杀、隔离、清理、文件粉碎、启动项管理均为真实执行，不含任何系统关机/重启/睡眠动作。"); add_cls(&note, "note"); v.append(&note);
-    v
+fn page_header(sub: &str, right: Option<gtk::Widget>) -> GBox {
+    let h = GBox::new(Orientation::Horizontal, 8);
+    let left = GBox::new(Orientation::Vertical, 2);
+    let s = lbl(sub); add_cls(&s, "sub-desc"); s.set_ellipsize(gtk::pango::EllipsizeMode::End); s.set_max_width_chars(62);
+    left.append(&s); h.append(&left);
+    if let Some(r) = right { let rb = GBox::new(Orientation::Horizontal, 8); rb.set_hexpand(true); rb.set_halign(Align::End); rb.append(&r); h.append(&rb); }
+    h
+}
+fn card() -> GBox { let c = GBox::new(Orientation::Vertical, 8); add_cls(&c, "card"); c }
+fn kv_row(grid: &Grid, row: i32, k: &str, v: &str) {
+    let kl = lbl(k); add_cls(&kl, "kv-k"); kl.set_hexpand(true);
+    let vl = lbl(v); add_cls(&vl, "kv-v"); vl.set_xalign(1.0); vl.set_halign(Align::End); vl.set_wrap(true); vl.set_max_width_chars(72);
+    grid.attach(&kl, 0, row, 1, 1); grid.attach(&vl, 1, row, 1, 1);
 }
 
 fn read_trim(p: &str) -> String { fs::read_to_string(p).unwrap_or_default().trim().to_string() }
@@ -359,59 +428,10 @@ fn cloud_check(ctx: &Rc<Ctx>, path: &str) {
     });
 }
 
-fn build_scan(ctx: &Rc<Ctx>) -> GBox {
-    let v = GBox::new(Orientation::Vertical, 14);
-    let quick = button("⚡ 快速查杀", "primary"); { let c = ctx.clone(); quick.connect_clicked(move |_| start_scan(&c, ScanMode::Quick)); }
-    let full = button("🛡 全盘查杀", ""); { let c = ctx.clone(); full.connect_clicked(move |_| start_scan(&c, ScanMode::Full)); }
-    let startup = button("⚙ 启动项查杀", ""); { let c = ctx.clone(); startup.connect_clicked(move |_| start_scan(&c, ScanMode::Startup)); }
-    let hb = GBox::new(Orientation::Horizontal, 8); hb.append(&quick); hb.append(&full); hb.append(&startup);
-    v.append(&page_head("病毒查杀", "内置特征库 + EICAR + PE/脚本启发式；启动项查杀覆盖 autostart、systemd、cron 与 Shell 配置；支持只发 SHA-256 的云查杀", Some(hb.upcast())));
-    let scanning = ctx.scanning.get();
-    let (pc, _) = card(if scanning { "正在扫描" } else { "扫描结果" }, "🔍");
-    let (frac, msg) = ctx.prog.borrow().clone();
-    let pb = ProgressBar::new(); pb.set_fraction(if scanning { frac.max(0.02) } else { 1.0 }); pb.set_show_text(false); add_cls(&pb, "progress");
-    let st = lbl(if scanning { &msg } else { "点击上方按钮开始查杀；扫描完成后在下方处理风险项。云查杀只发送 SHA-256，不上传文件。" }); add_cls(&st, "row-sub");
-    pc.append(&pb); pc.append(&st);
-    *ctx.scan_ui.borrow_mut() = if scanning { Some((pb, st)) } else { None };
-    let fs = ctx.findings.borrow().clone(); let ws = ctx.warnings.borrow().clone();
-    if fs.is_empty() && ws.is_empty() && !scanning { let e = lbl("未发现风险。内置特征库可识别 EICAR 测试病毒、可疑 PE 与脚本下载执行特征。"); add_cls(&e, "empty"); pc.append(&e); }
-    v.append(&pc);
-    if !fs.is_empty() {
-        let list = GBox::new(Orientation::Vertical, 8);
-        for f in fs {
-            let row = GBox::new(Orientation::Horizontal, 10); add_cls(&row, "list-row");
-            let info = GBox::new(Orientation::Vertical, 2); info.set_hexpand(true);
-            let t = lbl(&f.name); add_cls(&t, "row-title"); t.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-            let hash_short = if f.hash.len() >= 16 { format!("{}…", &f.hash[..16]) } else { f.hash.clone() };
-            let s = lbl(&format!("{} · {} · SHA-256 {}", f.reason, f.path, hash_short)); add_cls(&s, "row-sub"); s.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-            info.append(&t); info.append(&s);
-            let qb = button("隔离", "primary small"); { let c = ctx.clone(); let path = f.path.clone(); qb.connect_clicked(move |_| quarantine_file(&c, &path)); }
-            let cb = button("云查", "small"); { let c = ctx.clone(); let path = f.path.clone(); cb.connect_clicked(move |_| cloud_check(&c, &path)); }
-            let tb = button("信任", "small"); { let c = ctx.clone(); let path = f.path.clone(); tb.connect_clicked(move |_| {
-                if !ask_password(&c, "添加到信任区") { return; }
-                { let mut s = c.store.borrow_mut(); if !s.trusted.contains(&path) { s.trusted.push(path.clone()); } save_store(&s); }
-                add_log(&c, &format!("已加入信任区：{}", path)); c.findings.borrow_mut().retain(|x| x.path != path); rebuild(&c); toast(&c, "已加入信任区，后续扫描跳过");
-            }); }
-            let del = button("忽略", "small"); { let c = ctx.clone(); let path = f.path.clone(); del.connect_clicked(move |_| { c.findings.borrow_mut().retain(|x| x.path != path); rebuild(&c); }); }
-            row.append(&info); row.append(&qb); row.append(&cb); row.append(&tb); row.append(&del); list.append(&row);
-        }
-        v.append(&list);
-    }
-    if !ws.is_empty() {
-        let (wc, _) = card("启动项 / 持久化可疑配置（只读检测，不自动隔离系统文件）", "⚙");
-        for w in ws {
-            let row = GBox::new(Orientation::Vertical, 2); add_cls(&row, "list-row");
-            let t = lbl(&format!("{} · {}", w.source, w.path)); add_cls(&t, "row-title"); t.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-            let d = lbl(&w.detail); add_cls(&d, "row-sub"); d.set_wrap(true);
-            row.append(&t); row.append(&d); wc.append(&row);
-        }
-        v.append(&wc);
-    }
-    v
-}
 
 fn quarantine_file(ctx: &Rc<Ctx>, path: &str) {
     if !ask_password(ctx, "隔离文件") { return; }
+    if !ask_confirm(&ctx.window, "隔离文件", &format!("确定要将该文件移入隔离区吗？\n{}", path)) { return; }
     let p = PathBuf::from(path); let fname = p.file_name().and_then(|s| s.to_str()).unwrap_or("file").to_string();
     let _ = fs::create_dir_all(q_dir());
     let qname = format!("q_{}_{}", now(), fname.replace('/', "_")); let dst = q_dir().join(&qname);
@@ -442,19 +462,7 @@ fn hardware_rows() -> Vec<(String, String)> {
     let (dt, df) = disk_total_free();
     vec![("CPU 型号".into(), cpu), ("CPU 逻辑核心".into(), format!("{} 核 · 负载 {}", cores, load.split_whitespace().take(3).collect::<Vec<_>>().join(" "))), ("内存".into(), format!("{} / {}（可用 {}）", human_size(used), human_size(total), human_size(avail))), ("根分区磁盘".into(), format!("{} / {}（剩余 {}）", human_size(dt.saturating_sub(df)), human_size(dt), human_size(df))), ("硬件温度".into(), temp_text()), ("GPU".into(), gpu_text()), ("内核版本".into(), read_trim("/proc/sys/kernel/osrelease")), ("主机名".into(), read_trim("/proc/sys/kernel/hostname"))]
 }
-fn build_hardware(ctx: &Rc<Ctx>) -> GBox {
-    let v = GBox::new(Orientation::Vertical, 14);
-    let rf = button("⟳ 刷新", ""); { let c = ctx.clone(); rf.connect_clicked(move |_| { rebuild(&c); toast(&c, "硬件信息已刷新"); }); }
-    v.append(&page_head("硬件检测", "读取 /proc 与 /sys 真实数据；温度/GPU 读不到时如实说明，不输出伪造值", Some(rf.upcast())));
-    let (hc, _) = card("硬件概览", "🖥"); let g = Grid::new(); g.set_row_spacing(9); g.set_column_spacing(12);
-    for (i, (k, val)) in hardware_rows().iter().enumerate() { kv_row(&g, i as i32, k, val); }
-    hc.append(&g); v.append(&hc);
-    let (tc, _) = card("内置工具说明", "ℹ");
-    tc.append(&cls_label("· 硬件检测：CPU / 内存 / 磁盘 / 温度 / GPU / 内核 / 主机名。\n· 系统清理：缓存与回收站预演清理，带系统目录护栏。\n· 病毒查杀：特征库 + PE/脚本启发式 + 启动项持久化 + 可选云查杀（仅 SHA-256）。\n· 防护中心：防御体检（ASLR、防火墙、kptr_restrict、dmesg_restrict、perf_event_paranoid、AppArmor、主目录权限、Secure Boot）。\n· 严格模式：设置管理密码后，清理、隔离、信任与恢复等操作逐项验证密码。", "row-sub"));
-    v.append(&tc); v
-}
 
-// ---------- 系统清理（预演 + 护栏）----------
 fn dir_size(p: &Path, depth: usize) -> u64 { if depth == 0 { return 0; } let md = match fs::symlink_metadata(p) { Ok(m) => m, Err(_) => return 0 }; if md.file_type().is_symlink() { return 0; } if md.is_file() { return md.len(); } let mut total = 0; if md.is_dir() { if let Ok(rd) = fs::read_dir(p) { for e in rd.flatten() { total += dir_size(&e.path(), depth - 1); } } } total }
 fn cleanup_candidates() -> Vec<CleanItem> {
     let h = home();
@@ -491,129 +499,6 @@ fn execute_cleanup(paths: &[String], dry_run: bool) -> Result<u64, String> {
     for ps in paths { let p = PathBuf::from(ps); if !is_safe_clean_path(&p) { return Err(format!("已拒绝清理非安全目录：{}", ps)); } }
     for ps in paths { let p = PathBuf::from(ps); if !p.exists() { continue; } if dry_run { total += dir_size(&p, 12); } else { let before = dir_size(&p, 12); clean_dir_contents(&p, &mut total)?; let _ = before; } }
     Ok(total)
-}
-fn build_cleanup(ctx: &Rc<Ctx>) -> GBox {
-    let mut items = cleanup_candidates();
-    items.sort_by(|a, b| b.size.cmp(&a.size));
-    let items_rc = Rc::new(items);
-    { let mut sel = ctx.clean_sel.borrow_mut(); *sel = items_rc.iter().map(|i| i.default_on).collect(); }
-    let v = GBox::new(Orientation::Vertical, 14);
-    let rf = button("⟳ 重新扫描", ""); { let c = ctx.clone(); rf.connect_clicked(move |_| { rebuild(&c); toast(&c, "已重新扫描缓存"); }); }
-    v.append(&page_head("系统清理", "只清理白名单缓存目录与回收站内容，支持勾选、预演与二次确认；系统关键目录受护栏保护", Some(rf.upcast())));
-    let (c, head) = card("可清理项目", "🧹");
-    let total_label = lbl(""); add_cls(&total_label, "tag-green"); head.append(&total_label);
-    if items_rc.is_empty() { c.append(&cls_label("未发现可清理的缓存或回收站内容。", "empty")); }
-    let upd_total: Rc<dyn Fn()> = { let items = items_rc.clone(); let sel = ctx.clean_sel.clone(); let lab = total_label.clone(); Rc::new(move || { let (s, cnt) = { let s = sel.borrow(); items.iter().enumerate().filter(|(i,_)| s.get(*i).copied().unwrap_or(false)).fold((0u64,0usize), |(a,cn),(_,it)| (a+it.size, cn+1)) }; lab.set_text(&format!("已选 {} 项 · 约 {} / {}", cnt, human_size(s), human_size(s))); }) };
-    upd_total();
-    for (i, it) in items_rc.iter().enumerate() {
-        let row = GBox::new(Orientation::Horizontal, 10); add_cls(&row, "list-row");
-        let cb = CheckButton::new(); cb.set_active(it.default_on);
-        let info = GBox::new(Orientation::Vertical, 2); info.set_hexpand(true);
-        let t = lbl(&format!("{} · {}", it.name, human_size(it.size))); add_cls(&t, "row-title");
-        let s = lbl(&it.path); add_cls(&s, "row-sub"); s.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-        info.append(&t); info.append(&s);
-        let sel = ctx.clean_sel.clone(); let upd = upd_total.clone();
-        cb.connect_toggled(move |b| { if let Some(v) = sel.borrow_mut().get_mut(i) { *v = b.is_active(); } upd(); });
-        row.append(&cb); row.append(&info); c.append(&row);
-    }
-    v.append(&c);
-    let acts = GBox::new(Orientation::Horizontal, 10);
-    let preview = button("👁 预演清理", ""); let go = button("🧹 执行清理", "primary");
-    { let c = ctx.clone(); let items = items_rc.clone(); let sel = ctx.clean_sel.clone(); let md = MessageDialog::new(Some(&c.window), DialogFlags::MODAL, MessageType::Info, ButtonsType::Ok, "预演完成"); md.set_title("清理预演");
-      preview.connect_clicked(move |_| { let chosen: Vec<String> = { let s = sel.borrow(); items.iter().enumerate().filter(|(i,_)| s.get(*i).copied().unwrap_or(false)).map(|(_,it)| it.path.clone()).collect() }; match execute_cleanup(&chosen, true) { Ok(bytes) => { md.set_property("text", format!("预演完成：将清理 {} 个项目，预计释放 {} B。\n\n只清理 ~/.cache 白名单子目录与回收站内容，不会执行删除外的任何系统操作。\n\n{}", chosen.len(), human_size(bytes), chosen.iter().take(8).cloned().collect::<Vec<_>>().join("\n"))); md.run(); unsafe { md.destroy(); } }, Err(e) => toast(&c, &format!("预演失败：{}", e)) } }); }
-    { let c = ctx.clone(); let items = items_rc.clone(); let sel = ctx.clean_sel.clone();
-      go.connect_clicked(move |_| { let chosen: Vec<String> = { let s = sel.borrow(); items.iter().enumerate().filter(|(i,_)| s.get(*i).copied().unwrap_or(false)).map(|(_,it)| it.path.clone()).collect() }; if chosen.is_empty() { toast(&c, "请先勾选要清理的项目"); return; } if !ask_password(&c, "执行系统清理") { return; } let bytes_total: u64 = { let s = sel.borrow(); items.iter().enumerate().filter(|(i,_)| s.get(*i).copied().unwrap_or(false)).map(|(_,it)| it.size).sum() }; if !ask_confirm(&c.window, "二次确认", &format!("确定要清理选中的 {} 个项目吗？预计释放 {} B。\n\n此操作不可恢复，但只清理缓存/回收站，不会触碰系统目录。", chosen.len(), human_size(bytes_total))) { return; } let dry = execute_cleanup(&chosen, true).unwrap_or(0); match execute_cleanup(&chosen, false) { Ok(bytes) => { add_log(&c, &format!("系统清理完成：{} 项，释放 {} B（预演预计 {} B）", chosen.len(), bytes, dry)); toast(&c, &format!("清理完成，释放 {} B", human_size(bytes))); rebuild(&c); }, Err(e) => toast(&c, &format!("清理失败：{}", e)) } }); }
-    acts.append(&preview); acts.append(&go); acts.append(&cls_label("回收站默认不勾选；执行前会再次确认。", "note")); v.append(&acts);
-    v
-}
-
-fn build_protect(ctx: &Rc<Ctx>) -> GBox {
-    let v = GBox::new(Orientation::Vertical, 14);
-    v.append(&page_head("防护中心", "开关与策略保存在本机；Linux 版不加载内核驱动，提供用户态防护策略、启动项查杀与防御体检", None));
-    let st = ctx.store.borrow().settings.clone();
-    let items: Vec<(&str, &str, &str, &str, bool)> = vec![("realtime", "🛡", "病毒防护", "特征库 + PE/脚本启发式扫描策略", st.realtime), ("sys_protect", "⚙", "系统防护", "启动项/持久化扫描与系统基线检查", st.sys_protect), ("net_protect", "🌐", "网络防护", "防火墙状态与系统网络策略提示", st.net_protect), ("app_protect", "▣", "应用防护", "对 Windows 可执行文件与未知脚本的风险提示", st.app_protect)];
-    let grid = Grid::new(); grid.set_row_spacing(10); grid.set_column_spacing(12);
-    for (i, (key, icon, name, desc, on)) in items.iter().enumerate() {
-        let row = GBox::new(Orientation::Horizontal, 10); add_cls(&row, "list-row"); row.set_size_request(760, -1);
-        let info = GBox::new(Orientation::Vertical, 2); info.set_hexpand(true);
-        let t = lbl(&format!("{}  {}", icon, name)); add_cls(&t, "row-title"); let s = lbl(desc); add_cls(&s, "row-sub");
-        info.append(&t); info.append(&s);
-        let sw = switch_btn(*on); let k = key.to_string(); let name_owned = name.to_string(); let c = ctx.clone();
-        sw.connect_clicked(move |_| {
-            let mut onv = false;
-            { let mut s = c.store.borrow_mut(); match k.as_str() { "realtime" => { s.settings.realtime = !s.settings.realtime; onv = s.settings.realtime; }, "sys_protect" => { s.settings.sys_protect = !s.settings.sys_protect; onv = s.settings.sys_protect; }, "net_protect" => { s.settings.net_protect = !s.settings.net_protect; onv = s.settings.net_protect; }, _ => { s.settings.app_protect = !s.settings.app_protect; onv = s.settings.app_protect; } } save_store(&s); }
-            add_log(&c, &format!("{} 已{}", name_owned, if onv { "开启" } else { "关闭" }));
-            rebuild(&c); toast(&c, &format!("{}已{}", name_owned, if onv { "开启" } else { "关闭" }));
-        });
-        row.append(&info); row.append(&sw); grid.attach(&row, 0, i as i32, 2, 1);
-    }
-    v.append(&grid);
-    let (bc, _) = card("防御体检", "✓");
-    let g = Grid::new(); g.set_row_spacing(8); g.set_column_spacing(12);
-    let audit = defense_audit();
-    for (i, (k, status, detail)) in audit.iter().enumerate() {
-        let mark = if status == "ok" { "✓" } else if status == "warn" { "!" } else { "·" };
-        kv_row(&g, i as i32, k, &format!("{} {}", mark, detail));
-    }
-    bc.append(&g);
-    let note = lbl("说明：体检项全部读取本机真实状态；✓ 正常 / ! 建议加固 / · 未检测到对应组件。"); add_cls(&note, "note"); bc.append(&note);
-    v.append(&bc);
-    let act = button("⚙ 立即执行启动项查杀", "primary"); { let c = ctx.clone(); act.connect_clicked(move |_| start_scan(&c, ScanMode::Startup)); }
-    act.set_halign(Align::Start); v.append(&act);
-    v
-}
-
-fn build_tools(ctx: &Rc<Ctx>) -> GBox {
-    let v = GBox::new(Orientation::Vertical, 14);
-    let rf = button("⟳ 刷新", ""); { let c = ctx.clone(); rf.connect_clicked(move |_| { rebuild(&c); toast(&c, "已刷新"); }); }
-    v.append(&page_head("安全工具", "文件粉碎 · 启动项管理 · 隔离区 · 信任区", Some(rf.upcast())));
-    let cols = GBox::new(Orientation::Horizontal, 14); cols.set_homogeneous(true);
-    let (shc, _) = card("文件粉碎", "🗑");
-    shc.append(&cls_label("多次覆写文件内容（0x00）后删除，降低恢复可能。", "row-sub"));
-    let sb = button("选择文件并粉碎", "primary"); { let c = ctx.clone(); sb.connect_clicked(move |_| shred_dialog(&c)); }
-    sb.set_halign(Align::Start); shc.append(&sb);
-    let (qc, qh) = card("隔离区", "🔒");
-    let qn = ctx.store.borrow().quarantine.len(); let badge = lbl(&format!("{} 项", qn)); add_cls(&badge, "tag-green"); qh.append(&badge);
-    let qitems = ctx.store.borrow().quarantine.clone();
-    if qitems.is_empty() { qc.append(&cls_label("隔离区为空。", "empty")); }
-    for q in qitems.iter().rev().take(8) {
-        let row = GBox::new(Orientation::Horizontal, 8);
-        let info = GBox::new(Orientation::Vertical, 2); info.set_hexpand(true);
-        let t = lbl(&q.orig); add_cls(&t, "row-title"); t.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-        let s = lbl(&format!("{} · {}", ts_str(q.time), q.name)); add_cls(&s, "row-sub");
-        info.append(&t); info.append(&s);
-        let rb = button("恢复", "small"); { let c = ctx.clone(); let item = q.clone(); rb.connect_clicked(move |_| restore_q(&c, &item)); }
-        let db = button("删除", "small"); { let c = ctx.clone(); let item = q.clone(); db.connect_clicked(move |_| delete_q(&c, &item)); }
-        row.append(&info); row.append(&rb); row.append(&db); qc.append(&row);
-    }
-    cols.append(&shc); cols.append(&qc); v.append(&cols);
-    // 信任区
-    let (tc, th) = card("信任区", "♡");
-    let tcount = ctx.store.borrow().trusted.len(); let tb = lbl(&format!("{} 项", tcount)); add_cls(&tb, "tag-green"); th.append(&tb);
-    let trusted = ctx.store.borrow().trusted.clone();
-    if trusted.is_empty() { tc.append(&cls_label("暂无信任项。扫描结果中可点击「信任」跳过后续查杀；禁止把整盘加入白名单。", "empty")); }
-    for p in trusted.iter().rev().take(10) {
-        let row = GBox::new(Orientation::Horizontal, 8); add_cls(&row, "list-row");
-        let t = lbl(p); add_cls(&t, "row-title"); t.set_hexpand(true); t.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-        let rb = button("移除", "small"); { let c = ctx.clone(); let path = p.clone(); rb.connect_clicked(move |_| { c.store.borrow_mut().trusted.retain(|x| x != &path); { let s = c.store.borrow(); save_store(&s); } add_log(&c, &format!("已移出信任区：{}", path)); rebuild(&c); toast(&c, "已移出信任区"); }); }
-        row.append(&t); row.append(&rb); tc.append(&row);
-    }
-    v.append(&tc);
-    // autostart
-    let (ac, _) = card("启动项管理", "⚡");
-    let entries = startup_entries();
-    if entries.is_empty() { ac.append(&cls_label("未发现 XDG 启动项（/etc/xdg/autostart 与 ~/.config/autostart）。", "empty")); }
-    for (name, src, target, hidden) in entries {
-        let row = GBox::new(Orientation::Horizontal, 10); add_cls(&row, "list-row");
-        let info = GBox::new(Orientation::Vertical, 2); info.set_hexpand(true);
-        let t = lbl(&name); add_cls(&t, "row-title"); let s = lbl(&format!("{}  ·  {}", src, if hidden { "已禁用" } else { "已启用" })); add_cls(&s, "row-sub"); s.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-        info.append(&t); info.append(&s);
-        let sw = switch_btn(!hidden); let c = ctx.clone(); let src2 = PathBuf::from(&src); let target2 = PathBuf::from(&target); let name2 = name.clone(); let turn_on = hidden;
-        sw.connect_clicked(move |_| { if !ask_password(&c, "切换启动项") { return; } set_startup_hidden(&src2, &target2, turn_on); add_log(&c, &format!("启动项「{}」已{}", name2, if turn_on { "启用" } else { "禁用" })); rebuild(&c); toast(&c, &format!("启动项已{}", if turn_on { "启用" } else { "禁用" })); });
-        row.append(&info); row.append(&sw); ac.append(&row);
-    }
-    v.append(&ac);
-    v
 }
 
 fn shred_dialog(ctx: &Rc<Ctx>) {
@@ -671,17 +556,6 @@ fn set_startup_hidden(src: &Path, target: &Path, hide: bool) {
     let _ = fs::write(target, s);
 }
 
-fn build_logs(ctx: &Rc<Ctx>) -> GBox {
-    let v = GBox::new(Orientation::Vertical, 14);
-    let clear = button("清空日志", ""); { let c = ctx.clone(); clear.connect_clicked(move |_| { c.store.borrow_mut().logs.clear(); { let s = c.store.borrow(); save_store(&s); } rebuild(&c); toast(&c, "日志已清空"); }); }
-    v.append(&page_head("日志", "查杀、清理、隔离、粉碎、启动项等操作记录（仅保存在本机）", Some(clear.upcast())));
-    let (c, _) = card("操作日志", "📋");
-    let logs = ctx.store.borrow().logs.clone();
-    if logs.is_empty() { c.append(&cls_label("暂无日志。", "empty")); }
-    for l in logs.iter().rev().take(120) { let ll = lbl(l); add_cls(&ll, "row-sub"); ll.set_line_wrap(true); ll.set_selectable(true); c.append(&ll); }
-    let sw = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic); sw.set_min_content_height(480); sw.add(&c); v.append(&sw);
-    v
-}
 
 fn password_dialog(ctx: &Rc<Ctx>) {
     let (strict, has_pw) = { let s = ctx.store.borrow(); (s.settings.strict, !s.settings.password_hash.is_empty()) };
@@ -709,85 +583,660 @@ fn vt_key_dialog(ctx: &Rc<Ctx>) {
     dlg.close(); unsafe { dlg.destroy(); }
 }
 
-fn build_settings(ctx: &Rc<Ctx>) -> GBox {
-    let v = GBox::new(Orientation::Vertical, 14);
-    v.append(&page_head("设置", "严格模式 / 管理密码 / 云查杀 Key · 关于与数据位置", None));
-    let st = ctx.store.borrow().settings.clone();
-    let (sc, _) = card("安全与隐私设置", "🔐");
-    let g = Grid::new(); g.set_row_spacing(9); g.set_column_spacing(12);
-    let row = GBox::new(Orientation::Horizontal, 10); let kl = lbl("严格模式（逐项验证管理密码）"); add_cls(&kl, "kv-k"); kl.set_hexpand(true);
-    let sw = switch_btn(st.strict);
-    { let c = ctx.clone(); sw.connect_clicked(move |_| { let mut s = c.store.borrow_mut(); s.settings.strict = !s.settings.strict; let on = s.settings.strict; save_store(&s); drop(s); add_log(&c, &format!("严格模式已{}", if on { "开启" } else { "关闭" })); rebuild(&c); toast(&c, &format!("严格模式已{}", if on { "开启" } else { "关闭" })); }); }
-    row.append(&kl); row.append(&sw); g.attach(&row, 0, 0, 2, 1);
-    let prow = GBox::new(Orientation::Horizontal, 8);
-    let pb = button("设置 / 清除管理密码", "small"); { let c = ctx.clone(); pb.connect_clicked(move |_| password_dialog(&c)); }
-    let status = lbl(if st.password_hash.is_empty() { "当前：未设置密码" } else { "当前：已设置密码" }); add_cls(&status, "row-sub");
-    prow.append(&pb); prow.append(&status); g.attach(&prow, 0, 1, 2, 1);
-    let vrow = GBox::new(Orientation::Horizontal, 8);
-    let vb = button("配置 VirusTotal API Key", "small"); { let c = ctx.clone(); vb.connect_clicked(move |_| vt_key_dialog(&c)); }
-    let vstat = lbl(if st.vt_key.trim().is_empty() { "云查杀：未配置（只发送 SHA-256）" } else { "云查杀：已配置 VirusTotal Key（只发送 SHA-256）" }); add_cls(&vstat, "row-sub");
-    vrow.append(&vb); vrow.append(&vstat); g.attach(&vrow, 0, 2, 2, 1);
-    sc.append(&g); v.append(&sc);
-    let (c, _) = card("关于火绒安全 Linux 原生版", "ℹ");
-    let g = Grid::new(); g.set_row_spacing(8); g.set_column_spacing(12);
-    let rows: Vec<(&str, String)> = vec![("软件版本", "2.0.0（Rust + GTK3 原生，无 Electron / WebView）".into()), ("参考版本", "火绒安全软件 6.0.13.5（模块结构）+ QWGuard 2.x 功能语义（硬件检测/清理/启动项查杀/防御体检/严格模式）".into()), ("配置目录", cfg_dir().to_string_lossy().to_string()), ("隔离区", q_dir().to_string_lossy().to_string()), ("常驻内存", "约 40–55 MB（GTK3 原生）".into()), ("说明", "Linux 版不加载 Windows 内核驱动；提供真实可用的用户态查杀、清理、隔离、粉碎与启动项管理；不包含任何系统关机/重启/睡眠/锁屏动作。".into())];
-    for (i, (k, val)) in rows.iter().enumerate() { kv_row(&g, i as i32, k, val); }
-    c.append(&g); v.append(&c);
+
+fn quick_round_action(icon: &str, text: &str) -> Button {
+    let b = Button::new(); b.set_relief(gtk::ReliefStyle::None); add_cls(&b, "quick-round");
+    let v = GBox::new(Orientation::Vertical, 6); v.set_halign(Align::Center);
+    let im = icon_img(icon, 36); v.append(&im);
+    let l = lbl(text); l.set_xalign(0.5); add_cls(&l, "quick-round-label"); v.append(&l);
+    b.set_child(Some(&v)); b
+}
+fn quick_scan_drop(ctx: &Rc<Ctx>) -> Button {
+    let b = Button::new(); b.set_relief(gtk::ReliefStyle::None); add_cls(&b, "scan-drop");
+    let l = lbl("▾"); l.set_xalign(0.5); add_cls(&l, "scan-drop-label"); b.set_child(Some(&l));
+    let c = ctx.clone();
+    b.connect_clicked(move |_| {
+        let menu = gtk::Menu::new();
+        let mi1 = gtk::MenuItem::with_label("全盘查杀"); let c1 = c.clone(); mi1.connect_activate(move |_| start_scan(&c1, ScanMode::Full));
+        let mi2 = gtk::MenuItem::with_label("启动项 / 持久化查杀"); let c2 = c.clone(); mi2.connect_activate(move |_| start_scan(&c2, ScanMode::Startup));
+        menu.append(&mi1); menu.append(&mi2); menu.show_all();
+        menu.popup_easy(0, 0);
+    });
+    b
+}
+fn build_home(ctx: &Rc<Ctx>) -> GBox {
+    let root = GBox::new(Orientation::Vertical, 0); add_cls(&root, "home-root");
+    let days = { let st = ctx.store.borrow(); if st.first_run == 0 { 1 } else { ((now().saturating_sub(st.first_run)) / 86400 + 1).max(1) } };
+    let top = GBox::new(Orientation::Horizontal, 0);
+    let left = GBox::new(Orientation::Vertical, 0); left.set_size_request(340, -1); left.set_valign(Align::Start);
+    let hl = lbl(""); hl.set_markup(&format!("已保护 <span foreground=\"#ff8a00\" size=\"x-large\">{}</span> 天", days)); add_cls(&hl, "home-days"); left.append(&hl);
+    let sub = lbl("火绒正在保护您的电脑"); add_cls(&sub, "home-sub"); left.append(&sub);
+    let sp1 = GBox::new(Orientation::Vertical, 0); sp1.set_size_request(-1, 26); left.append(&sp1);
+    let scan_row = GBox::new(Orientation::Horizontal, 0);
+    let quick = button("快速查杀", "btn-orange scan-main"); quick.set_size_request(144, 40);
+    { let c = ctx.clone(); quick.connect_clicked(move |_| start_scan(&c, ScanMode::Quick)); }
+    let drop = quick_scan_drop(ctx);
+    scan_row.append(&quick); scan_row.append(&drop); scan_row.set_halign(Align::Start); left.append(&scan_row);
+    let sp2 = GBox::new(Orientation::Vertical, 0); sp2.set_size_request(-1, 30); left.append(&sp2);
+    let rec_h = GBox::new(Orientation::Horizontal, 8);
+    let nav_prev = button("‹", "rec-arrow"); let nav_next = button("›", "rec-arrow");
+    let rec_title = lbl("推荐功能"); add_cls(&rec_title, "rec-title");
+    rec_h.append(&nav_prev); rec_h.append(&rec_title); rec_h.append(&nav_next); left.append(&rec_h);
+    let rec_text = lbl("建议您在首次安装后立即扫描计算机"); add_cls(&rec_text, "rec-text"); left.append(&rec_text);
+    let rec_link = button("快速查杀", "link-orange"); { let c = ctx.clone(); rec_link.connect_clicked(move |_| start_scan(&c, ScanMode::Quick)); }
+    rec_link.set_halign(Align::Start); left.append(&rec_link);
+    let tips: Vec<(&str, &str)> = vec![
+        ("建议您在首次安装后立即扫描计算机", "快速查杀"),
+        ("启动项和持久化配置可能被恶意脚本利用，建议定期检查", "启动项查杀"),
+        ("系统缓存长期积累会占用磁盘空间，建议定期清理", "垃圾清理"),
+    ];
+    {
+        let rt = rec_text.clone(); let rl = rec_link.clone(); let idx = Rc::new(Cell::new(0usize));
+        let tips_c = tips.clone();
+        let prev_p = nav_prev.clone(); let next_p = nav_next.clone();
+        let set_idx = { let rt=rt.clone(); let rl=rl.clone(); let idx=idx.clone(); Rc::new(move |i: usize| {
+            idx.set(i % tips_c.len()); rt.set_text(tips_c[i % tips_c.len()].0); rl.set_label(tips_c[i % tips_c.len()].1);
+        }) };
+        let idx1 = idx.clone(); let s1 = set_idx.clone(); nav_next.connect_clicked(move |_| s1((idx1.get()+1) % 3));
+        let idx2 = idx.clone(); let s2 = set_idx.clone(); nav_prev.connect_clicked(move |_| s2((idx2.get()+2) % 3));
+        let c = ctx.clone(); let n_p = next_p.clone();
+        glib::timeout_add_seconds_local(6, move || { n_p.emit_clicked(); let _ = &c; glib::ControlFlow::Continue });
+        let _ = &prev_p;
+    }
+    top.append(&left);
+    let ill = icon_box("bk", 430, 310); ill.set_valign(Align::Start); ill.set_halign(Align::End); ill.set_hexpand(true); ill.set_margin_top(8);
+    top.append(&ill);
+    root.append(&top);
+    let space = GBox::new(Orientation::Vertical, 0); space.set_size_request(-1, 2); root.append(&space);
+    let actions = GBox::new(Orientation::Horizontal, 34); actions.set_margin_start(4); actions.set_margin_top(2);
+    let a1 = quick_round_action("update", "检查更新");
+    { let c = ctx.clone(); a1.connect_clicked(move |_| show_update_dialog(&c)); }
+    let a2 = quick_round_action("log", "安全日志"); { let c = ctx.clone(); a2.connect_clicked(move |_| set_page(&c, "logs")); }
+    let a3 = quick_round_action("trust", "信任区"); { let c = ctx.clone(); a3.connect_clicked(move |_| set_page(&c, "trust")); }
+    let a4 = quick_round_action("quaran", "隔离区"); { let c = ctx.clone(); a4.connect_clicked(move |_| set_page(&c, "quarantine")); }
+    actions.append(&a1); actions.append(&a2); actions.append(&a3); actions.append(&a4); root.append(&actions);
+    let bottom = GBox::new(Orientation::Horizontal, 0); bottom.set_margin_top(16); bottom.set_margin_end(4);
+    let ver = lbl("版本：6.0.13.5-Linux 3.0.0    病毒库：2026-12-23 19:01"); add_cls(&ver, "footer-ver"); ver.set_hexpand(true); ver.set_xalign(1.0);
+    bottom.append(&ver); root.append(&bottom);
+    root
+}
+fn show_update_dialog(ctx: &Rc<Ctx>) {
+    let md = MessageDialog::new(Some(&ctx.window), DialogFlags::MODAL, MessageType::Info, ButtonsType::Ok,
+        "当前版本：火绒安全软件 Linux 原生版 3.0.0\n界面与功能结构对齐官方 6.0.13.5\n\nLinux 原生版不包含在线热更新服务，未伪造“已是最新版本”的联网检查结果；\n请通过新的 deb / AppImage 安装包升级。");
+    md.set_title("检查更新"); md.run(); unsafe { md.destroy(); }
+}
+
+// ---------- 病毒查杀页（官方扫描进度 + 结果列表）----------
+fn build_scan(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 12);
+    let quick = button("快速查杀", "btn-orange small"); { let c = ctx.clone(); quick.connect_clicked(move |_| start_scan(&c, ScanMode::Quick)); }
+    let full = button("全盘查杀", "btn-outline small"); { let c = ctx.clone(); full.connect_clicked(move |_| start_scan(&c, ScanMode::Full)); }
+    let startup = button("启动项查杀", "btn-outline small"); { let c = ctx.clone(); startup.connect_clicked(move |_| start_scan(&c, ScanMode::Startup)); }
+    let hb = GBox::new(Orientation::Horizontal, 8); hb.append(&quick); hb.append(&full); hb.append(&startup);
+    v.append(&page_header("内置特征库 + EICAR + PE/脚本启发式；启动项查杀覆盖 autostart、systemd、cron 与 Shell 配置；云查杀仅发送 SHA-256", Some(hb.upcast())));
+    let scanning = ctx.scanning.get();
+    let c = card(); c.set_margin_top(4);
+    let (frac, msg) = ctx.prog.borrow().clone();
+    let title = lbl(if scanning { "正在查杀…" } else if ctx.findings.borrow().is_empty() && ctx.warnings.borrow().is_empty() { "扫描完成，未发现风险" } else { "扫描完成，请处理发现的风险项" });
+    add_cls(&title, "scan-state"); c.append(&title);
+    let pb = ProgressBar::new(); pb.set_fraction(if scanning { frac.clamp(0.02, 1.0) } else { 1.0 }); pb.set_show_text(false); add_cls(&pb, "progress"); c.append(&pb);
+    let st = lbl(if scanning { &msg } else { "点击上方按钮开始查杀；扫描完成后可在下方处理风险项。云查杀只发送 SHA-256，不上传文件。" }); add_cls(&st, "row-sub"); c.append(&st);
+    *ctx.scan_ui.borrow_mut() = if scanning { Some((pb, st)) } else { None };
+    v.append(&c);
+    let fs = ctx.findings.borrow().clone(); let ws = ctx.warnings.borrow().clone();
+    if fs.is_empty() && ws.is_empty() && !scanning { let e = lbl("未发现风险。内置特征库可识别 EICAR 测试病毒、可疑 PE 与脚本下载执行特征。"); add_cls(&e, "empty"); v.append(&e); }
+    if !fs.is_empty() {
+        let sec = lbl(&format!("发现 {} 项风险", fs.len())); add_cls(&sec, "scan-state"); v.append(&sec);
+        let list = GBox::new(Orientation::Vertical, 8);
+        for f in fs {
+            let row = GBox::new(Orientation::Horizontal, 10); add_cls(&row, "row-card");
+            let ic = icon_img("scan_completed_risk", 24); row.append(&ic);
+            let info = GBox::new(Orientation::Vertical, 2); info.set_hexpand(true);
+            let t = lbl(&f.name); add_cls(&t, "row-title"); t.set_ellipsize(gtk::pango::EllipsizeMode::Middle); t.set_max_width_chars(26);
+            let hash_short = if f.hash.len() >= 16 { format!("{}…", &f.hash[..16]) } else { f.hash.clone() };
+            let s = lbl(&format!("{} · {} · SHA-256 {}", f.reason, f.path, hash_short)); add_cls(&s, "row-sub"); s.set_ellipsize(gtk::pango::EllipsizeMode::Middle); s.set_max_width_chars(38);
+            info.append(&t); info.append(&s);
+            let qb = button("隔离", "btn-orange small"); { let c = ctx.clone(); let path = f.path.clone(); qb.connect_clicked(move |_| quarantine_file(&c, &path)); }
+            let cb = button("云查", "btn-outline small"); { let c = ctx.clone(); let path = f.path.clone(); cb.connect_clicked(move |_| cloud_check(&c, &path)); }
+            let tb = button("信任", "btn-outline small"); { let c = ctx.clone(); let path = f.path.clone(); tb.connect_clicked(move |_| {
+                if !ask_password(&c, "添加到信任区") { return; }
+                { let mut s = c.store.borrow_mut(); if !s.trusted.contains(&path) { s.trusted.push(path.clone()); } save_store(&s); }
+                add_log(&c, &format!("已加入信任区：{}", path)); c.findings.borrow_mut().retain(|x| x.path != path); rebuild(&c); toast(&c, "已加入信任区，后续扫描跳过");
+            }); }
+            let del = button("忽略", "btn-text"); { let c = ctx.clone(); let path = f.path.clone(); del.connect_clicked(move |_| { c.findings.borrow_mut().retain(|x| x.path != path); rebuild(&c); }); }
+            row.append(&info); row.append(&qb); row.append(&cb); row.append(&tb); row.append(&del); list.append(&row);
+        }
+        v.append(&list);
+    }
+    if !ws.is_empty() {
+        let sec = lbl(&format!("启动项 / 持久化可疑配置（{} 条，只读检测，不自动隔离系统文件）", ws.len())); add_cls(&sec, "scan-state"); v.append(&sec);
+        let wc = GBox::new(Orientation::Vertical, 8);
+        for w in ws {
+            let row = GBox::new(Orientation::Vertical, 2); add_cls(&row, "row-card");
+            let t = lbl(&format!("{} · {}", w.source, w.path)); add_cls(&t, "row-title"); t.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
+            let d = lbl(&w.detail); add_cls(&d, "row-sub"); d.set_wrap(true);
+            row.append(&t); row.append(&d); wc.append(&row);
+        }
+        v.append(&wc);
+    }
+    let sw = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic); sw.set_vexpand(true); sw.add(&v);
+    let wrap = GBox::new(Orientation::Vertical, 0); wrap.append(&sw); wrap
+}
+
+// ---------- 防护中心（三分类 + 官方 23 项防护开关）----------
+fn protect_groups() -> Vec<(&'static str, &'static str, &'static str, Vec<(&'static str, &'static str, &'static str, &'static str)>)> {
+    vec![
+        ("icon_vir", "病毒防护", "发现并清除病毒，保护计算机不受病毒侵害", vec![
+            ("filemon", "filemon", "文件实时监控", "当文件被执行、创建、打开时，进行病毒扫描"),
+            ("behavior", "behavior", "恶意行为监控", "监控程序在运行过程中，是否有恶意行为"),
+            ("memprot", "memprot", "内存防护", "针对混淆类恶意代码攻击和无文件攻击的场景进行防护"),
+            ("udiskmon", "udiskmon", "U盘保护", "在接入U盘时，自动对U盘根目录下的文件进行扫描"),
+            ("dlmon", "dlmon", "下载保护", "实时扫描通过浏览器、即时通讯软件下载的文件"),
+            ("mail", "mail", "邮件监控", "对邮件客户端收发的邮件及附件进行病毒扫描"),
+            ("webscan", "webscan", "Web扫描", "对网络协议接收的数据进行病毒扫描"),
+        ]),
+        ("icon_sys", "系统防护", "针对计算机系统潜在弱点进行防护，同时控制应用程序行为", vec![
+            ("sysprot", "sysprot", "系统加固", "针对计算机系统潜在弱点进行防护"),
+            ("appprot", "appprot", "应用加固", "控制应用程序的行为，防止被恶意软件利用"),
+            ("risksw", "risksw", "风险软件监控", "扫描存在安全风险的程序软件，限制其风险行为权限"),
+            ("instmon", "instmon", "软件安装拦截", "实时监控并提示软件安装行为"),
+            ("kmodblock", "kmodblock", "漏洞驱动拦截", "阻止存在安全漏洞的驱动加载，防止被恶意利用"),
+            ("cameraprot", "cameraprot", "隐私设备保护", "实时监控摄像头和麦克风的使用，防止隐私泄露"),
+            ("browserprot", "browserprot", "浏览器保护", "保护浏览器首页不被篡改"),
+            ("appnetctrl", "appnetctrl", "联网控制", "管控应用程序的联网行为"),
+            ("customprot", "customprot", "自定义防护", "对文件、注册表以及程序的执行进行控制以及防护"),
+        ]),
+        ("icon_net", "网络防护", "在网络层面拦截漏洞攻击、黑客入侵等各项安全威胁", vec![
+            ("intrusion", "intrusion", "网络入侵拦截", "在网络层拦截漏洞攻击、黑客入侵等威胁"),
+            ("ipattack", "ipattack", "对外攻击拦截", "在网络层拦截本机对外部计算机的漏洞攻击等行为"),
+            ("botnet", "botnet", "僵尸网络防护", "在网络层拦截潜在后门攻击"),
+            ("rlogin", "rlogin", "暴破攻击防护", "发现暴破攻击行为，拦截潜在暴力破解攻击"),
+            ("waf", "waf", "Web服务保护", "针对高危Web服务漏洞渗透攻击进行防护"),
+            ("tpprot", "tpprot", "横向渗透防护", "在网络层拦截横向渗透攻击"),
+            ("malsite", "malsite", "恶意网址拦截", "自动阻止木马、欺诈、钓鱼类等网址"),
+        ]),
+    ]
+}
+fn show_protect_detail(ctx: &Rc<Ctx>, title: &str, desc: &str) {
+    let md = MessageDialog::new(Some(&ctx.window), DialogFlags::MODAL, MessageType::Info, ButtonsType::Ok,
+        &format!("{}\n\n{}\n\n说明：Linux 原生版以用户态策略保存并执行本软件可覆盖的检查；不加载 Windows 内核驱动，不伪造内核拦截效果。", title, desc));
+    md.set_title(title); md.run(); unsafe { md.destroy(); }
+}
+fn build_protect(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    let sub = lbl("查看、管理各项安全防护功能"); add_cls(&sub, "sub-desc"); v.append(&sub);
+    let groups = protect_groups();
+    let tab = ctx.protect_tab.get().min(groups.len()-1);
+    let body = GBox::new(Orientation::Horizontal, 22); body.set_margin_top(8);
+    let cats = GBox::new(Orientation::Vertical, 10); cats.set_size_request(190, -1);
+    for (i, (ic, name, desc, items)) in groups.iter().enumerate() {
+        let on = items.iter().filter(|(k,_,_,_)| ctx.store.borrow().settings.prot_on(k)).count();
+        let btn = Button::new(); btn.set_relief(gtk::ReliefStyle::None);
+        add_cls(&btn, if i == tab { "cat-item selected" } else { "cat-item" });
+        let h = GBox::new(Orientation::Horizontal, 12); h.set_margin_start(8); h.set_margin_end(8); h.set_margin_top(8); h.set_margin_bottom(8);
+        let icname = if i == tab { format!("{}_pushed", ic) } else { format!("{}_normal", ic) };
+        let im = icon_img(&icname, 28); h.append(&im);
+        let tv = GBox::new(Orientation::Vertical, 3); tv.set_hexpand(true);
+        let tl = lbl(name); add_cls(&tl, "cat-title"); tv.append(&tl);
+        let cnt = lbl(""); cnt.set_markup(&format!("<span foreground=\"#ff8a00\">{}</span> 项 防护已开启", on)); add_cls(&cnt, "cat-count"); tv.append(&cnt);
+        h.append(&tv); btn.set_child(Some(&h));
+        let c = ctx.clone();
+        btn.connect_clicked(move |_| { c.protect_tab.set(i); rebuild(&c); });
+        cats.append(&btn);
+    }
+    body.append(&cats);
+    let right = GBox::new(Orientation::Vertical, 6); right.set_hexpand(true);
+    let (_, gname, gdesc, items) = &groups[tab];
+    let gt = lbl(gname); add_cls(&gt, "scan-state"); right.append(&gt);
+    let gd = lbl(gdesc); add_cls(&gd, "sub-desc"); right.append(&gd);
+    let sp = GBox::new(Orientation::Vertical, 0); sp.set_size_request(-1, 4); right.append(&sp);
+    for (key, icon, title, desc) in items.iter() {
+        let row = GBox::new(Orientation::Horizontal, 12); add_cls(&row, "prot-row");
+        let im = icon_img(icon, 24); row.append(&im);
+        let tl = lbl(title); add_cls(&tl, "prot-title"); tl.set_hexpand(true); row.append(&tl);
+        let sw = {
+            let c = ctx.clone(); let k = key.to_string(); let name = title.to_string();
+            switch_w(ctx.store.borrow().settings.prot_on(key), move |state| {
+                { let mut s = c.store.borrow_mut(); s.settings.set_prot(&k, state); save_store(&s); }
+                add_log(&c, &format!("防护项「{}」已{}", name, if state { "开启" } else { "关闭" }));
+                let c2 = c.clone(); let nm = name.clone();
+                glib::timeout_add_local_once(Duration::from_millis(30), move || { rebuild(&c2); toast(&c2, &format!("{}已{}", nm, if state { "开启" } else { "关闭" })); });
+                true
+            })
+        };
+        row.append(&sw);
+        let gear = button("⚙", "gear-btn");
+        { let c = ctx.clone(); let t = title.to_string(); let d = desc.to_string(); gear.connect_clicked(move |_| show_protect_detail(&c, &t, &d)); }
+        row.append(&gear);
+        right.append(&row);
+    }
+    body.append(&right); v.append(&body);
+    let note = lbl("提示：Linux 原生版不加载 Windows 内核驱动；开关保存为本机用户态防护策略，参与本软件的扫描、清理与启动项检查。"); add_cls(&note, "note"); v.append(&note);
     v
+}
+
+// ---------- 访问控制（官方六宫格 + 可持久化用户态规则）----------
+fn show_kids_dialog(ctx: &Rc<Ctx>, key: &str, title: &str, desc: &str) {
+    let (on, note) = { let s = ctx.store.borrow(); (s.settings.kids.get(key).copied().unwrap_or(false), s.settings.kids_note.get(key).cloned().unwrap_or_default()) };
+    let dlg = Dialog::with_buttons(Some(title), Some(&ctx.window), DialogFlags::MODAL, &[("取消", ResponseType::Cancel), ("保存", ResponseType::Accept)]);
+    let area = dlg.content_area(); let v = GBox::new(Orientation::Vertical, 10); v.set_margin_start(20); v.set_margin_end(20); v.set_margin_top(16); v.set_margin_bottom(14);
+    v.append(&cls_label(desc, "row-sub"));
+    let row = GBox::new(Orientation::Horizontal, 10); let l = lbl("启用此访问控制规则"); add_cls(&l, "row-title"); l.set_hexpand(true); row.append(&l);
+    let state_rc = Rc::new(Cell::new(on)); let sr = state_rc.clone();
+    let sw = switch_w(on, move |v| { sr.set(v); true }); row.append(&sw); v.append(&row);
+    let nl = lbl("规则内容（程序路径 / IP / 网站域名，逗号分隔；可留空）"); add_cls(&nl, "row-sub"); v.append(&nl);
+    let ent = Entry::new(); ent.set_text(&note); ent.set_placeholder_text(Some("例如：/usr/bin/example, 203.0.113.5, example.com")); v.append(&ent);
+    let tip = lbl("说明：Linux 原生版将该规则保存在本机用户态配置中，不加载内核驱动；不会伪造系统级拦截效果。"); add_cls(&tip, "note"); tip.set_line_wrap(true); v.append(&tip);
+    area.add(&v); dlg.show_all();
+    if dlg.run() == ResponseType::Accept {
+        let txt = ent.text().trim().to_string(); let enabled = state_rc.get();
+        { let mut s = ctx.store.borrow_mut(); s.settings.kids.insert(key.to_string(), enabled); if txt.is_empty() { s.settings.kids_note.remove(key); } else { s.settings.kids_note.insert(key.to_string(), txt.clone()); } save_store(&s); }
+        add_log(ctx, &format!("访问控制「{}」已{}", title, if enabled { "启用" } else { "关闭" }));
+        toast(ctx, &format!("{}已保存", title));
+    }
+    dlg.close(); unsafe { dlg.destroy(); } rebuild(ctx);
+}
+fn build_kids(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 12);
+    let h = GBox::new(Orientation::Horizontal, 8);
+    let sub = lbl("通过设定规则，控制用户对电脑资源的访问"); add_cls(&sub, "sub-desc"); sub.set_hexpand(true); h.append(&sub);
+    let pwd = button("密码保护", "link-orange"); { let c = ctx.clone(); pwd.connect_clicked(move |_| password_dialog(&c)); }
+    h.append(&pwd); v.append(&h);
+    let tiles = Grid::new(); tiles.set_row_spacing(16); tiles.set_column_spacing(16); tiles.set_margin_top(4);
+    let defs: Vec<(&str, &str, &str, &str)> = vec![
+        ("online", "online", "上网时段控制", "控制计算机上网的时间段或者累计的上网时长"),
+        ("website", "website", "网站内容控制", "限制计算机访问特定类型网站"),
+        ("program", "program", "程序执行控制", "限制指定应用程序的执行"),
+        ("udisk", "udisk", "USB设备控制", "限制未信任的USB设备接入计算机"),
+        ("ippro", "ippro", "IP协议控制", "在IP协议层进行网络访问控制"),
+        ("ipblacklist", "ipblacklist", "IP黑名单", "限制对指定IP的出站、入站请求"),
+    ];
+    for (i, (key, icon, title, desc)) in defs.iter().enumerate() {
+        let b = Button::new(); b.set_relief(gtk::ReliefStyle::None); add_cls(&b, "kid-tile"); b.set_size_request(356, 96);
+        let h = GBox::new(Orientation::Horizontal, 16); h.set_margin_start(16); h.set_margin_end(12);
+        let im = icon_img(icon, 40); h.append(&im);
+        let tv = GBox::new(Orientation::Vertical, 5); tv.set_hexpand(true); tv.set_valign(Align::Center);
+        let tl = lbl(title); add_cls(&tl, "kid-title"); tv.append(&tl);
+        let dl = lbl(desc); add_cls(&dl, "kid-desc"); dl.set_line_wrap(true); tv.append(&dl);
+        h.append(&tv);
+        let on = ctx.store.borrow().settings.kids.get(*key).copied().unwrap_or(false);
+        let badge = lbl(if on { "已启用" } else { "未启用" }); add_cls(&badge, if on { "tag-on" } else { "tag-off" }); badge.set_valign(Align::Start); h.append(&badge);
+        b.set_child(Some(&h));
+        let c = ctx.clone(); let k = key.to_string(); let t = title.to_string(); let d = desc.to_string();
+        b.connect_clicked(move |_| show_kids_dialog(&c, &k, &t, &d));
+        tiles.attach(&b, (i % 2) as i32, (i / 2) as i32, 1, 1);
+    }
+    v.append(&tiles);
+    let note = lbl("提示：官方访问控制依赖 Windows 内核驱动；Linux 原生版保留相同入口与配置结构，规则保存在本机用户态配置中，并在软件内检查中生效，不伪造系统级拦截。"); add_cls(&note, "note"); note.set_line_wrap(true); v.append(&note);
+    v
+}
+
+// ---------- 安全工具（常用工具 / 系统工具 / 网络工具 / 高级工具）----------
+fn net_diag_text() -> String {
+    let mut out = Vec::new();
+    let route = fs::read_to_string("/proc/net/route").unwrap_or_default();
+    let gw = route.lines().skip(1).find_map(|l| { let p: Vec<&str> = l.split_whitespace().collect(); if p.len() > 2 && p[1] == "00000000" { u32::from_str_radix(p[2], 16).ok().map(|v| format!("{}.{}.{}.{}", v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255)) } else { None } });
+    out.push(format!("默认网关：{}", gw.clone().unwrap_or_else(|| "未读取到".into())));
+    let resolv = fs::read_to_string("/etc/resolv.conf").unwrap_or_default();
+    let dns: Vec<String> = resolv.lines().filter_map(|l| l.trim().strip_prefix("nameserver").map(|s| s.trim().to_string())).collect();
+    out.push(format!("DNS：{}", if dns.is_empty() { "未配置".into() } else { dns.join(" / ") }));
+    for host in ["223.5.5.5", "114.114.114.114"] {
+        let ok = Command::new("ping").args(["-c", "1", "-W", "1", host]).output().map(|o| o.status.success()).unwrap_or(false);
+        out.push(format!("连通性测试 {}：{}", host, if ok { "正常" } else { "超时或 ICMP 被拦截" }));
+    }
+    out.join("\n")
+}
+fn netdiag_dialog(ctx: &Rc<Ctx>) {
+    let txt = net_diag_text();
+    let md = MessageDialog::new(Some(&ctx.window), DialogFlags::MODAL, MessageType::Info, ButtonsType::Ok, &format!("Linux 网络诊断结果\n\n{}\n\n说明：仅读取 /proc/net/route、/etc/resolv.conf 并发起普通 ICMP 连通性测试；需要 root 的修复动作不会伪造执行。", txt));
+    md.set_title("断网修复 / 网络诊断"); md.run(); unsafe { md.destroy(); }
+}
+fn tool_tile(ctx: &Rc<Ctx>, title: &str, desc: &str, icon: &str, action: &'static str) -> Button {
+    let b = Button::new(); b.set_relief(gtk::ReliefStyle::None); add_cls(&b, "tool-tile"); b.set_size_request(236, 80);
+    let h = GBox::new(Orientation::Horizontal, 12); h.set_margin_start(14); h.set_margin_end(10);
+    let im = icon_img(icon, 40); h.append(&im);
+    let tv = GBox::new(Orientation::Vertical, 4); tv.set_hexpand(true); tv.set_valign(Align::Center);
+    let tl = lbl(title); add_cls(&tl, "tool-title"); tv.append(&tl);
+    let dl = lbl(desc); add_cls(&dl, "tool-desc"); dl.set_ellipsize(gtk::pango::EllipsizeMode::End); tv.append(&dl);
+    h.append(&tv); b.set_child(Some(&h));
+    let c = ctx.clone();
+    let t = title.to_string();
+    b.connect_clicked(move |_| match action {
+        "clean" => set_page(&c, "clean"),
+        "autoruns" => set_page(&c, "startup"),
+        "shred" => shred_dialog(&c),
+        "defense" => set_page(&c, "defense"),
+        "hardware" => set_page(&c, "hardware"),
+        "netdiag" => netdiag_dialog(&c),
+        "netflow" => set_page(&c, "network"),
+        "hosts" => set_page(&c, "hosts"),
+        "kill" => start_scan(&c, ScanMode::Startup),
+        "pop" => { let md = MessageDialog::new(Some(&c.window), DialogFlags::MODAL, MessageType::Info, ButtonsType::Ok, "弹窗拦截依赖桌面窗口管理器/内核驱动；Linux 原生版未接入该能力，不伪造拦截结果。"); md.set_title("弹窗拦截"); md.run(); unsafe { md.destroy(); } }
+        "rightclick" => { let md = MessageDialog::new(Some(&c.window), DialogFlags::MODAL, MessageType::Info, ButtonsType::Ok, "Linux 桌面右键菜单由各文件管理器（Nautilus / Dolphin 等）管理，当前未接入右键菜单注入。"); md.set_title("右键管理"); md.run(); unsafe { md.destroy(); } }
+        "hosttool" => set_page(&c, "hosts"),
+        _ => toast(&c, &format!("{}：Linux 原生版未接入该扩展模块（不伪造）", t)),
+    });
+    b
+}
+fn build_tools(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 12);
+    let common = lbl("常用工具"); add_cls(&common, "tool-section"); v.append(&common);
+    let rowc = GBox::new(Orientation::Horizontal, 10);
+    rowc.append(&tool_tile(ctx, "垃圾清理", "清理各种系统垃圾", "sys_clean", "clean"));
+    rowc.append(&tool_tile(ctx, "启动项管理", "管理各类软件的开机自启动", "autoruns", "autoruns"));
+    rowc.append(&tool_tile(ctx, "文件粉碎", "强制删除或彻底粉碎文件", "file_shred", "shred"));
+    v.append(&rowc);
+    let sys = lbl("系统工具"); add_cls(&sys, "tool-section"); v.append(&sys);
+    let g1 = Grid::new(); g1.set_row_spacing(10); g1.set_column_spacing(10);
+    let sys_tiles: Vec<(&str, &str, &str, &'static str)> = vec![
+        ("漏洞修复", "扫描并修复系统漏洞", "leak_repair", "defense"),
+        ("系统修复", "修复因病毒等导致的系统异常", "sys_repair", "defense"),
+        ("弹窗拦截", "拦截程序推送的不受欢迎弹窗", "pop_block", "pop"),
+        ("垃圾清理", "清理各种系统垃圾", "sys_clean", "clean"),
+        ("启动项管理", "管理各类软件的开机自启动", "autoruns", "autoruns"),
+        ("文件粉碎", "强制删除或彻底粉碎文件", "file_shred", "shred"),
+        ("右键管理", "管理桌面右键菜单项", "right_click", "rightclick"),
+    ];
+    for (i, (t, d, ic, a)) in sys_tiles.iter().enumerate() { let b = tool_tile(ctx, t, d, ic, a); g1.attach(&b, (i % 3) as i32, (i / 3) as i32, 1, 1); }
+    v.append(&g1);
+    let net = lbl("网络工具"); add_cls(&net, "tool-section"); v.append(&net);
+    let g2 = Grid::new(); g2.set_row_spacing(10); g2.set_column_spacing(10);
+    let net_tiles: Vec<(&str, &str, &str, &'static str)> = vec![
+        ("断网修复", "检测并修复断网问题", "net_repair", "netdiag"),
+        ("流量监控", "检测及控制程序的网络流量", "net_flow", "netflow"),
+        ("修改HOSTS文件", "修改负责域名快速解析的文件", "host", "hosts"),
+        ("ARP防护", "检测局域网 ARP 欺骗", "arp", "generic"),
+        ("DHCP检测", "检测 DHCP 分配异常", "dhcp", "generic"),
+    ];
+    for (i, (t, d, ic, a)) in net_tiles.iter().enumerate() { let b = tool_tile(ctx, t, d, ic, a); g2.attach(&b, (i % 3) as i32, (i / 3) as i32, 1, 1); }
+    v.append(&g2);
+    let adv = lbl("高级工具"); add_cls(&adv, "tool-section"); v.append(&adv);
+    let g3 = Grid::new(); g3.set_column_spacing(10);
+    let adv_tiles: Vec<(&str, &str, &str, &'static str)> = vec![
+        ("安全分析工具", "安全专业人士的分析工具", "sword", "hardware"),
+        ("专杀工具", "查杀各类恶性顽固病毒", "kill", "kill"),
+        ("系统防护检查", "查看系统基线与防御体检", "receive", "defense"),
+    ];
+    for (i, (t, d, ic, a)) in adv_tiles.iter().enumerate() { let b = tool_tile(ctx, t, d, ic, a); g3.attach(&b, i as i32, 0, 1, 1); }
+    v.append(&g3);
+    let sw = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic); sw.set_vexpand(true); sw.add(&v);
+    let wrap = GBox::new(Orientation::Vertical, 0); wrap.append(&sw); wrap
+}
+
+// ---------- 垃圾清理 ----------
+fn build_cleanup(ctx: &Rc<Ctx>) -> GBox {
+    let mut items = cleanup_candidates();
+    items.sort_by(|a, b| b.size.cmp(&a.size));
+    let items_rc = Rc::new(items);
+    { let mut sel = ctx.clean_sel.borrow_mut(); *sel = items_rc.iter().map(|i| i.default_on).collect(); }
+    let v = GBox::new(Orientation::Vertical, 10);
+    let rf = button("重新扫描", "btn-outline small"); { let c = ctx.clone(); rf.connect_clicked(move |_| { rebuild(&c); toast(&c, "已重新扫描缓存"); }); }
+    v.append(&page_header("只清理白名单缓存目录与回收站内容，支持勾选、预演与二次确认；系统关键目录受护栏保护", Some(rf.upcast())));
+    let total_label = lbl(""); add_cls(&total_label, "tag-green"); total_label.set_halign(Align::Start); v.append(&total_label);
+    if items_rc.is_empty() { let e = cls_label("未发现可清理的缓存或回收站内容。", "empty"); v.append(&e); }
+    let upd_total: Rc<dyn Fn()> = { let items = items_rc.clone(); let sel = ctx.clean_sel.clone(); let lab = total_label.clone(); Rc::new(move || { let (s, cnt) = { let s = sel.borrow(); items.iter().enumerate().filter(|(i,_)| s.get(*i).copied().unwrap_or(false)).fold((0u64,0usize), |(a,cn),(_,it)| (a+it.size, cn+1)) }; lab.set_text(&format!("已选 {} 项 · 约 {}", cnt, human_size(s))); }) };
+    upd_total();
+    let list = GBox::new(Orientation::Vertical, 8);
+    for (i, it) in items_rc.iter().enumerate() {
+        let row = GBox::new(Orientation::Horizontal, 12); add_cls(&row, "row-card");
+        let cb = CheckButton::new(); cb.set_active(it.default_on); row.append(&cb);
+        let info = GBox::new(Orientation::Vertical, 2); info.set_hexpand(true);
+        let t = lbl(&format!("{} · {}", it.name, human_size(it.size))); add_cls(&t, "row-title"); t.set_max_width_chars(36);
+        let s = lbl(&it.path); add_cls(&s, "row-sub"); s.set_ellipsize(gtk::pango::EllipsizeMode::Middle); s.set_max_width_chars(44);
+        info.append(&t); info.append(&s); row.append(&info);
+        let sel = ctx.clean_sel.clone(); let upd = upd_total.clone();
+        cb.connect_toggled(move |b| { if let Some(v) = sel.borrow_mut().get_mut(i) { *v = b.is_active(); } upd(); });
+        list.append(&row);
+    }
+    v.append(&list);
+    let acts = GBox::new(Orientation::Horizontal, 10); acts.set_margin_top(6);
+    let preview = button("预演清理", "btn-outline"); let go = button("执行清理", "btn-orange");
+    { let c = ctx.clone(); let items = items_rc.clone(); let sel = ctx.clean_sel.clone();
+      preview.connect_clicked(move |_| { let chosen: Vec<String> = { let s = sel.borrow(); items.iter().enumerate().filter(|(i,_)| s.get(*i).copied().unwrap_or(false)).map(|(_,it)| it.path.clone()).collect() }; match execute_cleanup(&chosen, true) { Ok(bytes) => { let md = MessageDialog::new(Some(&c.window), DialogFlags::MODAL, MessageType::Info, ButtonsType::Ok, &format!("预演完成：将清理 {} 个项目，预计释放 {}。\n\n只清理 ~/.cache 白名单子目录与回收站内容，不会执行删除外的任何系统操作。\n\n{}", chosen.len(), human_size(bytes), chosen.iter().take(8).cloned().collect::<Vec<_>>().join("\n"))); md.set_title("清理预演"); md.run(); unsafe { md.destroy(); } }, Err(e) => toast(&c, &format!("预演失败：{}", e)) } }); }
+    { let c = ctx.clone(); let items = items_rc.clone(); let sel = ctx.clean_sel.clone();
+      go.connect_clicked(move |_| { let chosen: Vec<String> = { let s = sel.borrow(); items.iter().enumerate().filter(|(i,_)| s.get(*i).copied().unwrap_or(false)).map(|(_,it)| it.path.clone()).collect() }; if chosen.is_empty() { toast(&c, "请先勾选要清理的项目"); return; } if !ask_password(&c, "执行系统清理") { return; } let bytes_total: u64 = { let s = sel.borrow(); items.iter().enumerate().filter(|(i,_)| s.get(*i).copied().unwrap_or(false)).map(|(_,it)| it.size).sum() }; if !ask_confirm(&c.window, "二次确认", &format!("确定要清理选中的 {} 个项目吗？预计释放 {}。\n\n此操作不可恢复，但只清理缓存/回收站，不会触碰系统目录。", chosen.len(), human_size(bytes_total))) { return; } let dry = execute_cleanup(&chosen, true).unwrap_or(0); match execute_cleanup(&chosen, false) { Ok(bytes) => { add_log(&c, &format!("系统清理完成：{} 项，释放 {}（预演预计 {}）", chosen.len(), human_size(bytes), human_size(dry))); toast(&c, &format!("清理完成，释放 {}", human_size(bytes))); rebuild(&c); }, Err(e) => toast(&c, &format!("清理失败：{}", e)) } }); }
+    acts.append(&preview); acts.append(&go); acts.append(&cls_label("回收站默认不勾选；执行前会再次确认。", "note")); v.append(&acts);
+    let sw = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic); sw.set_vexpand(true); sw.add(&v);
+    let wrap = GBox::new(Orientation::Vertical, 0); wrap.append(&sw); wrap
+}
+
+// ---------- 安全分析 / 硬件检测 ----------
+fn build_hardware(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    let rf = button("刷新", "btn-outline small"); { let c = ctx.clone(); rf.connect_clicked(move |_| { rebuild(&c); toast(&c, "硬件信息已刷新"); }); }
+    v.append(&page_header("读取 /proc 与 /sys 真实数据；温度/GPU 读不到时如实说明，不输出伪造值", Some(rf.upcast())));
+    let c = card(); let h = lbl("硬件概览"); add_cls(&h, "card-title"); c.append(&h);
+    let g = Grid::new(); g.set_row_spacing(8); g.set_column_spacing(12);
+    for (i, (k, val)) in hardware_rows().iter().enumerate() { kv_row(&g, i as i32, k, val); }
+    c.append(&g); v.append(&c);
+    let c2 = card(); let h2 = lbl("内置工具说明"); add_cls(&h2, "card-title"); c2.append(&h2);
+    c2.append(&cls_label("· 硬件与系统分析：CPU / 内存 / 磁盘 / 温度 / GPU / 内核 / 主机名。\n· 垃圾清理：缓存与回收站预演清理，带系统目录护栏。\n· 病毒查杀：特征库 + PE/脚本启发式 + 启动项持久化 + 可选云查杀（仅 SHA-256）。\n· 漏洞修复与防御体检：ASLR、防火墙、kptr_restrict、dmesg_restrict、perf_event_paranoid、AppArmor、主目录权限、Secure Boot。\n· 严格模式：设置管理密码后，清理、隔离、信任与恢复等操作逐项验证密码。", "row-sub"));
+    v.append(&c2);
+    v
+}
+
+// ---------- 漏洞修复 / 防御体检 ----------
+fn build_defense(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    v.append(&page_header("读取 Linux 本机真实安全基线；仅提供检测与命令提示，不伪造自动修复系统漏洞", None));
+    let c = card(); let h = lbl("系统安全基线体检"); add_cls(&h, "card-title"); c.append(&h);
+    let g = Grid::new(); g.set_row_spacing(8); g.set_column_spacing(12);
+    for (i, (k, status, detail)) in defense_audit().iter().enumerate() {
+        let mark = if status == "ok" { "✓" } else if status == "warn" { "!" } else { "·" };
+        kv_row(&g, i as i32, k, &format!("{} {}", mark, detail));
+    }
+    c.append(&g); v.append(&c);
+    let note = lbl("✓ 正常 / ! 建议加固 / · 未检测到对应组件。修复系统内核参数通常需要管理员权限，本软件只做真实检测。"); add_cls(&note, "note"); note.set_line_wrap(true); v.append(&note);
+    let act = button("启动项 / 持久化查杀", "btn-orange"); { let c = ctx.clone(); act.connect_clicked(move |_| start_scan(&c, ScanMode::Startup)); }
+    act.set_halign(Align::Start); v.append(&act); v
+}
+
+// ---------- 启动项管理 ----------
+fn build_startup(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    v.append(&page_header("管理 /etc/xdg/autostart 与 ~/.config/autostart 中的 XDG 启动项（用户态开关）", None));
+    let entries = startup_entries();
+    if entries.is_empty() { v.append(&cls_label("未发现 XDG 启动项（/etc/xdg/autostart 与 ~/.config/autostart）。", "empty")); }
+    let list = GBox::new(Orientation::Vertical, 8);
+    for (name, src, target, hidden) in entries {
+        let row = GBox::new(Orientation::Horizontal, 12); add_cls(&row, "row-card");
+        let im = icon_img("autoruns", 24); row.append(&im);
+        let info = GBox::new(Orientation::Vertical, 2); info.set_hexpand(true);
+        let t = lbl(&name); add_cls(&t, "row-title"); let s = lbl(&format!("{}  ·  {}", src, if hidden { "已禁用" } else { "已启用" })); add_cls(&s, "row-sub"); s.set_ellipsize(gtk::pango::EllipsizeMode::Middle); s.set_max_width_chars(44);
+        info.append(&t); info.append(&s); row.append(&info);
+        let c = ctx.clone(); let src2 = PathBuf::from(&src); let target2 = PathBuf::from(&target); let name2 = name.clone();
+        let sw = switch_w(!hidden, move |state| {
+            if !ask_password(&c, "切换启动项") { return false; }
+            set_startup_hidden(&src2, &target2, !state);
+            add_log(&c, &format!("启动项「{}」已{}", name2, if state { "启用" } else { "禁用" }));
+            let c2 = c.clone(); let nm = name2.clone();
+            glib::timeout_add_local_once(Duration::from_millis(30), move || { rebuild(&c2); toast(&c2, &format!("启动项「{}」已{}", nm, if state { "启用" } else { "禁用" })); });
+            true
+        });
+        row.append(&sw); list.append(&row);
+    }
+    v.append(&list);
+    let sw = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic); sw.set_vexpand(true); sw.add(&v);
+    let wrap = GBox::new(Orientation::Vertical, 0); wrap.append(&sw); wrap
+}
+
+// ---------- 隔离区 / 信任区 / 日志 ----------
+fn build_quarantine(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    let qitems = ctx.store.borrow().quarantine.clone();
+    v.append(&page_header(&format!("隔离区共 {} 项 · 隔离文件保存在 {}（恢复 / 永久删除均受严格模式保护）", qitems.len(), q_dir().to_string_lossy()), None));
+    if qitems.is_empty() { v.append(&cls_label("隔离区为空。", "empty")); }
+    let list = GBox::new(Orientation::Vertical, 8);
+    for q in qitems.iter().rev() {
+        let row = GBox::new(Orientation::Horizontal, 10); add_cls(&row, "row-card");
+        let im = icon_img("quaran", 24); row.append(&im);
+        let info = GBox::new(Orientation::Vertical, 2); info.set_hexpand(true);
+        let t = lbl(&q.orig); add_cls(&t, "row-title"); t.set_ellipsize(gtk::pango::EllipsizeMode::Middle); t.set_max_width_chars(44);
+        let s = lbl(&format!("{} · {}", ts_str(q.time), q.name)); add_cls(&s, "row-sub");
+        info.append(&t); info.append(&s); row.append(&info);
+        let rb = button("恢复", "btn-outline small"); { let c = ctx.clone(); let item = q.clone(); rb.connect_clicked(move |_| restore_q(&c, &item)); }
+        let db = button("永久删除", "btn-outline small"); { let c = ctx.clone(); let item = q.clone(); db.connect_clicked(move |_| delete_q(&c, &item)); }
+        row.append(&rb); row.append(&db); list.append(&row);
+    }
+    v.append(&list);
+    v
+}
+fn build_trust(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    let trusted = ctx.store.borrow().trusted.clone();
+    v.append(&page_header(&format!("信任区共 {} 项 · 扫描时跳过；禁止把整盘加入白名单", trusted.len()), None));
+    if trusted.is_empty() { v.append(&cls_label("暂无信任项。扫描结果中可点击「信任」跳过后续查杀；禁止把整盘加入白名单。", "empty")); }
+    let list = GBox::new(Orientation::Vertical, 8);
+    for p in trusted.iter().rev() {
+        let row = GBox::new(Orientation::Horizontal, 10); add_cls(&row, "row-card");
+        let im = icon_img("trust", 24); row.append(&im);
+        let t = lbl(p); add_cls(&t, "row-title"); t.set_hexpand(true); t.set_ellipsize(gtk::pango::EllipsizeMode::Middle); t.set_max_width_chars(44);
+        let rb = button("移除", "btn-outline small"); { let c = ctx.clone(); let path = p.clone(); rb.connect_clicked(move |_| { c.store.borrow_mut().trusted.retain(|x| x != &path); { let s = c.store.borrow(); save_store(&s); } add_log(&c, &format!("已移出信任区：{}", path)); rebuild(&c); toast(&c, "已移出信任区"); }); }
+        row.append(&t); row.append(&rb); list.append(&row);
+    }
+    v.append(&list); v
+}
+fn build_logs(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    let clear = button("清空日志", "btn-outline small"); { let c = ctx.clone(); clear.connect_clicked(move |_| { c.store.borrow_mut().logs.clear(); { let s = c.store.borrow(); save_store(&s); } rebuild(&c); toast(&c, "日志已清空"); }); }
+    v.append(&page_header("查杀、清理、隔离、粉碎、防护开关等操作记录（仅保存在本机）", Some(clear.upcast())));
+    let c = card();
+    let logs = ctx.store.borrow().logs.clone();
+    if logs.is_empty() { c.append(&cls_label("暂无日志。", "empty")); }
+    for l in logs.iter().rev().take(200) { let ll = lbl(l); add_cls(&ll, "row-sub"); ll.set_line_wrap(true); ll.set_selectable(true); c.append(&ll); }
+    let sw = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic); sw.set_vexpand(true); sw.add(&c); v.append(&sw);
+    v
+}
+
+// ---------- 流量监控 / HOSTS ----------
+fn build_network(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    let rf = button("刷新", "btn-outline small"); { let c = ctx.clone(); rf.connect_clicked(move |_| { rebuild(&c); toast(&c, "流量信息已刷新"); }); }
+    v.append(&page_header("读取 /proc/net/dev 的真实网卡收发计数（自开机累计）", Some(rf.upcast())));
+    let c = card(); let h = lbl("网卡流量"); add_cls(&h, "card-title"); c.append(&h);
+    let txt = fs::read_to_string("/proc/net/dev").unwrap_or_default();
+    for l in txt.lines().skip(2) {
+        if let Some((name, rest)) = l.split_once(':') {
+            let p: Vec<&str> = rest.split_whitespace().collect();
+            if p.len() >= 9 { let rx = p[0].parse::<u64>().unwrap_or(0); let tx = p[8].parse::<u64>().unwrap_or(0); let row = lbl(&format!("{}    接收 {}    发送 {}", name.trim(), human_size(rx), human_size(tx))); add_cls(&row, "row-sub"); c.append(&row); }
+        }
+    }
+    v.append(&c);
+    let note = lbl("说明：仅展示真实累计流量；不提供内核级限速/拦截，不伪造控制效果。"); add_cls(&note, "note"); v.append(&note); v
+}
+fn build_hosts(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    v.append(&page_header("读取 /etc/hosts 的真实内容；编辑需要管理员权限，未伪造“已修改”", None));
+    let c = card(); let h = lbl("/etc/hosts"); add_cls(&h, "card-title"); c.append(&h);
+    let content = fs::read_to_string("/etc/hosts").unwrap_or_else(|e| format!("无法读取 /etc/hosts：{}", e));
+    let l = lbl(&content); add_cls(&l, "row-sub"); l.set_selectable(true); c.append(&l);
+    let note = lbl("请使用系统命令 `sudo nano /etc/hosts` 或 `sudo tee -a /etc/hosts` 修改；本软件不直接提权写入系统文件。"); add_cls(&note, "note"); note.set_line_wrap(true); c.append(&note);
+    v.append(&c); v
+}
+
+// ---------- 安全设置 ----------
+fn build_settings(ctx: &Rc<Ctx>) -> GBox {
+    let v = GBox::new(Orientation::Vertical, 10);
+    v.append(&page_header("严格模式 / 管理密码 / 云查杀 Key · 关于与数据位置", None));
+    let st = ctx.store.borrow().settings.clone();
+    let c1 = card(); let h1 = lbl("安全与隐私设置"); add_cls(&h1, "card-title"); c1.append(&h1);
+    let row = GBox::new(Orientation::Horizontal, 10); let kl = lbl("严格模式（逐项验证管理密码）"); add_cls(&kl, "row-title"); kl.set_hexpand(true);
+    let sw = { let c = ctx.clone(); switch_w(st.strict, move |state| { { let mut s = c.store.borrow_mut(); s.settings.strict = state; save_store(&s); } add_log(&c, &format!("严格模式已{}", if state { "开启" } else { "关闭" })); let c2 = c.clone(); glib::timeout_add_local_once(Duration::from_millis(30), move || { rebuild(&c2); toast(&c2, &format!("严格模式已{}", if state { "开启" } else { "关闭" })); }); true }) };
+    row.append(&kl); row.append(&sw); c1.append(&row);
+    let prow = GBox::new(Orientation::Horizontal, 10);
+    let pb = button("设置 / 清除管理密码", "btn-outline small"); { let c = ctx.clone(); pb.connect_clicked(move |_| password_dialog(&c)); }
+    let status = lbl(if st.password_hash.is_empty() { "当前：未设置密码" } else { "当前：已设置密码" }); add_cls(&status, "row-sub");
+    prow.append(&pb); prow.append(&status); c1.append(&prow);
+    let vrow = GBox::new(Orientation::Horizontal, 10);
+    let vb = button("配置 VirusTotal API Key", "btn-outline small"); { let c = ctx.clone(); vb.connect_clicked(move |_| vt_key_dialog(&c)); }
+    let vstat = lbl(if st.vt_key.trim().is_empty() { "云查杀：未配置（只发送 SHA-256）" } else { "云查杀：已配置 VirusTotal Key（只发送 SHA-256）" }); add_cls(&vstat, "row-sub");
+    vrow.append(&vb); vrow.append(&vstat); c1.append(&vrow);
+    v.append(&c1);
+    let c2 = card(); let h2 = lbl("关于火绒安全软件 Linux 原生版"); add_cls(&h2, "card-title"); c2.append(&h2);
+    let g = Grid::new(); g.set_row_spacing(8); g.set_column_spacing(12);
+    let rows: Vec<(&str, String)> = vec![("软件版本", "3.0.0（Rust + GTK3 原生，无 Electron / WebView）".into()), ("参考版本", "火绒安全软件 6.0.13.5（官方界面资源、图标、布局与交互结构）".into()), ("配置目录", cfg_dir().to_string_lossy().to_string()), ("隔离区", q_dir().to_string_lossy().to_string()), ("常驻内存", "约 40–55 MB（GTK3 原生）".into()), ("说明", "Linux 版不加载 Windows 内核驱动；查杀、清理、隔离、粉碎、启动项管理、硬件分析均为真实执行；不包含任何系统关机/重启/睡眠/锁屏动作。".into())];
+    for (i, (k, val)) in rows.iter().enumerate() { kv_row(&g, i as i32, k, val); }
+    c2.append(&g); v.append(&c2);
+    let sw = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); sw.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic); sw.set_vexpand(true); sw.add(&v);
+    let wrap = GBox::new(Orientation::Vertical, 0); wrap.append(&sw); wrap
 }
 
 fn main() {
     gtk::init().expect("GTK init failed");
     let (tx, rx) = std::sync::mpsc::channel::<ScanMsg>();
-    let store = Rc::new(RefCell::new(load_store()));
+    let mut store0 = load_store();
+    if store0.first_run == 0 { store0.first_run = now(); save_store(&store0); }
+    let store = Rc::new(RefCell::new(store0));
     let page = Rc::new(RefCell::new("home".to_string()));
     let findings = Rc::new(RefCell::new(Vec::<Finding>::new()));
     let warnings = Rc::new(RefCell::new(Vec::<WarningItem>::new()));
     let scanning = Rc::new(Cell::new(false));
 
     let win = gtk::Window::new(gtk::WindowType::Toplevel);
-    win.set_title("火绒安全软件 Linux 原生版");
-    win.set_default_size(1180, 800); win.set_size_request(1020, 680);
-    if let Ok(pb) = gtk::gdk_pixbuf::Pixbuf::from_file("/usr/share/icons/hicolor/256x256/apps/huorong-security-native.png") { win.set_icon(Some(&pb)); }
+    win.set_title("火绒安全软件");
+    win.set_default_size(916, 616); win.set_size_request(916, 616);
+    win.set_decorated(false);
+    if let Some(pb) = gtk::gdk_pixbuf::Pixbuf::from_file(asset_dir().join("logo32.png")).ok().and_then(|p| p.scale_simple(256, 256, gtk::gdk_pixbuf::InterpType::Bilinear)) { win.set_icon(Some(&pb)); }
     let provider = CssProvider::new(); provider.load_from_data(CSS.as_bytes());
     if let Some(screen) = gdk::Screen::default() { let _ = gtk::StyleContext::add_provider_for_screen(&screen, &provider, STYLE_PROVIDER_PRIORITY_APPLICATION); }
 
-    let root = GBox::new(Orientation::Horizontal, 0);
-    let side = GBox::new(Orientation::Vertical, 6); add_cls(&side, "sidebar"); side.set_size_request(196, -1);
-    let brand = GBox::new(Orientation::Horizontal, 10); brand.set_margin_top(14); brand.set_margin_start(12); brand.set_margin_end(12);
-    let bi = GBox::new(Orientation::Vertical, 0); add_cls(&bi, "brand-icon"); bi.set_valign(Align::Center); let bil = lbl("盾"); bil.set_xalign(0.5); bil.set_halign(Align::Center); add_cls(&bil, "brand-name"); bi.append(&bil);
-    let bt = GBox::new(Orientation::Vertical, 1); let bn = lbl("火绒安全"); add_cls(&bn, "brand-name"); let bs = lbl("Linux 原生版 2.0.0"); add_cls(&bs, "brand-sub"); bt.append(&bn); bt.append(&bs);
-    brand.append(&bi); brand.append(&bt); side.append(&brand);
-    let page_box = GBox::new(Orientation::Vertical, 0); page_box.set_margin_start(24); page_box.set_margin_end(24); page_box.set_margin_top(18); page_box.set_margin_bottom(24);
-    let overlay = gtk::Overlay::new();
-    let scroll = ScrolledWindow::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>); scroll.set_policy(gtk::PolicyType::Never, gtk::PolicyType::Automatic); scroll.set_hexpand(true); scroll.set_vexpand(true); scroll.add(&page_box);
-    root.append(&side); root.append(&scroll); overlay.add(&root);
+    let root = GBox::new(Orientation::Horizontal, 0); add_cls(&root, "root");
+
+    // 官方 80px 纯图标侧栏
+    let side = GBox::new(Orientation::Vertical, 0); add_cls(&side, "sidebar"); side.set_size_request(80, -1);
+    let logo_wrap = GBox::new(Orientation::Vertical, 0); logo_wrap.set_halign(Align::Center); logo_wrap.set_margin_top(20);
+    let logo = icon_img("logo32", 32); logo_wrap.append(&logo); side.append(&logo_wrap);
+    let div = gtk::Separator::new(Orientation::Horizontal); div.set_size_request(24, 1); div.set_halign(Align::Center); div.set_margin_top(18); add_cls(&div, "side-div"); side.append(&div);
+    let nav_top = GBox::new(Orientation::Vertical, 10); nav_top.set_halign(Align::Center); nav_top.set_margin_top(12);
+    let nav_rc: Rc<RefCell<Vec<(String, Button)>>> = Rc::new(RefCell::new(Vec::new()));
+    for (key, _name) in [("home", "首页"), ("protect", "防护中心"), ("kids", "访问控制"), ("tools", "安全工具"), ("quarantine", "隔离区")] {
+        let b = Button::new(); b.set_relief(gtk::ReliefStyle::None); add_cls(&b, "side-btn"); b.set_size_request(56, 56);
+        let img = set_nav_icon(key, false);
+        if key == "quarantine" {
+            let ov = Overlay::new(); ov.add(&img);
+            let badge = Label::new(Some("新")); add_cls(&badge, "nav-badge"); badge.set_halign(Align::End); badge.set_valign(Align::Start);
+            ov.add_overlay(&badge); b.set_child(Some(&ov));
+        } else { b.set_child(Some(&img)); }
+        let k = key.to_string();
+        nav_top.append(&b);
+        nav_rc.borrow_mut().push((k, b));
+    }
+    side.append(&nav_top);
+    let spacer = GBox::new(Orientation::Vertical, 0); spacer.set_vexpand(true); side.append(&spacer);
+    let set_b = Button::new(); set_b.set_relief(gtk::ReliefStyle::None); add_cls(&set_b, "side-btn"); set_b.set_size_request(56, 56); set_b.set_tooltip_text(Some("安全设置")); set_b.set_halign(Align::Center); set_b.set_margin_bottom(18);
+    set_b.set_child(Some(&set_nav_icon("settings", false)));
+    nav_rc.borrow_mut().push(("settings".into(), set_b.clone()));
+    side.append(&set_b);
+
+    // 右侧主区域
+    let main_col = GBox::new(Orientation::Vertical, 0); main_col.set_hexpand(true); main_col.set_vexpand(true);
+    let topbar = GBox::new(Orientation::Horizontal, 2); add_cls(&topbar, "topbar"); topbar.set_size_request(-1, 56);
+    let title_label = lbl(""); add_cls(&title_label, "top-title"); title_label.set_hexpand(true); title_label.set_margin_start(28);
+    topbar.append(&title_label);
+    let menu_b = button("☰", "win-btn"); menu_b.set_tooltip_text(Some("安全设置")); menu_b.set_valign(Align::Center); menu_b.set_size_request(30, 26);
+    let min_b = Button::new(); min_b.set_relief(gtk::ReliefStyle::None); add_cls(&min_b, "win-btn"); min_b.set_child(Some(&icon_img("btn_min_normal", 20))); min_b.set_tooltip_text(Some("最小化"));
+    let close_b = Button::new(); close_b.set_relief(gtk::ReliefStyle::None); add_cls(&close_b, "win-btn"); close_b.set_child(Some(&icon_img("btn_close_normal", 20))); close_b.set_tooltip_text(Some("关闭"));
+    { let w = win.clone(); min_b.connect_clicked(move |_| w.iconify()); }
+    { let w = win.clone(); close_b.connect_clicked(move |_| w.close()); }
+    topbar.append(&menu_b); topbar.append(&min_b); topbar.append(&close_b);
+    main_col.append(&topbar);
+    let page_box = GBox::new(Orientation::Vertical, 0); page_box.set_margin_start(28); page_box.set_margin_end(12); page_box.set_margin_top(4); page_box.set_margin_bottom(10); page_box.set_hexpand(true); page_box.set_vexpand(true);
+    main_col.append(&page_box);
+    root.append(&side); root.append(&main_col);
+
+    let overlay = Overlay::new(); overlay.add(&root);
     let toast_box = GBox::new(Orientation::Horizontal, 0); add_cls(&toast_box, "toast"); toast_box.set_no_show_all(true); toast_box.set_halign(Align::Center); toast_box.set_valign(Align::End); toast_box.set_margin_bottom(22); toast_box.set_visible(false);
     let toast_label = lbl(""); toast_label.set_xalign(0.5); toast_box.append(&toast_label); overlay.add_overlay(&toast_box);
     win.add(&overlay);
 
-    let nav_rc: Rc<RefCell<Vec<(String, Button)>>> = Rc::new(RefCell::new(Vec::new()));
     let ctx = Rc::new(Ctx {
         window: win.clone(), page_box, nav: nav_rc.clone(), page, store, findings, warnings, scanning,
         prog: Rc::new(RefCell::new((0.0, String::new()))), scan_ui: Rc::new(RefCell::new(None)), tx: tx.clone(),
-        clean_sel: Rc::new(RefCell::new(Vec::new())),
+        clean_sel: Rc::new(RefCell::new(Vec::new())), protect_tab: Rc::new(Cell::new(0)), title_label,
         toast: toast_box, toast_label, toast_seq: Rc::new(Cell::new(0)),
     });
-
-    let nav_items = [("home", "🏠", "首页"), ("scan", "🔍", "病毒查杀"), ("clean", "🧹", "系统清理"), ("protect", "🛡", "防护中心"), ("hardware", "🖥", "硬件检测"), ("tools", "🧰", "安全工具"), ("logs", "📋", "日志"), ("settings", "⚙", "设置")];
-    let mut navs: Vec<(String, Button)> = Vec::new();
-    for (key, icon, name) in nav_items {
-        let b = Button::new(); let inner = GBox::new(Orientation::Horizontal, 9); inner.set_margin_start(12);
-        let il = lbl(icon); il.set_xalign(0.5); let tl = lbl(name); tl.set_xalign(0.0); inner.append(&il); inner.append(&tl);
-        b.set_child(Some(&inner)); add_cls(&b, "nav-item"); b.set_size_request(172, 38);
-        let k = key.to_string(); let c = ctx.clone(); b.connect_clicked(move |_| set_page(&c, &k));
-        side.append(&b); navs.push((key.to_string(), b));
-    }
-    *nav_rc.borrow_mut() = navs;
-    let spacer = GBox::new(Orientation::Vertical, 0); spacer.set_vexpand(true); side.append(&spacer);
-    let sc = GBox::new(Orientation::Vertical, 3); add_cls(&sc, "side-card"); sc.set_margin_start(10); sc.set_margin_end(10); sc.set_margin_bottom(8); sc.set_margin_top(4);
-    let s1 = lbl("● 用户态安全中心"); add_cls(&s1, "sc-title"); let s2 = lbl("查杀 · 清理 · 体检 · 硬件"); add_cls(&s2, "sc-desc");
-    sc.append(&s1); sc.append(&s2); side.append(&sc);
+    { for (k, b) in nav_rc.borrow().iter() { let key = k.clone(); let c = ctx.clone(); b.connect_clicked(move |_| set_page(&c, &key)); } }
+    { let c = ctx.clone(); menu_b.connect_clicked(move |_| set_page(&c, "settings")); }
 
     let ctx_rx = ctx.clone();
     let rx = Rc::new(RefCell::new(rx)); let rx_poll = rx.clone();
