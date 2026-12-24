@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# 构建豆包电脑版 3.10.1 deb（纯 Rust + GTK3，不内嵌网页；本地任务引擎 doubao-worker 也是 Rust）
+# 构建豆包电脑版 3.11.0 deb（纯 Rust + GTK3，不内嵌网页；本地任务引擎 doubao-worker 也是 Rust）
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 OUT="${1:-$ROOT/dist}"
-VER="3.10.1"
+VER="3.11.0"
 BIN="$ROOT/target/release/doubao-desktop"
 WORKER="$ROOT/target/release/doubao-worker"
 [ -x "$BIN" ] || { echo "找不到已编译的 doubao-desktop，请先 cargo build --release --offline"; exit 1; }

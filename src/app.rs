@@ -622,6 +622,8 @@ fn pick_official_model(models: &[crate::dock::store::ModelInfo], selected: &str)
 
 fn send_official_chat(ui: &Rc<Ui>, state: &SharedState, text: String, mut msgs: Vec<ChatMsg>, selected: String) {
     let settings_snapshot = state.borrow().data.settings.clone();
+    let memory_ctx = { let s = state.borrow(); memory_context(&s.data.memories, s.data.settings.memory_enabled) };
+    let prompt_for_worker = if memory_ctx.trim().is_empty() { text.clone() } else { format!("{}\n\n用户消息：\n{}", memory_ctx.trim_end(), text) };
     msgs.push(ChatMsg { role: "user".into(), content: text.clone() });
     msgs.push(ChatMsg { role: "assistant".into(), content: "正在连接豆包官方对话…".into() });
     {
@@ -639,7 +641,6 @@ fn send_official_chat(ui: &Rc<Ui>, state: &SharedState, text: String, mut msgs: 
     let (tx, rx) = mpsc::channel::<Result<String, String>>();
     let live = Arc::new(Mutex::new(String::new()));
     let live_worker = live.clone();
-    let prompt_for_worker = text.clone();
     std::thread::spawn(move || {
         let result = (|| -> Result<String, String> {
             let handle = crate::dock::global();
@@ -731,6 +732,7 @@ pub fn send_chat(ui: &Rc<Ui>, state: &SharedState, text: String) {
         ui.toast("正在等待上一条回复，请稍候…");
         return;
     }
+    let memory_ctx = { let s = state.borrow(); memory_context(&s.data.memories, s.data.settings.memory_enabled) };
     let (is_official, key, url, model, selected, msgs) = {
         let s = state.borrow();
         let is_official = official_logged(&s.data.settings);
@@ -767,9 +769,13 @@ pub fn send_chat(ui: &Rc<Ui>, state: &SharedState, text: String) {
     ui.set_prompt("");
     ui.refresh_all(state);
     ui.render_chat(state, true);
+    let mut payload_msgs = msgs.clone();
+    if !memory_ctx.trim().is_empty() {
+        payload_msgs.insert(0, ChatMsg { role: "system".into(), content: memory_ctx });
+    }
     let (tx, rx) = mpsc::channel::<Result<ApiOutcome, String>>();
     std::thread::spawn(move || {
-        let result = call_chat_once(&key, &url, &model, &msgs);
+        let result = call_chat_once(&key, &url, &model, &payload_msgs);
         let _ = tx.send(result);
     });
     let ui2 = ui.clone();

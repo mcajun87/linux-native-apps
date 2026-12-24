@@ -316,6 +316,7 @@ impl Ui {
         let btn_cron = add_nav("◷", "定时任务", "cron", &sb_inner);
         let btn_plugins = add_nav("◈", "插件·技能", "plugins", &sb_inner);
         let btn_library = add_nav("▥", "资料库", "library", &sb_inner);
+        let _btn_memory = add_nav("◎", "长期记忆", "memory", &sb_inner);
         let btn_canvas = add_nav("▷", "画布助手", "canvas", &sb_inner);
         let btn_dock = add_nav("❖", "豆包驿站", "dock", &sb_inner);
         let btn_connect = add_nav("⇄", "豆包连接", "connect", &sb_inner);
@@ -806,10 +807,11 @@ impl Ui {
         set_nav_scroll.set_vexpand(true);
         let settings_nav = vbox(3);
         let mut settings_nav_buttons = Vec::new();
-        let tabs: [(&str, &str); 10] = [
+        let tabs: [(&str, &str); 11] = [
             ("账号", "◉"),
             ("订阅", "✦"),
             ("通用", "⚙"),
+            ("记忆", "◎"),
             ("插件", "◇"),
             ("外观", "◐"),
             ("通知", "◔"),
@@ -839,7 +841,7 @@ impl Ui {
         }
         set_nav_scroll.add(&settings_nav);
         settings_left.add(&set_nav_scroll);
-        let version_lbl = label("豆包 3.10.1 · 原生版", "set-acc-id");
+        let version_lbl = label("豆包 3.11.0 · 原生版", "set-acc-id");
         version_lbl.set_halign(Align::Start);
         version_lbl.set_margin_top(4);
         settings_left.add(&version_lbl);
@@ -3226,6 +3228,139 @@ impl Ui {
                     card.add(&set_row("⌨", "tile-gray", title, desc, &kl));
                 }
             }
+            "记忆" => {
+                let memories = state.borrow().data.memories.clone();
+                let mem_enabled = state.borrow().data.settings.memory_enabled;
+                let active_n = memories.iter().filter(|m| m.enabled && !m.content.trim().is_empty()).count();
+                let card = self.add_group("长期记忆设置");
+                let ui_sw = self.clone();
+                let st_sw = state.clone();
+                let sw = switch_widget(mem_enabled, move |v| {
+                    st_sw.borrow_mut().data.settings.memory_enabled = v;
+                    save_state(&st_sw);
+                    if v { ui_sw.toast("已在对话中启用长期记忆"); } else { ui_sw.toast("已暂停注入长期记忆；已保存的记忆不会丢失"); }
+                });
+                card.add(&set_row("◎", "tile-purple", "启用长期记忆", &format!("已保存 {} 条，启用 {} 条。本软件不再受官方客户端 10 条上限限制，可保存任意多条；官方账号对话与 API 对话都会自动参考启用的记忆。", memories.len(), active_n), &sw));
+
+                let add_card = self.add_group("添加记忆");
+                let add_row = hbox(6);
+                let e_add = Entry::new();
+                e_add.set_placeholder_text(Some("输入需要长期记住的信息，例如：我的常用输出目录是 D:\\Work\\交付"));
+                e_add.set_hexpand(true);
+                e_add.set_width_chars(46);
+                let b_add = small_button("添加记忆", true);
+                add_row.add(&e_add);
+                add_row.add(&b_add);
+                add_card.add(&add_row);
+                let add_hint = label("记忆仅保存在本机 ~/.config/doubao-desktop/state.json；可无限添加、单独停用或删除，不会因为超过 10 条要求先删除旧记忆。", "set-desc");
+                add_hint.set_halign(Align::Start);
+                add_hint.set_line_wrap(true);
+                add_hint.set_max_width_chars(62);
+                add_card.add(&add_hint);
+                {
+                    let ui_a = self.clone();
+                    let st_a = state.clone();
+                    let entry = e_add.clone();
+                    b_add.connect_clicked(move |_| {
+                        let t = entry.text().to_string().trim().to_string();
+                        if t.is_empty() { ui_a.toast("请输入要记住的内容"); return; }
+                        let now = now_ms();
+                        {
+                            let mut s = st_a.borrow_mut();
+                            s.data.memories.push(MemoryItem { id: format!("m{}", now), content: t, created_at: now, updated_at: now, enabled: true });
+                        }
+                        save_state(&st_a);
+                        ui_a.open_settings(&st_a, "记忆");
+                        ui_a.toast("已添加长期记忆，不限条数");
+                    });
+                }
+                let list_card = self.add_group(&format!("我的记忆（{} 条，不限数量）", memories.len()));
+                if memories.is_empty() {
+                    let empty = label("还没有长期记忆。在上方输入一条信息并点击「添加记忆」，之后对话会自动参考。", "set-desc");
+                    empty.set_halign(Align::Start);
+                    empty.set_line_wrap(true);
+                    empty.set_max_width_chars(62);
+                    list_card.add(&empty);
+                } else {
+                    for m in memories.iter().rev() {
+                        let row = vbox(5);
+                        row.style_context().add_class("set-row");
+                        let top = hbox(6);
+                        let entry = Entry::new();
+                        entry.set_text(&m.content);
+                        entry.set_hexpand(true);
+                        entry.set_width_chars(36);
+                        let ui_t = self.clone();
+                        let st_t = state.clone();
+                        let id_t = m.id.clone();
+                        let sw_t = switch_widget(m.enabled, move |v| {
+                            {
+                                let mut s = st_t.borrow_mut();
+                                if let Some(x) = s.data.memories.iter_mut().find(|x| x.id == id_t) { x.enabled = v; x.updated_at = now_ms(); }
+                            }
+                            save_state(&st_t);
+                            ui_t.toast(if v { "已启用该条记忆" } else { "已停用该条记忆（仍保留，不会删除）" });
+                        });
+                        let b_save = small_button("保存", false);
+                        let ui_s = self.clone();
+                        let st_s = state.clone();
+                        let id_s = m.id.clone();
+                        let entry_s = entry.clone();
+                        b_save.connect_clicked(move |_| {
+                            let t = entry_s.text().to_string().trim().to_string();
+                            if t.is_empty() { ui_s.toast("记忆内容不能为空；如需移除请点「删除」"); return; }
+                            {
+                                let mut s = st_s.borrow_mut();
+                                if let Some(x) = s.data.memories.iter_mut().find(|x| x.id == id_s) { x.content = t; x.updated_at = now_ms(); }
+                            }
+                            save_state(&st_s);
+                            ui_s.toast("已保存记忆修改");
+                        });
+                        let b_del = small_button("删除", false);
+                        let ui_d = self.clone();
+                        let st_d = state.clone();
+                        let id_d = m.id.clone();
+                        b_del.connect_clicked(move |_| {
+                            st_d.borrow_mut().data.memories.retain(|x| x.id != id_d);
+                            save_state(&st_d);
+                            ui_d.open_settings(&st_d, "记忆");
+                            ui_d.toast("已删除该条长期记忆");
+                        });
+                        top.add(&entry);
+                        top.add(&sw_t);
+                        top.add(&b_save);
+                        top.add(&b_del);
+                        row.add(&top);
+                        let state_txt = if m.enabled { "启用中" } else { "已停用" };
+                        let meta = label(&format!("{} · 更新于 {}", state_txt, rel_time(m.updated_at)), "set-desc");
+                        meta.set_halign(Align::Start);
+                        row.add(&meta);
+                        list_card.add(&row);
+                        list_card.add(&sep_h());
+                    }
+                }
+
+                let manage_card = self.add_group("管理");
+                let clear_btn = small_button("清空全部记忆", false);
+                let ui_c = self.clone();
+                let st_c = state.clone();
+                clear_btn.connect_clicked(move |_| {
+                    let n = st_c.borrow().data.memories.len();
+                    if n == 0 { ui_c.toast("没有记忆可清空"); return; }
+                    let ui_ok = ui_c.clone();
+                    let st_ok = st_c.clone();
+                    ui_c.open_simple("清空全部长期记忆", &format!("将删除本机保存的 {} 条长期记忆，删除后无法恢复。是否继续？", n), vec![
+                        SimpleAction { label: "取消".into(), primary: false, action: Some(Rc::new({ let u = ui_c.clone(); let s = st_c.clone(); move || u.open_settings(&s, "记忆") })) },
+                        SimpleAction { label: "清空".into(), primary: true, action: Some(Rc::new(move || {
+                            st_ok.borrow_mut().data.memories.clear();
+                            save_state(&st_ok);
+                            ui_ok.open_settings(&st_ok, "记忆");
+                            ui_ok.toast("已清空全部长期记忆");
+                        })) },
+                    ]);
+                });
+                manage_card.add(&set_row("清", "tile-red", "清空全部记忆", "只清空长期记忆，不影响登录会话、历史记录和本地产物。", &clear_btn));
+            }
             "数据" => {
                 let card = self.add_group("数据与目录");
                 let row_btns = hbox(6);
@@ -3337,7 +3472,7 @@ impl Ui {
             }
             "关于" => {
                 let card = self.add_group("豆包 Linux 原生桌面客户端");
-                let v = label("3.10.1", "set-val");
+                let v = label("3.11.0", "set-val");
                 card.add(&set_row("豆", "tile-blue", "版本", "Rust + GTK3 原生实现（非 Electron、非 WebView、不加载网页）", &v));
                 let a = label("x86_64 · Ubuntu 22.04+", "set-val");
                 card.add(&set_row("芯", "tile-teal", "架构 / 平台", "纯 Rust + 系统 GTK3（libgtk-3-0）与 Noto CJK 字体，无 WebView / Electron", &a));
@@ -3735,6 +3870,9 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                     SimpleAction { label: "关闭".into(), primary: true, action: None },
                 ]);
             }
+            "memory" => {
+                ui2.open_settings(&st2, "记忆");
+            }
             "more" => {
                 let anchor = ui2.nav_buttons.iter().find(|(_, kk)| kk == "more").map(|(bb, _)| bb.clone());
                 if let Some(anchor) = anchor {
@@ -3746,7 +3884,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                     popup_menu(&ui2, &anchor, PositionType::Right, vec![
                         ("▯", "手机版", "需要官方手机客户端", Rc::new(move || a1.toast("手机版请使用官方手机客户端；本机运行的是 Linux 原生桌面版"))),
                         ("◎", "网页版", "独立网页：用系统浏览器打开", Rc::new(move || { open_web_version(); a2.toast("已在系统浏览器打开豆包网页版（独立网页，不在本软件内嵌）"); })),
-                        ("▣", "电脑版", "当前：Linux 原生版 3.10.1", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.10.1（纯 Rust + GTK3）"))),
+                        ("▣", "电脑版", "当前：Linux 原生版 3.11.0", Rc::new(move || a3.toast("当前运行豆包电脑版 Linux 原生版 3.11.0（纯 Rust + GTK3）"))),
                         ("⚙", "开发者", "纯 Rust + GTK3（本地引擎也为 Rust）", Rc::new(move || a4.toast("技术栈：Rust + GTK3 原生界面；Rust 本地任务引擎 doubao-worker；ureq + rustls 原生 HTTPS；无 WebView / Electron / Python"))),
                         ("?", "帮助与反馈", "查看随包使用说明", Rc::new(move || a5.toast("使用说明见安装目录 /usr/share/doc/doubao-desktop/README.md 或交付包内文档"))),
                     ]);
@@ -3845,7 +3983,7 @@ pub fn bind_events(ui: &Rc<Ui>, state: &SharedState) {
                 ("⚙", "设置", "", Rc::new(move || u.open_settings(&s1, "通用")) as Rc<dyn Fn()>),
                 ("◐", "外观设置", "", Rc::new(move || u2.open_settings(&s2, "外观"))),
                 
-                ("↻", "检查更新", "当前 3.10.1 本地安装包", Rc::new(move || u4.toast("当前为 3.10.1 本地安装包版本，未接入更新服务器"))),
+                ("↻", "检查更新", "当前 3.11.0 本地安装包", Rc::new(move || u4.toast("当前为 3.11.0 本地安装包版本，未接入更新服务器"))),
                 ("◇", "免费豆包工作", "", Rc::new(move || u5.open_settings(&s3, "订阅"))),
                 ("▤", "订阅", "", Rc::new(move || u6.open_settings(&s4, "订阅"))),
                 ("＋", "账号与网页版", "网页是网页 · 本软件不内嵌官方网页", Rc::new(move || {

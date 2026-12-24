@@ -144,7 +144,12 @@ pub struct Settings {
     pub official_web_id: String,
     #[serde(default)]
     pub official_logged_at: i64,
+    /// 是否在对话中自动注入长期记忆；记忆本身无限条数保存在本机。
+    #[serde(default = "default_true")]
+    pub memory_enabled: bool,
 }
+
+pub fn default_true() -> bool { true }
 
 impl Default for Settings {
     fn default() -> Self {
@@ -182,6 +187,7 @@ impl Default for Settings {
             official_device_id: String::new(),
             official_web_id: String::new(),
             official_logged_at: 0,
+            memory_enabled: true,
         }
     }
 }
@@ -271,6 +277,21 @@ pub struct ScheduledTask {
     pub last_status: String,
 }
 
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct MemoryItem {
+    pub id: String,
+    pub content: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+    pub enabled: bool,
+}
+impl Default for MemoryItem {
+    fn default() -> Self {
+        Self { id: String::new(), content: String::new(), created_at: 0, updated_at: 0, enabled: true }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct AppData {
@@ -280,6 +301,30 @@ pub struct AppData {
     pub active_project: Option<String>,
     pub chat: Vec<ChatMsg>,
     pub schedules: Vec<ScheduledTask>,
+    /// 长期记忆：不限条数，全部保存在本机 state.json，不随官方账号 10 条限制。
+    pub memories: Vec<MemoryItem>,
+}
+
+/// 生成注入对话的长期记忆上下文；不限制条数，只做 120000 字符的上下文保护。
+pub fn memory_context(memories: &[MemoryItem], enabled: bool) -> String {
+    if !enabled { return String::new(); }
+    let active: Vec<&MemoryItem> = memories.iter().filter(|m| m.enabled && !m.content.trim().is_empty()).collect();
+    if active.is_empty() { return String::new(); }
+    let mut out = String::from("以下是用户保存在本机的长期记忆。请在相关时自然、准确地参考这些信息，不要逐条复述，也不要编造未记录的内容：\n");
+    let budget = 120_000usize;
+    let mut used = out.chars().count();
+    let mut omitted = 0usize;
+    for m in active.iter() {
+        let line = format!("- {}\n", m.content.trim());
+        let n = line.chars().count();
+        if used + n > budget { omitted += 1; continue; }
+        out.push_str(&line);
+        used += n;
+    }
+    if omitted > 0 {
+        out.push_str(&format!("（另有 {} 条长期记忆因单次上下文长度保护未注入，本机仍完整保留，可按需开启或精简。）\n", omitted));
+    }
+    out
 }
 
 pub fn config_dir() -> PathBuf {
